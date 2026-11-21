@@ -3,7 +3,8 @@ import { ArrowRight, Bookmark, Calculator, House, Layers, Settings as SettingsIc
 import { calculators, type Calculator as CalculatorItem } from './catalog'
 import { CalculatorDetails, CalculatorLibrary } from './screens/Calculators'
 import { Exercise, Home } from './screens/Home'
-import { Mixes, Saved, Settings } from './screens/Workspace'
+import { Saved, Settings } from './screens/Workspace'
+import { Mixes } from './screens/Mixes'
 
 const tabs = [
   { id: 'home', label: 'בית', icon: House },
@@ -52,9 +53,6 @@ export function App() {
     case 'calculators':
       screen = <CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite} />
       break
-    case 'mixes':
-      screen = <Mixes />
-      break
     case 'saved':
       screen = <Saved />
       break
@@ -80,7 +78,8 @@ export function App() {
       <main className="frame main" ref={main} tabIndex={-1}>
         {item && <a className="back" href="#calculators"><ArrowRight size={17} /> למחשבונים</a>}
         {(route === 'settings' || route === 'exercise') && <a className="back" href="#home"><ArrowRight size={17} /> למסך הבית</a>}
-        {screen}
+        {route !== 'mixes' && screen}
+        <div hidden={route !== 'mixes'}><Mixes /></div>
       </main>
       <nav className="bottom-bar" aria-label="ניווט ראשי">
         <div className="frame tabs">{tabs.map(tab => (

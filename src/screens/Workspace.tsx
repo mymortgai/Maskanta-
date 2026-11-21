@@ -1,18 +1,4 @@
-import { Bookmark, Layers, ShieldCheck, SlidersHorizontal } from 'lucide-react'
-
-export function Mixes() {
-  return (
-    <>
-      <h1>תמהילים</h1>
-      <p className="intro">חלוקת סכום המימון בין מסלולים והשוואת חלופות.</p>
-      <section className="panel empty">
-        <span className="icon-tile mint"><Layers size={24} /></span>
-        <h2>אין תמהיל פתוח</h2>
-        <p>בונה התמהילים ולוח הסילוקין יתווספו בשלב החישובים המתקדמים.</p>
-      </section>
-    </>
-  )
-}
+import { Bookmark, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 
 export function Saved() {
   return (
@@ -42,7 +28,7 @@ export function Settings() {
           <div><h2>פרטיות וגיבוי</h2><p>נעילה, הצפנה וגיבוי ידני יתווספו עם האחסון המקומי.</p></div>
         </section>
         <section className="panel settings-row">
-          <div><h2>גרסת האפליקציה</h2><p><bdi>0.2.0</bdi> · מחשבוני בסיס</p></div>
+          <div><h2>גרסת האפליקציה</h2><p><bdi>0.3.0</bdi> · לוחות סילוקין ותמהילים</p></div>
         </section>
       </div>
     </>

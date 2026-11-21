@@ -1,0 +1,87 @@
+import { useState } from 'react'
+import { buildMix, trackTypes, type Track } from '../calculations/schedule'
+
+export type MixOutput = ReturnType<typeof buildMix>
+export type Alternative = { label: string; mix: MixOutput }
+
+export const money = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' })
+const percent = new Intl.NumberFormat('he-IL', { style: 'percent', maximumFractionDigits: 3 })
+
+export function MixResults({ output, alternatives, tracks, total }: {
+  output: MixOutput
+  alternatives: Alternative[]
+  tracks: Track[]
+  total: number
+}) {
+  const [selection, setSelection] = useState('all')
+  const [scenario, setScenario] = useState('בסיס')
+  const scenarioOptions = [{ label: 'בסיס', mix: output }, ...alternatives.filter(item => item.label !== 'תמהיל להשוואה')]
+  const selected = scenarioOptions.find(item => item.label === scenario) ?? scenarioOptions[0]
+  const rows = selection === 'all' ? selected.mix.rows : selected.mix.schedules[Number(selection)] ?? selected.mix.rows
+  const payment = (value: number) => <bdi>{money.format(value)}</bdi>
+  const metrics = [
+    ['החזר ראשון', output.first], ['החזר מרבי בתרחיש הבסיס', output.peak],
+    ['סך תשלומים בתרחיש הבסיס', output.total], ['סך ריבית שנצברה', output.interest],
+    ['שינוי קרן מהצמדה', output.index], ['יתרת קרן בסוף התקופה', output.rows.at(-1)?.balance ?? 0],
+  ] as const
+  const comparison = [{ label: 'בסיס', mix: output }, ...alternatives]
+  const maxPeak = Math.max(1, ...comparison.map(item => item.mix.peak))
+
+  return (
+    <div className="mix-results" aria-live="polite">
+      <section className="panel calc-result">
+        <h2>סיכום התמהיל · בסיס</h2>
+        <dl className="exercise-data">
+          {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{payment(value)}</dd></div>)}
+        </dl>
+        <p>סימולציה — אינה אישור בנקאי</p>
+      </section>
+      <section className="panel">
+        <h2>חלוקת ההלוואה</h2>
+        <dl className="exercise-data">
+          {tracks.map((track, index) => <div key={index}>
+            <dt>{index + 1}. {trackTypes[track.type]}</dt>
+            <dd>{payment(track.amount)} · <bdi>{percent.format(track.amount / total)}</bdi></dd>
+          </div>)}
+        </dl>
+      </section>
+      {alternatives.length > 0 && <section className="panel">
+        <h2>השוואת החזר מרבי וסך תשלומים</h2>
+        <ul className="mix-bars">
+          {comparison.map(({ label, mix }) => <li key={label}>
+            <strong>{label}</strong>
+            <div className="mix-bar" aria-hidden="true"><span style={{ width: (mix.peak / maxPeak * 100) + '%' }} /></div>
+            <small>מרבי {payment(mix.peak)} · סך הכול {payment(mix.total)}</small>
+          </li>)}
+        </ul>
+      </section>}
+      <details className="panel">
+        <summary>לוח סילוקין חודשי</summary>
+        {scenarioOptions.length > 1 && <label className="calc-field schedule-picker">
+          <span>תרחיש ללוח</span>
+          <select value={selected.label} onChange={event => setScenario(event.target.value)}>
+            {scenarioOptions.map(item => <option key={item.label}>{item.label}</option>)}
+          </select>
+        </label>}
+        <label className="calc-field schedule-picker">
+          <span>תצוגת לוח</span>
+          <select value={selection} onChange={event => setSelection(event.target.value)}>
+            <option value="all">תמהיל מלא</option>
+            {tracks.map((track, index) => <option key={index} value={index}>{index + 1}. {trackTypes[track.type]}</option>)}
+          </select>
+        </label>
+        <div className="schedule-scroll" tabIndex={0} role="region" aria-label="לוח סילוקין חודשי">
+          <table className="schedule-table">
+            <thead><tr>{['חודש', 'תשלום', 'קרן ששולמה', 'ריבית ששולמה', 'ריבית שנצברה', 'הצמדה', 'יתרה'].map(label =>
+              <th key={label} scope="col">{label}</th>)}</tr></thead>
+            <tbody>{rows.map(row => <tr key={row.month}>
+              <th scope="row">{row.month}</th>
+              {[row.payment, row.principal, row.interest, row.accruedInterest, row.index, row.balance].map((value, index) =>
+                <td key={index}>{payment(value)}</td>)}
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  )
+}
