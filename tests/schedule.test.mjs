@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildSchedule, buildMix } from '../src/calculations/schedule.ts'
+import { balanceOnDate, buildSchedule, buildMix } from '../src/calculations/schedule.ts'
 
 const base = { annualIndex: 0, rateChange: 0, changeMonth: 1 }
 const track = {
@@ -63,4 +63,12 @@ test('invalid scenario and grace inputs are rejected', () => {
   assert.throws(() => buildSchedule({ ...track, grace: 'full', graceMonths: 3 }, base), RangeError)
   assert.throws(() => buildSchedule(track, { ...base, annualIndex: -100 }), RangeError)
   assert.throws(() => buildSchedule({ ...track, type: 'prime' }, { ...base, rateChange: -13 }), RangeError)
+})
+
+test('balance lookup includes payments made by the requested date', () => {
+  const rows = buildSchedule(track, base)
+  assert.deepEqual(balanceOnDate(rows, 1200, '2028-01-31', '2028-01-30'), { balance: 1200, paymentsMade: 0 })
+  assert.deepEqual(balanceOnDate(rows, 1200, '2028-01-31', '2028-02-28'), { balance: 800, paymentsMade: 1 })
+  assert.deepEqual(balanceOnDate(rows, 1200, '2028-01-31', '2028-02-29'), { balance: 400, paymentsMade: 2 })
+  assert.deepEqual(balanceOnDate(rows, 1200, '2028-01-31', '2028-04-01'), { balance: 0, paymentsMade: 3 })
 })

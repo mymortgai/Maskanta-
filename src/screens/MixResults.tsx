@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { buildMix, trackTypes, type Track } from '../calculations/schedule'
+import { balanceOnDate, buildMix, trackTypes, type Track } from '../calculations/schedule'
 
 export type MixOutput = ReturnType<typeof buildMix>
 export type Alternative = { label: string; mix: MixOutput }
@@ -15,9 +15,13 @@ export function MixResults({ output, alternatives, tracks, total }: {
 }) {
   const [selection, setSelection] = useState('all')
   const [scenario, setScenario] = useState('בסיס')
+  const [firstPayment, setFirstPayment] = useState('')
+  const [balanceDate, setBalanceDate] = useState('')
   const scenarioOptions = [{ label: 'בסיס', mix: output }, ...alternatives.filter(item => item.label !== 'תמהיל להשוואה')]
   const selected = scenarioOptions.find(item => item.label === scenario) ?? scenarioOptions[0]
   const rows = selection === 'all' ? selected.mix.rows : selected.mix.schedules[Number(selection)] ?? selected.mix.rows
+  const openingBalance = selection === 'all' ? total : tracks[Number(selection)]?.amount ?? total
+  const datedBalance = firstPayment && balanceDate ? balanceOnDate(rows, openingBalance, firstPayment, balanceDate) : undefined
   const payment = (value: number) => <bdi>{money.format(value)}</bdi>
   const metrics = [
     ['החזר ראשון', output.first], ['החזר מרבי בתרחיש הבסיס', output.peak],
@@ -70,6 +74,21 @@ export function MixResults({ output, alternatives, tracks, total }: {
             {tracks.map((track, index) => <option key={index} value={index}>{index + 1}. {trackTypes[track.type]}</option>)}
           </select>
         </label>
+        <details className="schedule-picker">
+          <summary>יתרת קרן לתאריך</summary>
+          <div className="mix-fields schedule-picker">
+            <label className="calc-field">תאריך תשלום ראשון
+              <input type="date" value={firstPayment} onChange={event => setFirstPayment(event.target.value)} />
+            </label>
+            <label className="calc-field">תאריך לבדיקת יתרה
+              <input type="date" value={balanceDate} onChange={event => setBalanceDate(event.target.value)} />
+            </label>
+          </div>
+          {datedBalance && <p className="schedule-picker" role="status">
+            יתרת קרן {payment(datedBalance.balance)} · אחרי {datedBalance.paymentsMade} תשלומים לפי הלוח.
+          </p>}
+          <p className="schedule-picker">היתרה מחושבת לפי התשלום האחרון עד לתאריך. אם יום התשלום אינו קיים בחודש, משתמשים ביום האחרון באותו חודש.</p>
+        </details>
         <div className="schedule-scroll" tabIndex={0} role="region" aria-label="לוח סילוקין חודשי">
           <table className="schedule-table">
             <thead><tr>{['חודש', 'תשלום', 'קרן ששולמה', 'ריבית ששולמה', 'ריבית שנצברה', 'הצמדה', 'יתרה'].map(label =>

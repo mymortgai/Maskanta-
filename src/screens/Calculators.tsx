@@ -90,7 +90,7 @@ export function CalculatorDetails({ item, initialInput, vault }: {
       return
     }
 
-    if (item.id === 'prime' && Boolean(input.source?.trim()) !== Boolean(input.updated)) {
+    if (form.marketSource && Boolean(input.source?.trim()) !== Boolean(input.updated)) {
       setMessage('יש להזין גם מקור וגם תאריך עדכון, או להשאיר את שניהם ריקים בסימולציה.')
       return
     }
@@ -122,7 +122,7 @@ export function CalculatorDetails({ item, initialInput, vault }: {
             {errors[field.key] && <small className="form-error" id={`${field.key}-error`}>{errors[field.key]}</small>}
           </div>
         ))}
-        {item.id === 'prime' && (
+        {form.marketSource && (
           <>
             <div className="calc-field">
               <label htmlFor="market-source">מקור הריבית <small>· רשות</small></label>
@@ -150,7 +150,7 @@ export function CalculatorDetails({ item, initialInput, vault }: {
               ))}
             </dl>
             {result.warning && <p className="calc-warning">{result.warning}</p>}
-            {item.id === 'prime' && input.updated && (
+            {form.marketSource && input.updated && (
               <p>עודכן ידנית בתאריך <bdi>{input.updated}</bdi> · מקור: {input.source.trim()}</p>
             )}
             <p>סימולציה — אינה אישור בנקאי</p>

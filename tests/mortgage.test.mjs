@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { annuity, equalPrincipal, financing, primeRate, repaymentCapacity } from '../src/calculations/mortgage.ts'
+import { anchorRate, annuity, convertAnnualRate, equalPrincipal, financing, primeRate, rateStress, repaymentCapacity } from '../src/calculations/mortgage.ts'
 
 test('financing uses bank-recognized value and separates expenses', () => {
   assert.deepEqual(financing(1_015_000, 1_015_000, 761_250, 0), {
@@ -35,4 +35,22 @@ test('equal principal charges interest on the opening balance', () => {
     monthlyPrincipal: 400, firstPayment: 412, lastPayment: 404, interest: 24, total: 1_224,
   })
   assert.equal(equalPrincipal(1_200, 0, 3).interest, 0)
+})
+
+test('annual nominal and effective rates round-trip across monthly compounding', () => {
+  const result = convertAnnualRate(12, 12, 'nominal')
+  assert.equal(result.periodic, 1)
+  assert.equal(result.effective.toFixed(4), '12.6825')
+  const reverse = convertAnnualRate(result.effective, 12, 'effective')
+  assert.equal(reverse.nominal.toFixed(4), '12.0000')
+  assert.equal(convertAnnualRate(0, 365, 'nominal').effective, 0)
+})
+
+test('anchor margin and rate stress use the entered values', () => {
+  assert.equal(anchorRate(4.5, -0.75), 3.75)
+  const result = rateStress(120_000, 0, 5, 120, 11_000, 1_000)
+  assert.equal(result.base, 1000)
+  assert.equal(result.basePti, 10)
+  assert.ok(result.stressed > result.base && result.stressedPti > result.basePti)
+  assert.throws(() => rateStress(120_000, 5, 4, 120, 11_000, 1_000), RangeError)
 })

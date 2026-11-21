@@ -1,12 +1,13 @@
 import { bridgeLoan, compareOffers, earlyRepayment } from './advanced'
 import type { Calculator } from '../catalog'
-import { annuity, equalPrincipal, financing, primeRate, repaymentCapacity } from './mortgage'
+import { anchorRate, annuity, convertAnnualRate, equalPrincipal, financing, primeRate, rateStress, repaymentCapacity } from './mortgage'
 
-type Field = { key: string; label: string; unit: string; optional?: boolean; signed?: boolean; whole?: boolean; max?: number }
+type Field = { key: string; label: string; unit: string; optional?: boolean; signed?: boolean; whole?: boolean; max?: number; min?: number }
 type Result = { label: string; value: number; unit: 'money' | 'percent' | 'months' }
 type Form = {
   fields: Field[]
   assumption: string
+  marketSource?: boolean
   calculate: (values: Record<string, number>) => { results: Result[]; warning?: string }
 }
 
@@ -70,6 +71,7 @@ export const forms: Record<Calculator['id'], Form> = {
     },
   },
   prime: {
+    marketSource: true,
     fields: [percent('bankRate', 'ריבית בנק ישראל'), { ...percent('margin', 'מרווח מסלול'), unit: 'נק׳ אחוז', signed: true }],
     assumption: 'ריבית פריים = ריבית בנק ישראל + 1.5 נקודות אחוז. ריבית המסלול = פריים + המרווח. ריבית בנק ישראל מוזנת ידנית כהנחת סימולציה.',
     calculate({ bankRate, margin }) {
@@ -95,6 +97,39 @@ export const forms: Record<Calculator['id'], Form> = {
         moneyResult('קרן חודשית', result.monthlyPrincipal), moneyResult('סך ריבית', result.interest),
         moneyResult('סך תשלומים', result.total),
       ] }
+    },
+  },
+  'effective-rate': {
+    fields: [{ ...rate('nominal', 'ריבית שנתית נומינלית'), optional: true },
+      { ...rate('effective', 'ריבית שנתית אפקטיבית'), optional: true },
+      { key: 'periods', label: 'תקופות צבירה בשנה', unit: 'תקופות', whole: true, min: 1, max: 365 }],
+    assumption: 'מלא שדה ריבית אחד. הריבית האפקטיבית = (1 + ריבית לתקופה) בחזקת מספר התקופות בשנה, פחות 1. ריבית נומינלית = ריבית לתקופה כפול מספר התקופות. לדוגמה, לצבירה חודשית הזן 12.',
+    calculate({ nominal, effective, periods }) {
+      if ((nominal === undefined) === (effective === undefined)) throw new RangeError('יש למלא רק ריבית נומינלית או רק ריבית אפקטיבית.')
+      const result = convertAnnualRate(nominal ?? effective, periods, nominal === undefined ? 'effective' : 'nominal')
+      return { results: [percentResult('ריבית שנתית אפקטיבית', result.effective),
+        percentResult('ריבית שנתית נומינלית', result.nominal), percentResult('ריבית לתקופת צבירה', result.periodic)] }
+    },
+  },
+  'anchor-rate': {
+    marketSource: true,
+    fields: [rate('anchor', 'ריבית עוגן שנתית'), { ...percent('margin', 'מרווח מסלול'), unit: 'נק׳ אחוז', signed: true }],
+    assumption: 'ריבית מסלול = ריבית עוגן + מרווח בנקודות אחוז. אפשר להזין מרווח שלילי. העוגן מוזן ידנית לפי המקור שבחרת.',
+    calculate({ anchor, margin }) {
+      return { results: [percentResult('ריבית המסלול', anchorRate(anchor, margin))] }
+    },
+  },
+  'rate-stress': {
+    fields: [amount('principal', 'סכום הלוואה או יתרה'), rate('baseRate', 'ריבית התחלתית שנתית'),
+      rate('highRate', 'ריבית שנתית גבוהה לבדיקה'), term('months', 'תקופה בחודשים'), amount('income', 'הכנסה חודשית מוכרת'),
+      amount('commitments', 'התחייבויות חודשיות'), { ...percent('target', 'יעד יחס החזר'), optional: true }],
+    assumption: 'סימולציית שפיצר בשתי ריביות על אותה קרן ותקופה, ללא הצמדה, עמלות או ביטוח. יחס החזר מבוסס על הכנסה מוכרת פחות התחייבויות, לפי הנתונים שהוזנו.',
+    calculate({ principal, baseRate, highRate, months, income, commitments, target }) {
+      const result = rateStress(principal, baseRate, highRate, months, income, commitments)
+      return { results: [moneyResult('החזר חודשי בריבית גבוהה', result.stressed), moneyResult('החזר חודשי בסיסי', result.base),
+        moneyResult('תוספת להחזר החודשי', result.increase), percentResult('יחס החזר בתרחיש', result.stressedPti),
+        percentResult('יחס החזר בסיסי', result.basePti)],
+        warning: target !== undefined && result.stressedPti > target ? 'יחס ההחזר בתרחיש גבוה מהיעד שהזנת.' : undefined }
     },
   },
   refinance: {
@@ -171,8 +206,8 @@ export function validate(form: Form, input: Record<string, string>) {
       errors[field.key] = 'יש להזין מספר בטווח תקין.'
     } else if (!field.signed && value < 0) {
       errors[field.key] = 'יש להזין מספר שאינו שלילי.'
-    } else if (field.whole && (!Number.isInteger(value) || value < 1 || value > 360)) {
-      errors[field.key] = 'יש להזין 1 עד 360 חודשים שלמים.'
+    } else if (field.whole && (!Number.isInteger(value) || value < (field.min ?? 1) || value > (field.max ?? 360))) {
+      errors[field.key] = `יש להזין ${field.min ?? 1} עד ${field.max ?? 360} ${field.unit} שלמים.`
     } else if ((field.key === 'limit' || field.key === 'target') && value > 100) {
       errors[field.key] = 'יש להזין אחוז בין 0 ל־100.'
     } else if (field.max !== undefined && value > field.max) {

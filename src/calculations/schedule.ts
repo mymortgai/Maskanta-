@@ -132,3 +132,19 @@ export function buildMix(tracks: Track[], scenario: Scenario) {
     index: rows.reduce((sum, row) => sum + row.index, 0),
   }
 }
+
+export function balanceOnDate(
+  rows: readonly Month[], openingBalance: number, firstPaymentDate: string, asOfDate: string,
+) {
+  const first = new Date(firstPaymentDate + 'T00:00:00Z')
+  const asOf = new Date(asOfDate + 'T00:00:00Z')
+  if (!Number.isFinite(first.getTime()) || !Number.isFinite(asOf.getTime())) return undefined
+  if (asOf < first) return { balance: openingBalance, paymentsMade: 0 }
+
+  const months = (asOf.getUTCFullYear() - first.getUTCFullYear()) * 12 + asOf.getUTCMonth() - first.getUTCMonth()
+  const lastDay = new Date(asOf)
+  lastDay.setUTCMonth(asOf.getUTCMonth() + 1, 0)
+  const dueDay = Math.min(first.getUTCDate(), lastDay.getUTCDate())
+  const paymentsMade = Math.min(rows.length, months + (asOf.getUTCDate() >= dueDay ? 1 : 0))
+  return { balance: rows[paymentsMade - 1]?.balance ?? openingBalance, paymentsMade }
+}

@@ -45,3 +45,29 @@ export function equalPrincipal(principal: number, annualRate: number, months: nu
     interest,
   }
 }
+
+export function convertAnnualRate(rate: number, periods: number, from: 'nominal' | 'effective') {
+  const periodic = from === 'nominal' ? rate / 100 / periods
+    : Math.expm1(Math.log1p(rate / 100) / periods)
+  return {
+    periodic: periodic * 100,
+    nominal: periodic * periods * 100,
+    effective: Math.expm1(periods * Math.log1p(periodic)) * 100,
+  }
+}
+
+export function anchorRate(anchor: number, margin: number) {
+  return anchor + margin
+}
+
+export function rateStress(principal: number, baseRate: number, highRate: number, months: number,
+  income: number, commitments: number) {
+  if (highRate < baseRate) throw new RangeError('ריבית התרחיש צריכה להיות לפחות כמו ריבית הבסיס.')
+  const base = annuity(principal, baseRate, months).payment
+  const stressed = annuity(principal, highRate, months).payment
+  return {
+    base, stressed, increase: stressed - base,
+    basePti: repaymentCapacity(income, commitments, base).pti,
+    stressedPti: repaymentCapacity(income, commitments, stressed).pti,
+  }
+}
