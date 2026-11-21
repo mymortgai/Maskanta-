@@ -199,3 +199,13 @@ small, .intro, .panel p { color: var(--muted); }
 .schedule-table thead th { position: sticky; top: 0; background: #e2f6f2; }
 @media (max-width: 345px) { .mix-fields { grid-template-columns: 1fr; } }
 html { scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+
+.save-entry, .saved-entry { margin-top: 14px; }
+.save-entry p { margin-top: 8px; }
+.save-entry a { text-decoration: underline; color: var(--teal); }
+.entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.saved-entry .entry-actions { margin-top: 10px; }
+.saved-confirm { margin-top: 8px; border-radius: 10px; background: #fff1d7; padding: 12px; }
+.saved-confirm .entry-actions { margin-top: 8px; }
+.panel .form-error { color: #aa252d; }
+button:disabled { cursor: default; opacity: .65; }

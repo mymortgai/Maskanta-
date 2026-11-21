@@ -1,20 +1,8 @@
-import { Bookmark, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
+import type { Vault } from '../storage/useVault'
+import { VaultSettings } from './VaultSettings'
 
-export function Saved() {
-  return (
-    <>
-      <h1>שמורים</h1>
-      <p className="intro">תרגולים ותיקי משכנתא במכשיר.</p>
-      <section className="panel empty">
-        <span className="icon-tile blue"><Bookmark size={24} /></span>
-        <h2>אין תיקים שמורים</h2>
-        <p>שמירה מקומית ופתיחה חוזרת יתווספו בשלב האחסון.</p>
-      </section>
-    </>
-  )
-}
-
-export function Settings() {
+export function Settings({ vault }: { vault: Vault }) {
   return (
     <>
       <h1>הגדרות</h1>
@@ -23,12 +11,9 @@ export function Settings() {
           <span className="icon-tile mint"><SlidersHorizontal size={22} /></span>
           <div><h2>נתוני שוק וכללי חישוב</h2><p>אפשר להזין ריביות ויעדי החזר במחשבונים. הגדרות קבועות יתווספו בהמשך.</p></div>
         </section>
+        <VaultSettings vault={vault} />
         <section className="panel settings-row">
-          <span className="icon-tile blue"><ShieldCheck size={22} /></span>
-          <div><h2>פרטיות וגיבוי</h2><p>נעילה, הצפנה וגיבוי ידני יתווספו עם האחסון המקומי.</p></div>
-        </section>
-        <section className="panel settings-row">
-          <div><h2>גרסת האפליקציה</h2><p><bdi>0.3.0</bdi> · לוחות סילוקין ותמהילים</p></div>
+          <div><h2>גרסת האפליקציה</h2><p><bdi>0.4.0</bdi> · תיקים וגיבוי</p></div>
         </section>
       </div>
     </>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">משכנתא PRO</string>
+    <string name="title_activity_main">משכנתא PRO</string>
+    <string name="package_name">il.mymortgai.mashkantapro</string>
+    <string name="custom_url_scheme">il.mymortgai.mashkantapro</string>
+</resources>

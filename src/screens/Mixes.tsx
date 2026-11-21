@@ -1,22 +1,27 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { buildMix, type Scenario, type Track } from '../calculations/schedule'
+import type { EntryData } from '../storage/cases'
+import type { Vault } from '../storage/useVault'
+import { SaveEntry } from './SaveEntry'
 import { MixResults, money, type Alternative, type MixOutput } from './MixResults'
 import { defaultTrack, NumericField, readNumber, readTrack, TrackFields, type DraftTrack } from './MixTracks'
 
 type Calculation = { output: MixOutput; alternatives: Alternative[]; tracks: Track[]; total: number }
 
-export function Mixes() {
-  const nextId = useRef(2)
-  const [total, setTotal] = useState('')
-  const [drafts, setDrafts] = useState<DraftTrack[]>(() => [defaultTrack(1)])
-  const [index, setIndex] = useState('0')
-  const [scenarios, setScenarios] = useState(false)
-  const [changeMonth, setChangeMonth] = useState('13')
-  const [rateIncrease, setRateIncrease] = useState('2')
-  const [indexIncrease, setIndexIncrease] = useState('2')
-  const [custom, setCustom] = useState(false)
-  const [customIndex, setCustomIndex] = useState('0')
-  const [customRate, setCustomRate] = useState('0')
+type SavedMix = Extract<EntryData, { kind: 'mix' }>
+
+export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) {
+  const nextId = useRef((initial?.tracks.length ?? 1) + 1)
+  const [total, setTotal] = useState(initial?.total ?? '')
+  const [drafts, setDrafts] = useState<DraftTrack[]>(() => initial?.tracks.map((track, index) => ({ ...track, id: index + 1 })) ?? [defaultTrack(1)])
+  const [index, setIndex] = useState(initial?.index ?? '0')
+  const [scenarios, setScenarios] = useState(initial?.scenarios ?? false)
+  const [changeMonth, setChangeMonth] = useState(initial?.changeMonth ?? '13')
+  const [rateIncrease, setRateIncrease] = useState(initial?.rateIncrease ?? '2')
+  const [indexIncrease, setIndexIncrease] = useState(initial?.indexIncrease ?? '2')
+  const [custom, setCustom] = useState(initial?.custom ?? false)
+  const [customIndex, setCustomIndex] = useState(initial?.customIndex ?? '0')
+  const [customRate, setCustomRate] = useState(initial?.customRate ?? '0')
   const [result, setResult] = useState<Calculation>()
   const [reference, setReference] = useState<MixOutput>()
   const [error, setError] = useState('')
@@ -138,6 +143,10 @@ export function Mixes() {
           ...result.alternatives,
           ...(reference ? [{ label: 'תמהיל להשוואה', mix: reference }] : []),
         ]} />
+        <SaveEntry vault={vault} data={{
+          kind: 'mix', total, index, tracks: drafts, scenarios, changeMonth, rateIncrease, indexIncrease,
+          custom, customIndex, customRate,
+        }} />
       </>}
       <details className="panel mix-notes">
         <summary>הנחות וסדר החישוב</summary>

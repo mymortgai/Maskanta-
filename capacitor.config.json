@@ -1,0 +1,7 @@
+{
+  "appId": "il.mymortgai.mashkantapro",
+  "appName": "משכנתא PRO",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https", "hostname": "localhost" }
+}

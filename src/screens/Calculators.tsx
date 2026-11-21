@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Search, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
 import { forms, validate } from '../calculations/forms'
+import type { Vault } from '../storage/useVault'
+import { SaveEntry } from './SaveEntry'
 
 export function CalculatorLink({ item }: { item: Calculator }) {
   return (
@@ -58,9 +60,13 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
 const moneyFormat = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' })
 const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export function CalculatorDetails({ item }: { item: Calculator }) {
+export function CalculatorDetails({ item, initialInput, vault }: {
+  item: Calculator
+  initialInput?: Record<string, string>
+  vault: Vault
+}) {
   const form = forms[item.id]
-  const [input, setInput] = useState<Record<string, string>>({})
+  const [input, setInput] = useState<Record<string, string>>(() => initialInput ?? {})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<ReturnType<typeof form.calculate>>()
@@ -151,6 +157,7 @@ export function CalculatorDetails({ item }: { item: Calculator }) {
           </section>
         )}
       </div>
+      {result && <SaveEntry vault={vault} data={{ kind: 'calculator', calculator: item.id, input }} />}
       <section className="panel calc-assumptions">
         <h2>נוסחה והנחות</h2>
         <p>{form.assumption}</p>

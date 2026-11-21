@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { blankVault, readVault, type Entry, type EntryData, type VaultData } from './cases'
+import { deviceVault, native } from './device'
+
+export function useVault() {
+  const [data, setData] = useState<VaultData>()
+  const [lockedVersion, setLockedVersion] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const memory = useRef(blankVault)
+  const active = useRef<VaultData | undefined>(undefined)
+  const lockVersion = useRef(0)
+  const inFlight = useRef(false)
+
+  const update = useCallback((next?: VaultData) => {
+    active.current = next
+    setData(next)
+  }, [])
+
+  const close = useCallback(() => {
+    lockVersion.current++
+    update(undefined)
+    setLockedVersion(lockVersion.current)
+  }, [update])
+
+  useEffect(() => {
+    if (!native) return
+    const listener = deviceVault.addListener('locked', () => {
+      if (active.current || inFlight.current) close()
+    })
+    return () => { void listener.then(handle => handle.remove()) }
+  }, [close])
+
+  async function run<T>(operation: (version: number) => Promise<T>): Promise<T | undefined> {
+    if (inFlight.current) return
+    inFlight.current = true
+    setBusy(true)
+    setError('')
+    try {
+      return await operation(lockVersion.current)
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'הפעולה לא הושלמה.')
+    } finally {
+      inFlight.current = false
+      setBusy(false)
+    }
+  }
+
+  function checkVersion(version: number) {
+    if (version !== lockVersion.current) throw new Error('התיקים ננעלו. יש לפתוח אותם מחדש.')
+  }
+
+  async function open(version: number) {
+    if (active.current) return active.current
+    let next = memory.current
+    if (native) {
+      await deviceVault.unlock()
+      const result = await deviceVault.read()
+      next = result.data ? readVault(JSON.parse(result.data)) : blankVault
+    }
+    checkVersion(version)
+    update(next)
+    return next
+  }
+
+  async function commit(next: VaultData, version: number) {
+    checkVersion(version)
+    readVault(next)
+    if (native) await deviceVault.write({ data: JSON.stringify(next) })
+    else memory.current = next
+    checkVersion(version)
+    update(next)
+  }
+
+  function save(title: string, entryData: EntryData) {
+    return run(async version => {
+      const current = await open(version)
+      const unique = Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('')
+      const entry = { id: unique, title: title.trim(), data: entryData, updated: Date.now() }
+      await commit({ version: 1, entries: [entry, ...current.entries] }, version)
+      return entry
+    })
+  }
+
+  function rename(entry: Entry, title: string) {
+    return run(async version => {
+      const current = await open(version)
+      await commit({ version: 1, entries: current.entries.map(item => item.id === entry.id
+        ? { ...item, title: title.trim(), updated: Date.now() } : item) }, version)
+      return true
+    })
+  }
+
+  function remove(entry: Entry) {
+    return run(async version => {
+      const current = await open(version)
+      await commit({ version: 1, entries: current.entries.filter(item => item.id !== entry.id) }, version)
+      return true
+    })
+  }
+
+  return {
+    data, busy, error, lockedVersion, save, rename, remove,
+    unlock: () => run(open),
+    lock: () => {
+      close()
+      if (native) void deviceVault.lock().catch(() => setError('לא ניתן לנעול את מסד התיקים.'))
+    },
+    replace: (next: VaultData) => run(async version => {
+      if (!active.current) throw new Error('יש לפתוח את התיקים לפני הייבוא.')
+      await commit(next, version)
+      return true
+    }),
+    erase: () => run(async version => {
+      if (!active.current) throw new Error('יש לפתוח את התיקים לפני המחיקה.')
+      if (native) await deviceVault.clear()
+      else memory.current = blankVault
+      checkVersion(version)
+      update(blankVault)
+      return true
+    }),
+  }
+}
+
+export type Vault = ReturnType<typeof useVault>
