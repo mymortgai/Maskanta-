@@ -1,0 +1,52 @@
+import { ArrowLeft, History, House, WifiOff } from 'lucide-react'
+import { calculators } from '../catalog'
+import { CalculatorLink } from './Calculators'
+
+export function Home() {
+  return (
+    <>
+      <section className="hero">
+        <div className="hero-icon"><House size={29} aria-hidden="true" /></div>
+        <span className="offline"><WifiOff size={15} /> פועל ללא אינטרנט</span>
+        <h1>מתכננים משכנתא</h1>
+        <p>בודקים מימון, מעריכים החזר ובוחנים תמהילים לפני קבלת החלטה.</p>
+        <div className="hero-actions">
+          <a className="hero-action" href="#calculators">פתיחת מחשבון <ArrowLeft size={17} /></a>
+          <a className="exercise-link" href="#exercise">פתיחת תרגול לדוגמה</a>
+        </div>
+      </section>
+      <section className="section">
+        <div className="section-heading">
+          <h2>מחשבונים נפוצים</h2>
+          <a href="#calculators">לכל המחשבונים <ArrowLeft size={15} /></a>
+        </div>
+        <div className="quick-grid">{calculators.map(item => <CalculatorLink item={item} key={item.id} />)}</div>
+      </section>
+      <section className="section">
+        <h2>חישובים אחרונים</h2>
+        <div className="panel empty-inline"><History size={23} aria-hidden="true" /><span>אין חישובים אחרונים</span></div>
+      </section>
+    </>
+  )
+}
+
+const exercise = [
+  { label: 'מחיר הנכס', amount: '1,015,000 ₪' },
+  { label: 'שווי מוכר לבנק', amount: '1,015,000 ₪' },
+  { label: 'סכום הלוואה', amount: '761,250 ₪' },
+]
+
+export function Exercise() {
+  return (
+    <>
+      <h1>תרגול לדוגמה</h1>
+      <p className="intro">נתוני דמה לעסקת רכישה.</p>
+      <dl className="panel exercise-data">
+        {exercise.map(({ label, amount }) => (
+          <div key={label}><dt>{label}</dt><dd><bdi>{amount}</bdi></dd></div>
+        ))}
+      </dl>
+      <a className="back" href="#calculator/financing">למסך מימון והון עצמי <ArrowLeft size={17} /></a>
+    </>
+  )
+}

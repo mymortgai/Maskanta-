@@ -1,0 +1,94 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, Bookmark, Calculator, House, Layers, Settings as SettingsIcon } from 'lucide-react'
+import { calculators, type Calculator as CalculatorItem } from './catalog'
+import { CalculatorDetails, CalculatorLibrary } from './screens/Calculators'
+import { Exercise, Home } from './screens/Home'
+import { Mixes, Saved, Settings } from './screens/Workspace'
+
+const tabs = [
+  { id: 'home', label: 'בית', icon: House },
+  { id: 'calculators', label: 'מחשבונים', icon: Calculator },
+  { id: 'mixes', label: 'תמהילים', icon: Layers },
+  { id: 'saved', label: 'שמורים', icon: Bookmark },
+] as const
+
+function readRoute() {
+  return window.location.hash.slice(1) || 'home'
+}
+
+export function App() {
+  const [route, setRoute] = useState(readRoute)
+  const [favorites, setFavorites] = useState<ReadonlySet<CalculatorItem['id']>>(new Set())
+  const main = useRef<HTMLElement>(null)
+  const item = calculators.find(calculator => route === `calculator/${calculator.id}`)
+
+  useEffect(() => {
+    function navigate() {
+      setRoute(readRoute())
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [route])
+
+  function toggleFavorite(id: CalculatorItem['id']) {
+    setFavorites(previous => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  let screen = <Home />
+  switch (route) {
+    case 'exercise':
+      screen = <Exercise />
+      break
+    case 'calculators':
+      screen = <CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite} />
+      break
+    case 'mixes':
+      screen = <Mixes />
+      break
+    case 'saved':
+      screen = <Saved />
+      break
+    case 'settings':
+      screen = <Settings />
+      break
+  }
+  if (item) screen = <CalculatorDetails item={item} />
+
+  const activeTab = item ? 'calculators' : route === 'exercise' ? 'home' : route
+  return (
+    <>
+      <header className="topbar">
+        <div className="frame header-inner">
+          <a className="brand" href="#home" aria-label="משכנתא PRO, בית">
+            <span className="brand-icon"><House size={21} aria-hidden="true" /></span>
+            <span>משכנתא <bdi>PRO</bdi></span>
+          </a>
+          <a href="#settings" className="icon-button" aria-label="הגדרות"
+            aria-current={route === 'settings' ? 'page' : undefined}><SettingsIcon size={22} /></a>
+        </div>
+      </header>
+      <main className="frame main" ref={main} tabIndex={-1}>
+        {item && <a className="back" href="#calculators"><ArrowRight size={17} /> למחשבונים</a>}
+        {(route === 'settings' || route === 'exercise') && <a className="back" href="#home"><ArrowRight size={17} /> למסך הבית</a>}
+        {screen}
+      </main>
+      <nav className="bottom-bar" aria-label="ניווט ראשי">
+        <div className="frame tabs">{tabs.map(tab => (
+          <a key={tab.id} href={`#${tab.id}`} aria-current={activeTab === tab.id ? 'page' : undefined}>
+            <tab.icon size={22} aria-hidden="true" /><span>{tab.label}</span>
+          </a>
+        ))}</div>
+      </nav>
+    </>
+  )
+}
