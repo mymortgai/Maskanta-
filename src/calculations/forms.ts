@@ -1,8 +1,9 @@
+import { bridgeLoan, compareOffers, earlyRepayment } from './advanced'
 import type { Calculator } from '../catalog'
 import { annuity, equalPrincipal, financing, primeRate, repaymentCapacity } from './mortgage'
 
-type Field = { key: string; label: string; unit: string; optional?: boolean; signed?: boolean; whole?: boolean }
-type Result = { label: string; value: number; unit: 'money' | 'percent' }
+type Field = { key: string; label: string; unit: string; optional?: boolean; signed?: boolean; whole?: boolean; max?: number }
+type Result = { label: string; value: number; unit: 'money' | 'percent' | 'months' }
 type Form = {
   fields: Field[]
   assumption: string
@@ -21,6 +22,9 @@ const loanFields = [
 ]
 const loanAssumption = 'ריבית חודשית = ריבית שנתית נומינלית ÷ 12. הריבית קבועה לכל התקופה. התקופה במחשבון זה מוגבלת ל־360 חודשים. הסכומים לפני הצמדה, עמלות וביטוח.'
 
+const term = (key: string, label: string): Field => ({ key, label, unit: 'חודשים', whole: true })
+const rate = (key: string, label: string): Field => ({ ...percent(key, label), max: 100 })
+const fixedComparison = 'הסימולציה משווה הלוואות בשפיצר, בריבית קבועה לא צמודה ובסכום קרן זהה. עמלות מוזנות בנפרד ומשולמות מראש. ההפרש מבוסס על סכומים נומינליים ללא היוון וללא ביטוח.'
 export const forms: Record<Calculator['id'], Form> = {
   financing: {
     fields: [
@@ -93,6 +97,61 @@ export const forms: Record<Calculator['id'], Form> = {
       ] }
     },
   },
+  refinance: {
+    fields: [amount('principal', 'יתרת קרן לסילוק'), rate('oldRate', 'ריבית שנתית קיימת'),
+      term('oldMonths', 'חודשים שנותרו בהלוואה הקיימת'), rate('newRate', 'ריבית שנתית חדשה'),
+      term('newMonths', 'תקופה חדשה בחודשים'), amount('fee', 'עמלת פירעון מוקדם'), amount('otherFees', 'עלויות מחזור נוספות')],
+    assumption: fixedComparison + ' הזן עמלות ועלויות מהצעת הבנק. הזן 0 אם אין עלות.',
+    calculate({ principal, oldRate, oldMonths, newRate, newMonths, fee, otherFees }) {
+      const result = compareOffers(principal, { rate: oldRate, months: oldMonths, fees: 0 },
+        { rate: newRate, months: newMonths, fees: fee + otherFees })
+      return { results: [moneyResult('הפרש לטובת המחזור', result.difference),
+        moneyResult('החזר חודשי קיים', result.paymentA), moneyResult('החזר חודשי חדש', result.paymentB),
+        moneyResult('סך תשלומים שנותרו במסלול הקיים', result.totalA), moneyResult('סך תשלומים במחזור כולל עלויות', result.totalB)] }
+    },
+  },
+  'early-repayment': {
+    fields: [amount('principal', 'יתרת קרן לסילוק'), rate('annualRate', 'ריבית שנתית נומינלית'),
+      term('months', 'חודשים שנותרו'), amount('prepaid', 'סכום פירעון לקרן'), amount('fee', 'עמלת פירעון מוקדם')],
+    assumption: 'פירעון בתחילת התקופה שנותרה בהלוואת שפיצר קבועה לא צמודה. במסלול הקיצור ממשיכים בהחזר המקורי עד התשלום האחרון. החיסכון הנומינלי כולל את עמלת הפירעון שהוזנה.',
+    calculate({ principal, annualRate, months, prepaid, fee }) {
+      const result = earlyRepayment(principal, annualRate, months, prepaid, fee)
+      return { results: [moneyResult('יתרת קרן לאחר פירעון', result.balance),
+        moneyResult('החזר לפני פירעון', result.currentPayment), moneyResult('החזר מופחת באותה תקופה', result.reducedPayment),
+        { label: 'תקופה מקוצרת', value: result.shortenedMonths, unit: 'months' },
+        moneyResult('חיסכון נטו בקיצור תקופה', result.shorterSaving),
+        moneyResult('חיסכון נטו בהקטנת החזר', result.lowerPaymentSaving)] }
+    },
+  },
+  bridge: {
+    fields: [amount('purchase', 'מחיר הדירה החליפית'), amount('costs', 'הוצאות רכישה'),
+      amount('equity', 'הון עצמי זמין לפני המכירה'), amount('mortgage', 'משכנתא קבועה לרכישה'),
+      amount('proceeds', 'תמורה צפויה ממכירת הדירה'), amount('saleBalance', 'יתרת חוב על הדירה הנמכרת'),
+      amount('saleCosts', 'הוצאות מכירה'), rate('annualRate', 'ריבית גישור שנתית נומינלית'),
+      term('months', 'מספר חודשי גישור'), amount('fees', 'עמלות גישור')],
+    assumption: 'גישור בריבית קבועה לא צמודה. הריבית משולמת בכל חודש, הקרן בחודש האחרון והעמלות בנפרד. התמורה נטו היא מחיר המכירה פחות חוב והוצאות מכירה. הזן מסים והוצאות לפי הנתונים שבידך.',
+    calculate({ purchase, costs, equity, mortgage, proceeds, saleBalance, saleCosts, annualRate, months, fees }) {
+      const result = bridgeLoan(purchase, costs, equity, mortgage, proceeds, saleBalance, saleCosts, annualRate, months, fees)
+      return { results: [moneyResult('סכום הגישור הנדרש', result.amount), moneyResult('ריבית חודשית', result.interestPayment),
+        moneyResult('תשלום בחודש האחרון', result.lastPayment), moneyResult('עלות ריבית ועמלות', result.cost),
+        moneyResult('תמורה נטו צפויה מהמכירה', result.netSale), moneyResult('פער מימון בתום הגישור', result.saleShortfall)],
+        warning: result.saleShortfall > 0 ? 'התמורה נטו נמוכה מסכום הקרן הדרוש בסוף הגישור.' : undefined }
+    },
+  },
+  'bank-offers': {
+    fields: [amount('principal', 'סכום הלוואה משותף'), rate('rateA', 'ריבית שנתית · הצעה א׳'),
+      term('monthsA', 'תקופה בחודשים · הצעה א׳'), amount('feesA', 'עלויות חד־פעמיות · הצעה א׳'),
+      rate('rateB', 'ריבית שנתית · הצעה ב׳'), term('monthsB', 'תקופה בחודשים · הצעה ב׳'),
+      amount('feesB', 'עלויות חד־פעמיות · הצעה ב׳')],
+    assumption: fixedComparison + ' ההפרש הוא סך הצעה א׳ פחות סך הצעה ב׳.',
+    calculate({ principal, rateA, monthsA, feesA, rateB, monthsB, feesB }) {
+      const result = compareOffers(principal, { rate: rateA, months: monthsA, fees: feesA },
+        { rate: rateB, months: monthsB, fees: feesB })
+      return { results: [moneyResult('הפרש כולל · א׳ פחות ב׳', result.difference),
+        moneyResult('החזר חודשי · א׳', result.paymentA), moneyResult('החזר חודשי · ב׳', result.paymentB),
+        moneyResult('סך תשלומים כולל עלויות · א׳', result.totalA), moneyResult('סך תשלומים כולל עלויות · ב׳', result.totalB)] }
+    },
+  },
 }
 
 export function validate(form: Form, input: Record<string, string>) {
@@ -116,6 +175,8 @@ export function validate(form: Form, input: Record<string, string>) {
       errors[field.key] = 'יש להזין 1 עד 360 חודשים שלמים.'
     } else if ((field.key === 'limit' || field.key === 'target') && value > 100) {
       errors[field.key] = 'יש להזין אחוז בין 0 ל־100.'
+    } else if (field.max !== undefined && value > field.max) {
+      errors[field.key] = 'יש להזין ריבית בין 0 ל־100.'
     } else if (field.key === 'recognized' && value === 0) {
       errors[field.key] = 'יש להזין שווי גדול מאפס.'
     } else {

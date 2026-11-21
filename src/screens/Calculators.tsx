@@ -145,7 +145,7 @@ export function CalculatorDetails({ item, initialInput, vault }: {
               {result.results.map(row => (
                 <div key={row.label}>
                   <dt>{row.label}</dt>
-                  <dd><bdi>{row.unit === 'money' ? moneyFormat.format(row.value) : percentFormat.format(row.value / 100)}</bdi></dd>
+                  <dd><bdi>{row.unit === 'money' ? moneyFormat.format(row.value) : row.unit === 'percent' ? percentFormat.format(row.value / 100) : row.value + ' חודשים'}</bdi></dd>
                 </div>
               ))}
             </dl>

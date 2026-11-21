@@ -37,7 +37,7 @@ function isTrack(track: unknown): boolean {
 
 function isEntryData(value: unknown): value is EntryData {
   if (!record(value)) return false
-  if (value.kind === 'calculator') return ['financing', 'income', 'prime', 'annuity', 'equal-principal']
+  if (value.kind === 'calculator') return ['financing', 'income', 'prime', 'annuity', 'equal-principal', 'refinance', 'early-repayment', 'bridge', 'bank-offers']
     .includes(String(value.calculator)) && isInput(value.input)
   return value.kind === 'mix' && Array.isArray(value.tracks) && value.tracks.length >= 1 &&
     value.tracks.length <= 12 && value.tracks.every(isTrack) &&
