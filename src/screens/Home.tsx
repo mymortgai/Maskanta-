@@ -20,7 +20,7 @@ export function Home() {
           <h2>מחשבונים נפוצים</h2>
           <a href="#calculators">לכל המחשבונים <ArrowLeft size={15} /></a>
         </div>
-        <div className="quick-grid">{calculators.map(item => <CalculatorLink item={item} key={item.id} />)}</div>
+        <div className="quick-grid">{calculators.slice(0, 4).map(item => <CalculatorLink item={item} key={item.id} />)}</div>
       </section>
       <section className="section">
         <h2>חישובים אחרונים</h2>

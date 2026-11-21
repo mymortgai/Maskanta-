@@ -35,14 +35,14 @@ export function Settings() {
       <div className="settings-list">
         <section className="panel settings-row">
           <span className="icon-tile mint"><SlidersHorizontal size={22} /></span>
-          <div><h2>נתוני שוק וכללי חישוב</h2><p>ריביות, יעד יחס החזר וכללי עיגול יתווספו עם מנוע החישוב.</p></div>
+          <div><h2>נתוני שוק וכללי חישוב</h2><p>אפשר להזין ריביות ויעדי החזר במחשבונים. הגדרות קבועות יתווספו בהמשך.</p></div>
         </section>
         <section className="panel settings-row">
           <span className="icon-tile blue"><ShieldCheck size={22} /></span>
           <div><h2>פרטיות וגיבוי</h2><p>נעילה, הצפנה וגיבוי ידני יתווספו עם האחסון המקומי.</p></div>
         </section>
         <section className="panel settings-row">
-          <div><h2>גרסת האפליקציה</h2><p><bdi>0.1.0</bdi> · שלד ממשק</p></div>
+          <div><h2>גרסת האפליקציה</h2><p><bdi>0.2.0</bdi> · מחשבוני בסיס</p></div>
         </section>
       </div>
     </>

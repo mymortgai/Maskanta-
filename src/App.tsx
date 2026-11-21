@@ -62,7 +62,7 @@ export function App() {
       screen = <Settings />
       break
   }
-  if (item) screen = <CalculatorDetails item={item} />
+  if (item) screen = <CalculatorDetails key={item.id} item={item} />
 
   const activeTab = item ? 'calculators' : route === 'exercise' ? 'home' : route
   return (

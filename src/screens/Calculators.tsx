@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Search, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
+import { forms, validate } from '../calculations/forms'
 
 export function CalculatorLink({ item }: { item: Calculator }) {
   return (
@@ -53,16 +54,107 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
   )
 }
 
+
+const moneyFormat = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' })
+const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 export function CalculatorDetails({ item }: { item: Calculator }) {
+  const form = forms[item.id]
+  const [input, setInput] = useState<Record<string, string>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [message, setMessage] = useState('')
+  const [result, setResult] = useState<ReturnType<typeof form.calculate>>()
+
+  function change(key: string, value: string) {
+    setInput(previous => ({ ...previous, [key]: value }))
+    setErrors(previous => ({ ...previous, [key]: '' }))
+    setMessage('')
+    setResult(undefined)
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const validation = validate(form, input)
+    setErrors(validation.errors)
+    setMessage('')
+    setResult(undefined)
+    const firstInvalid = Object.keys(validation.errors)[0]
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus()
+      return
+    }
+
+    if (item.id === 'prime' && Boolean(input.source?.trim()) !== Boolean(input.updated)) {
+      setMessage('יש להזין גם מקור וגם תאריך עדכון, או להשאיר את שניהם ריקים בסימולציה.')
+      return
+    }
+
+    try {
+      setResult(form.calculate(validation.values))
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      setMessage(error.message)
+    }
+  }
+
   return (
     <>
       <h1>{item.name}</h1>
       <p className="intro">{item.description}</p>
-      <section className="panel">
+      <form className="panel calc-form" onSubmit={submit} noValidate>
         <h2>נתונים לחישוב</h2>
-        <ul className="field-list">{item.fields.map(field => <li key={field}>{field}</li>)}</ul>
+        {form.fields.map(field => (
+          <div className="calc-field" key={field.key}>
+            <label htmlFor={field.key}>{field.label}{field.optional && <small> · רשות</small>}</label>
+            <div className="calc-input">
+              <input id={field.key} type="text" inputMode={field.signed ? 'text' : field.whole ? 'numeric' : 'decimal'}
+                dir="ltr" maxLength={30} value={input[field.key] ?? ''} onChange={event => change(field.key, event.target.value)}
+                required={!field.optional} aria-invalid={Boolean(errors[field.key])}
+                aria-describedby={errors[field.key] ? `${field.key}-error` : undefined} />
+              <span>{field.unit}</span>
+            </div>
+            {errors[field.key] && <small className="form-error" id={`${field.key}-error`}>{errors[field.key]}</small>}
+          </div>
+        ))}
+        {item.id === 'prime' && (
+          <>
+            <div className="calc-field">
+              <label htmlFor="market-source">מקור הריבית <small>· רשות</small></label>
+              <input id="market-source" maxLength={120} value={input.source ?? ''} onChange={event => change('source', event.target.value)} />
+            </div>
+            <div className="calc-field">
+              <label htmlFor="market-date">תאריך עדכון <small>· רשות</small></label>
+              <input id="market-date" type="date" value={input.updated ?? ''} onChange={event => change('updated', event.target.value)} />
+            </div>
+          </>
+        )}
+        <button type="submit" className="calculate-button">חישוב</button>
+        {message && <p className="form-error" role="alert">{message}</p>}
+      </form>
+      <div aria-live="polite">
+        {result && (
+          <section className="panel calc-result">
+            <h2>תוצאת החישוב</h2>
+            <dl className="exercise-data">
+              {result.results.map(row => (
+                <div key={row.label}>
+                  <dt>{row.label}</dt>
+                  <dd><bdi>{row.unit === 'money' ? moneyFormat.format(row.value) : percentFormat.format(row.value / 100)}</bdi></dd>
+                </div>
+              ))}
+            </dl>
+            {result.warning && <p className="calc-warning">{result.warning}</p>}
+            {item.id === 'prime' && input.updated && (
+              <p>עודכן ידנית בתאריך <bdi>{input.updated}</bdi> · מקור: {input.source.trim()}</p>
+            )}
+            <p>סימולציה — אינה אישור בנקאי</p>
+          </section>
+        )}
+      </div>
+      <section className="panel calc-assumptions">
+        <h2>נוסחה והנחות</h2>
+        <p>{form.assumption}</p>
       </section>
-      <p className="notice">תצוגת מבנה המחשבון. הזנת נתונים וחישוב יתווספו בשלב הבא.</p>
     </>
   )
 }
