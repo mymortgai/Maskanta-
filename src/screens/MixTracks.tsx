@@ -25,7 +25,7 @@ export const defaultTrack = (id: number): DraftTrack => ({
 export function readNumber(text: string) {
   const value = text.trim()
   if (!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(value)) return NaN
-  const number = Number(value.replaceAll(',', ''))
+  const number = Number(value.replace(/,/g, ''))
   return Number.isFinite(number) && Math.abs(number) <= Number.MAX_SAFE_INTEGER ? number : NaN
 }
 

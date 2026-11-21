@@ -107,7 +107,7 @@ export function validate(form: Form, input: Record<string, string>) {
 
     // Accept plain decimals or correctly grouped thousands (including pasted amounts).
     const valid = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw)
-    const value = Number(raw.replaceAll(',', ''))
+    const value = Number(raw.replace(/,/g, ''))
     if (!valid || !Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) {
       errors[field.key] = 'יש להזין מספר בטווח תקין.'
     } else if (!field.signed && value < 0) {

@@ -22,7 +22,7 @@ export function MixResults({ output, alternatives, tracks, total }: {
   const metrics = [
     ['החזר ראשון', output.first], ['החזר מרבי בתרחיש הבסיס', output.peak],
     ['סך תשלומים בתרחיש הבסיס', output.total], ['סך ריבית שנצברה', output.interest],
-    ['שינוי קרן מהצמדה', output.index], ['יתרת קרן בסוף התקופה', output.rows.at(-1)?.balance ?? 0],
+    ['שינוי קרן מהצמדה', output.index], ['יתרת קרן בסוף התקופה', output.rows[output.rows.length - 1]?.balance ?? 0],
   ] as const
   const comparison = [{ label: 'בסיס', mix: output }, ...alternatives]
   const maxPeak = Math.max(1, ...comparison.map(item => item.mix.peak))

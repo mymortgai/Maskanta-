@@ -1,3 +1,3 @@
 import { defineConfig } from 'vite'
 
-export default defineConfig({ base: './' })
+export default defineConfig({ base: './', build: { target: ['chrome83', 'safari15'] } })

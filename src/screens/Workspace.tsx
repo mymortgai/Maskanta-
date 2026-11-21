@@ -13,7 +13,7 @@ export function Settings({ vault }: { vault: Vault }) {
         </section>
         <VaultSettings vault={vault} />
         <section className="panel settings-row">
-          <div><h2>גרסת האפליקציה</h2><p><bdi>0.4.0</bdi> · תיקים וגיבוי</p></div>
+          <div><h2>גרסת האפליקציה</h2><p><bdi>0.5.0</bdi> · גרסת Android</p></div>
         </section>
       </div>
     </>
