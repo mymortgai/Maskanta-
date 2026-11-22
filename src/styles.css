@@ -216,46 +216,48 @@ button:disabled { cursor: default; opacity: .65; }
 .calc-field-group { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 12px; }
 .calc-field-group legend { font-weight: 700; padding-inline: 4px; }
 
-.financing-intro {
+.calculator-banner {
   display: flex; align-items: center; gap: 14px; padding: 18px; margin-bottom: 15px;
   color: #fff; background: linear-gradient(130deg, #0b605c, #153850 65%, #162945);
   border-radius: 20px;
 }
-.financing-intro h1 { font-size: clamp(1.32rem, 4.6vw, 1.75rem); line-height: 1.35; }
-.financing-intro p { margin-top: 5px; font-size: .87rem; color: #d7ebe9; }
-.financing-hero-icon { display: grid; place-items: center; flex: 0 0 50px; height: 50px; border-radius: 15px; background: #ffffff20; color: #a4f2e9; }
-.financing-form { gap: 11px; }
-.financing-card { display: grid; gap: 12px; padding: 15px; }
-.financing-card-heading { display: flex; align-items: center; gap: 10px; }
-.financing-card-heading .icon-tile, .financing-disclosure .icon-tile { width: 36px; height: 36px; }
-.financing-form .calc-input {
+.calculator-banner h1 { font-size: clamp(1.32rem, 4.6vw, 1.75rem); line-height: 1.35; }
+.calculator-banner p { margin-top: 5px; font-size: .87rem; color: #d7ebe9; }
+.calculator-banner-icon { display: grid; place-items: center; flex: 0 0 50px; height: 50px; border-radius: 15px; background: #ffffff20; color: #a4f2e9; }
+.redesigned-calculator { gap: 11px; }
+.calculator-field-card { display: grid; gap: 12px; padding: 15px; }
+.calculator-field-card-heading { display: flex; align-items: center; gap: 10px; }
+.calculator-field-card-heading .icon-tile, .calculator-disclosure .icon-tile { width: 36px; height: 36px; }
+.redesigned-calculator .calc-input {
   gap: 0; border: 1px solid #c7d1de; border-radius: 10px; background: #f6f8fc; overflow: hidden;
 }
-.financing-form .calc-input:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
-.financing-form .calc-input.invalid { border-color: #aa252d; }
-.financing-form .calc-input input { border: none; border-radius: 0; background: transparent; text-align: right; font-variant-numeric: tabular-nums; outline: none; }
-.financing-form .calc-input input::placeholder { color: #67778d; opacity: 1; }
-.financing-form .calc-input span { display: grid; place-items: center; min-width: 42px; align-self: stretch; border-inline-start: 1px solid #dce4ee; color: #40536c; }
+.redesigned-calculator .calc-input:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
+.redesigned-calculator .calc-input.invalid { border-color: #aa252d; }
+.redesigned-calculator .calc-input input { border: none; border-radius: 0; background: transparent; text-align: right; font-variant-numeric: tabular-nums; outline: none; }
+.redesigned-calculator .calc-input input::placeholder { color: #67778d; opacity: 1; }
+.redesigned-calculator .calc-input span { display: grid; place-items: center; min-width: 42px; padding-inline: 4px; align-self: stretch; text-align: center; line-height: 1.2; border-inline-start: 1px solid #dce4ee; color: #40536c; }
 .financing-hint { color: var(--muted); line-height: 1.45; }
-.financing-disclosure { padding: 0 14px; }
-.financing-disclosure summary { display: grid; grid-template-columns: auto 1fr auto auto; gap: 9px; align-items: center; min-height: 58px; cursor: pointer; list-style: none; }
-.financing-disclosure summary::-webkit-details-marker { display: none; }
-.financing-disclosure-content { display: grid; gap: 12px; padding-block: 3px 14px; }
-.financing-summary { color: #40536c; font-size: .84rem; }
-.financing-chevron { color: var(--teal); }
-.financing-disclosure[open] .financing-chevron { transform: rotate(180deg); }
-.financing-form .calculate-button { min-height: 50px; border-radius: 12px; box-shadow: 0 3px 9px #08746f33; }
-.financing-result { scroll-margin-top: 12px; }
-.financing-result h2 { margin-bottom: 12px; }
-.financing-result dl div:first-child {
+.calculator-disclosure { padding: 0 14px; }
+.calculator-disclosure summary { display: grid; grid-template-columns: auto 1fr auto auto; gap: 9px; align-items: center; min-height: 58px; cursor: pointer; list-style: none; }
+.calculator-disclosure summary::-webkit-details-marker { display: none; }
+.calculator-disclosure-content { display: grid; gap: 12px; padding-block: 3px 14px; }
+.calculator-disclosure-summary { color: #40536c; font-size: .84rem; }
+.calculator-chevron { color: var(--teal); }
+.calculator-disclosure[open] .calculator-chevron { transform: rotate(180deg); }
+.redesigned-calculator .calculate-button { min-height: 50px; border-radius: 12px; box-shadow: 0 3px 9px #08746f33; }
+.calculator-highlight { scroll-margin-top: 12px; }
+.calculator-highlight h2 { margin-bottom: 12px; }
+.calculator-highlight dl div:first-child {
   background: #d9f3eb; color: #114d49; padding: 10px 13px; align-items: center; margin-bottom: 4px;
 }
-.financing-result dl div:first-child dd { font-size: clamp(1.55rem, 6vw, 2.15rem); line-height: 1.3; }
-.financing-result dl div:nth-child(3) { border-block: 1px solid #dce8e8; font-weight: 700; }
-.financing-disclosure.calc-assumptions p { margin-bottom: 14px; }
-.financing-disclosure.calc-assumptions summary { grid-template-columns: 1fr auto; }
+.calculator-highlight dl div:first-child dd { font-size: clamp(1.55rem, 6vw, 2.15rem); line-height: 1.3; }
+.calculator-highlight dl div + div { border-bottom: 1px solid #dce8e8; }
+.calculator-highlight.financing-result dl div:nth-child(3) { font-weight: 700; }
+.calculator-disclosure.calc-assumptions p { margin-bottom: 14px; }
+.calculator-disclosure.calc-assumptions summary { grid-template-columns: 1fr auto; }
 @media (min-width: 355px) {
-  .financing-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .financing-card-heading, .financing-card > label.calc-field { grid-column: 1 / -1; }
-  .financing-card > .calc-field { align-content: start; }
+  .calculator-field-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calculator-field-card-heading, .calculator-field-card > label.calc-field, .calculator-wide-field { grid-column: 1 / -1; }
+  .calculator-field-card > .calc-field { align-content: start; }
 }
+.redesigned-calculator > .form-error { padding-inline: 4px; }

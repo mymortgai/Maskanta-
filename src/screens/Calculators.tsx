@@ -1,9 +1,10 @@
+import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { expenseKeys, FinancingFields } from './FinancingFields'
 import { CalculationExport } from './CalculationExport'
 import { dealTypes, type DealType } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronDown, Search, Star } from 'lucide-react'
+import { ArrowLeft, Banknote, ChevronDown, CirclePercent, Landmark, ReceiptText, Search, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
 import { forms, validate } from '../calculations/forms'
 import type { Vault } from '../storage/useVault'
@@ -61,6 +62,11 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
 }
 
 
+const calculatorExamples: Record<string, string> = {
+  price: '1,200,000', recognized: '1,200,000', loan: '800,000', income: '12,000',
+  commitments: '1,500', payment: '3,500', principal: '800,000', annualRate: '5', months: '360',
+  bankRate: '4.25', margin: '-0.5',
+}
 const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function CalculatorDetails({ item, initialInput, vault, onCalculated, onStartMix }: {
@@ -72,6 +78,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
 }) {
   const form = forms[item.id]
   const isFinancing = item.id === 'financing'
+  const redesigned = isFinancing || item.id === 'income' || item.id === 'annuity' || item.id === 'prime'
   const showResult = useRef(false)
   const resultPanel = useRef<HTMLElement>(null)
   const preferences = vault.data?.preferences
@@ -97,11 +104,11 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
     }
   })
   useEffect(() => {
-    if (!isFinancing || !result || !showResult.current) return
+    if (!redesigned || !result || !showResult.current) return
     showResult.current = false
     resultPanel.current?.focus({ preventScroll: true })
     resultPanel.current?.scrollIntoView({ block: 'start' })
-  }, [isFinancing, result])
+  }, [redesigned, result])
 
   const limits = preferences?.limits
   const ptiWarning = result?.repaymentRatio !== undefined && limits?.pti !== undefined &&
@@ -150,13 +157,16 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
     }
 
     if (form.marketSource && Boolean(input.source?.trim()) !== Boolean(input.updated)) {
+      const field = document.getElementById(input.source?.trim() ? 'market-date' : 'market-source')
+      field?.closest('details')?.setAttribute('open', '')
+      field?.focus()
       setMessage('יש להזין גם מקור וגם תאריך עדכון, או להשאיר את שניהם ריקים בסימולציה.')
       return
     }
 
     try {
       const calculated = form.calculate(validation.values)
-      showResult.current = isFinancing
+      showResult.current = redesigned
       setResult(calculated)
       onCalculated(input)
     } catch (error) {
@@ -171,7 +181,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
       <label htmlFor={field.key}>{field.label}{field.optional && <small> · רשות</small>}</label>
       <div className={errors[field.key] ? 'calc-input invalid' : 'calc-input'}>
         <input id={field.key} type="text" inputMode={field.signed ? 'text' : field.whole ? 'numeric' : 'decimal'}
-          placeholder={isFinancing ? ({ price: '1,200,000', recognized: '1,200,000', loan: '800,000' } as Record<string, string>)[field.key] : undefined}
+          placeholder={redesigned ? calculatorExamples[field.key] : undefined}
           dir="ltr" maxLength={30} value={input[field.key] ?? ''} onChange={event => change(field.key, event.target.value)}
           required={!field.optional} aria-invalid={Boolean(errors[field.key])}
           aria-describedby={errors[field.key] ? `${field.key}-error` : undefined} />
@@ -191,19 +201,57 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
     </select>
   </label>
 
+  const renderFields = (keys: string[]) => form.fields.filter(field => keys.includes(field.key)).map(renderField)
+  const marketFields = (
+    <>
+      <div className="calc-field">
+        <label htmlFor="market-source">מקור הריבית <small>· רשות</small></label>
+        <input id="market-source" maxLength={120} value={input.source ?? ''} onChange={event => change('source', event.target.value)} />
+      </div>
+      <div className="calc-field">
+        <label htmlFor="market-date">תאריך עדכון <small>· רשות</small></label>
+        <input id="market-date" type="date" value={input.updated ?? ''} onChange={event => change('updated', event.target.value)} />
+      </div>
+    </>
+  )
+
   return (
     <>
-      {isFinancing ? <header className="financing-intro">
-        <span className="financing-hero-icon"><item.icon size={27} aria-hidden="true" /></span>
-        <div><h1>{item.name}</h1><p>כמה מימון צריך וכמה הון עצמי להביא לעסקה.</p></div>
+      {redesigned ? <header className="calculator-banner">
+        <span className="calculator-banner-icon"><item.icon size={27} aria-hidden="true" /></span>
+        <div><h1>{item.name}</h1><p>{isFinancing ? 'כמה מימון צריך וכמה הון עצמי להביא לעסקה.' : item.description}</p></div>
       </header> : <><h1>{item.name}</h1><p className="intro">{item.description}</p></>}
-      <form className={isFinancing ? 'calc-form financing-form' : 'panel calc-form'} onSubmit={submit} noValidate>
+      <form className={redesigned ? 'calc-form redesigned-calculator' : 'panel calc-form'} onSubmit={submit} noValidate>
         {isFinancing ? <FinancingFields
           deal={dealSelector}
-          renderFields={keys => form.fields.filter(field => keys.includes(field.key)).map(renderField)}
+          renderFields={renderFields}
           expenseSummary={expenseTotal > 0 ? formatMoney(expenseTotal, preferences?.digits) : 'רשות'}
           limitSummary={financingValues.limit === undefined ? 'רשות' : percentFormat.format(financingValues.limit / 100)}
-        /> : <>
+        /> : item.id === 'income' ? <>
+          <CalculatorCard title="הכנסה והתחייבויות" icon={Banknote} color="mint">
+            {renderFields(['income', 'commitments'])}
+          </CalculatorCard>
+          <CalculatorCard title="החזר ויעד" icon={CirclePercent} color="blue">
+            {renderFields(['payment', 'target'])}
+          </CalculatorCard>
+          <CalculatorDisclosure title="תזרים משפחתי בפועל" icon={ReceiptText} color="mint"
+            summary={input.familyIncome || input.familyExpenses ? 'הוזן' : 'רשות'}>
+            {renderFields(['familyIncome', 'familyExpenses'])}
+          </CalculatorDisclosure>
+        </> : item.id === 'annuity' ?
+          <CalculatorCard title="פרטי ההלוואה" icon={Banknote} color="mint">
+            <div className="calculator-wide-field">{renderFields(['principal'])}</div>
+            {renderFields(['annualRate', 'months'])}
+          </CalculatorCard>
+        : item.id === 'prime' ? <>
+          <CalculatorCard title="ריבית ומרווח" icon={CirclePercent} color="mint">
+            {renderFields(['bankRate', 'margin'])}
+          </CalculatorCard>
+          <CalculatorDisclosure title="מקור ותאריך עדכון" icon={Landmark} color="blue"
+            summary={input.source || input.updated ? 'הוזן' : 'רשות'}>
+            {marketFields}
+          </CalculatorDisclosure>
+        </> : <>
           <h2>נתונים לחישוב</h2>
           {form.fields.filter(field => !field.group).map(renderField)}
           {groups.map(group => <fieldset className="calc-field-group" key={group}>
@@ -211,25 +259,14 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
             {form.fields.filter(field => field.group === group).map(renderField)}
           </fieldset>)}
         </>}
-        {form.marketSource && (
-          <>
-            <div className="calc-field">
-              <label htmlFor="market-source">מקור הריבית <small>· רשות</small></label>
-              <input id="market-source" maxLength={120} value={input.source ?? ''} onChange={event => change('source', event.target.value)} />
-            </div>
-            <div className="calc-field">
-              <label htmlFor="market-date">תאריך עדכון <small>· רשות</small></label>
-              <input id="market-date" type="date" value={input.updated ?? ''} onChange={event => change('updated', event.target.value)} />
-            </div>
-          </>
-        )}
+        {form.marketSource && item.id !== 'prime' && marketFields}
         <button type="submit" className="calculate-button">{isFinancing ? 'חישוב מימון והון עצמי' : 'חישוב'}</button>
         {message && <p className="form-error" role="alert">{message}</p>}
       </form>
       <div aria-live="polite">
         {result && (
-          <section className={isFinancing ? 'panel calc-result financing-result' : 'panel calc-result'}
-            ref={resultPanel} tabIndex={isFinancing ? -1 : undefined}>
+          <section className={redesigned ? `panel calc-result calculator-highlight${isFinancing ? ' financing-result' : ''}` : 'panel calc-result'}
+            ref={resultPanel} tabIndex={redesigned ? -1 : undefined}>
             <h2>תוצאת החישוב</h2>
             <dl className="exercise-data">
               {result.results.map(row => (
@@ -277,8 +314,8 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
           notice: 'סימולציה — אינה אישור בנקאי',
         }} />
       </>}
-      {isFinancing ? <details className="panel financing-disclosure calc-assumptions">
-        <summary><strong>נוסחה והנחות</strong><ChevronDown className="financing-chevron" size={18} aria-hidden="true" /></summary>
+      {redesigned ? <details className="panel calculator-disclosure calc-assumptions">
+        <summary><strong>נוסחה והנחות</strong><ChevronDown className="calculator-chevron" size={18} aria-hidden="true" /></summary>
         <p>{form.assumption}</p>
       </details> : <section className="panel calc-assumptions">
         <h2>נוסחה והנחות</h2>
