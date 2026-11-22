@@ -36,3 +36,13 @@ test('encrypted backup restores optional calculation preferences and accepts old
   assert.throws(() => readVault({ ...configured, preferences: { ...preferences, digits: 1 } }))
   assert.throws(() => readVault({ ...configured, preferences: { ...preferences, bankRate: { ...preferences.bankRate, date: '2026-02-29' } } }))
 })
+
+test('stored limits require a source and date and validate percentages and terms', () => {
+  const limits = { sole: 75, replacement: 70, investment: 50, pti: 40, months: 300, variable: 65,
+    source: 'מקור לבדיקה', date: '2026-11-22' }
+  const configured = { ...vault, preferences: { digits: 2, limits } }
+  assert.deepEqual(readVault(configured), configured)
+  for (const change of [{ months: 24.5 }, { months: 361 }, { sole: 101 }, { pti: -1 }, { source: '' }]) {
+    assert.throws(() => readVault({ ...configured, preferences: { digits: 2, limits: { ...limits, ...change } } }))
+  }
+})

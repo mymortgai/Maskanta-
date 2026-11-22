@@ -140,7 +140,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           {reference && <button type="button" className="pill mix-action" onClick={() => setReference(undefined)}>הסרת החלופה</button>}
         </div>
         {reference && <p className="intro" role="status">החלופה זמינה להשוואה במשך ההפעלה.</p>}
-        <MixResults {...result} digits={vault.data?.preferences?.digits} alternatives={[
+        <MixResults {...result} limits={vault.data?.preferences?.limits} digits={vault.data?.preferences?.digits} alternatives={[
           ...result.alternatives,
           ...(reference ? [{ label: 'תמהיל להשוואה', mix: reference }] : []),
         ]} />

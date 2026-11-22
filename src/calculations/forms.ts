@@ -8,7 +8,7 @@ type Form = {
   fields: Field[]
   assumption: string
   marketSource?: boolean
-  calculate: (values: Record<string, number>) => { results: Result[]; warning?: string }
+  calculate: (values: Record<string, number>) => { results: Result[]; warning?: string; repaymentRatio?: number }
 }
 
 const amount = (key: string, label: string): Field => ({ key, label, unit: '₪' })
@@ -52,7 +52,7 @@ export const forms: Record<Calculator['id'], Form> = {
         results.push(moneyResult('הון עצמי מינימלי כולל הוצאות לפי המגבלה', Math.max(0, price + expenses - maxLoan)))
       }
       const warnings = []
-      if (limit !== undefined && result.ltv > limit) warnings.push('יחס המימון גבוה מהמגבלה שהזנת.')
+      if (limit !== undefined && result.ltv - limit > 1e-9) warnings.push('יחס המימון גבוה מהמגבלה שהזנת.')
       if (result.purchaseEquity < 0) warnings.push('סכום ההלוואה גבוה ממחיר הנכס.')
       return { results, warning: warnings.join(' ') }
     },
@@ -67,7 +67,7 @@ export const forms: Record<Calculator['id'], Form> = {
       const result = repaymentCapacity(income, commitments, payment)
       const results = [percentResult('יחס החזר (PTI)', result.pti), moneyResult('הכנסה פנויה מוכרת', result.disposable)]
       if (target !== undefined) results.push(moneyResult('החזר חודשי לפי היעד', result.disposable * (target / 100)))
-      return { results, warning: target !== undefined && result.pti > target ? 'יחס ההחזר גבוה מהיעד שהזנת.' : undefined }
+      return { results, repaymentRatio: result.pti, warning: target !== undefined && result.pti > target ? 'יחס ההחזר גבוה מהיעד שהזנת.' : undefined }
     },
   },
   prime: {
@@ -129,7 +129,7 @@ export const forms: Record<Calculator['id'], Form> = {
       return { results: [moneyResult('החזר חודשי בריבית גבוהה', result.stressed), moneyResult('החזר חודשי בסיסי', result.base),
         moneyResult('תוספת להחזר החודשי', result.increase), percentResult('יחס החזר בתרחיש', result.stressedPti),
         percentResult('יחס החזר בסיסי', result.basePti)],
-        warning: target !== undefined && result.stressedPti > target ? 'יחס ההחזר בתרחיש גבוה מהיעד שהזנת.' : undefined }
+        repaymentRatio: result.stressedPti, warning: target !== undefined && result.stressedPti > target ? 'יחס ההחזר בתרחיש גבוה מהיעד שהזנת.' : undefined }
     },
   },
   refinance: {

@@ -1,3 +1,4 @@
+import { dealTypes, type DealType } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Search, Star } from 'lucide-react'
@@ -90,6 +91,9 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
       if (!(error instanceof RangeError)) throw error
     }
   })
+  const limits = preferences?.limits
+  const ptiWarning = result?.repaymentRatio !== undefined && limits?.pti !== undefined &&
+    result.repaymentRatio - limits.pti > 1e-9
   const [confirmMix, setConfirmMix] = useState(false)
   const transferAmount = item.id === 'financing' ? input.loan
     : item.id === 'annuity' || item.id === 'equal-principal' ? input.principal : undefined
@@ -98,10 +102,24 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
   function change(key: string, value: string) {
     setInput(previous => key === 'bankRate' && value !== previous.bankRate
       ? { ...previous, bankRate: value, source: '', updated: '' }
+      : key === 'limit' ? { ...previous, limit: value, limitSource: '', limitDate: '' }
       : { ...previous, [key]: value })
     setErrors(previous => ({ ...previous, [key]: '' }))
     setMessage('')
     setResult(undefined)
+    setConfirmMix(false)
+  }
+
+  function selectDeal(value: string) {
+    const limit = Object.prototype.hasOwnProperty.call(dealTypes, value) ? limits?.[value as DealType] : undefined
+    setInput(previous => ({
+      ...previous, deal: value, limit: limit === undefined ? (previous.limitSource ? '' : previous.limit ?? '') : String(limit),
+      limitSource: limit === undefined ? '' : limits?.source ?? '',
+      limitDate: limit === undefined ? '' : limits?.date ?? '',
+    }))
+    setResult(undefined)
+    setErrors(previous => ({ ...previous, limit: '' }))
+    setMessage('')
     setConfirmMix(false)
   }
 
@@ -137,6 +155,12 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
       <p className="intro">{item.description}</p>
       <form className="panel calc-form" onSubmit={submit} noValidate>
         <h2>נתונים לחישוב</h2>
+        {item.id === 'financing' && <label className="calc-field">סוג העסקה
+          <select value={input.deal ?? ''} onChange={event => selectDeal(event.target.value)}>
+            <option value="">בחירה לפי צורך</option>
+            {Object.entries(dealTypes).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+          </select>
+        </label>}
         {form.fields.map(field => (
           <div className="calc-field" key={field.key}>
             <label htmlFor={field.key}>{field.label}{field.optional && <small> · רשות</small>}</label>
@@ -177,6 +201,8 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
                 </div>
               ))}
             </dl>
+            {input.limitDate && input.limitSource && <p>מגבלת המימון לפי {input.limitSource} · <bdi>{input.limitDate}</bdi></p>}
+            {ptiWarning && <p className="calc-warning">יחס ההחזר גבוה מהמגבלה ({limits?.pti}%) · {limits?.source} · <bdi>{limits?.date}</bdi></p>}
             {result.warning && <p className="calc-warning">{result.warning}</p>}
             {form.marketSource && input.updated && (
               <p>עודכן ידנית בתאריך <bdi>{input.updated}</bdi> · מקור: {input.source?.trim()}</p>

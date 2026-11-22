@@ -1,18 +1,20 @@
+import type { Limits } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useState } from 'react'
-import { balanceOnDate, buildMix, trackTypes, type Track } from '../calculations/schedule'
+import { balanceOnDate, buildMix, isVariable, trackTypes, type Track } from '../calculations/schedule'
 
 export type MixOutput = ReturnType<typeof buildMix>
 export type Alternative = { label: string; mix: MixOutput }
 
 const percent = new Intl.NumberFormat('he-IL', { style: 'percent', maximumFractionDigits: 3 })
 
-export function MixResults({ output, alternatives, tracks, total, digits }: {
+export function MixResults({ output, alternatives, tracks, total, digits, limits }: {
   output: MixOutput
   alternatives: Alternative[]
   tracks: Track[]
   total: number
   digits?: 0 | 2
+  limits?: Limits
 }) {
   const [selection, setSelection] = useState('all')
   const [scenario, setScenario] = useState('בסיס')
@@ -32,6 +34,10 @@ export function MixResults({ output, alternatives, tracks, total, digits }: {
   const comparison = [{ label: 'בסיס', mix: output }, ...alternatives]
   const maxPeak = Math.max(1, ...comparison.map(item => item.mix.peak))
 
+  const variableShare = tracks.filter(track => isVariable(track.type)).reduce((sum, track) => sum + track.amount, 0) / total
+  const exceedsVariable = limits?.variable !== undefined && variableShare - limits.variable / 100 > 1e-9
+  const exceedsTerm = limits?.months !== undefined && output.rows.length > limits.months
+
   return (
     <div className="mix-results" aria-live="polite">
       <section className="panel calc-result">
@@ -39,6 +45,9 @@ export function MixResults({ output, alternatives, tracks, total, digits }: {
         <dl className="exercise-data">
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{payment(value)}</dd></div>)}
         </dl>
+        {exceedsVariable && <p className="calc-warning">מסלולים בריבית משתנה הם <bdi>{percent.format(variableShare)}</bdi> מהתמהיל. המגבלה שהוזנה היא {limits?.variable}%.</p>}
+        {exceedsTerm && <p className="calc-warning">תקופת התמהיל היא {output.rows.length} חודשים. המגבלה שהוזנה היא {limits?.months} חודשים.</p>}
+        {(exceedsVariable || exceedsTerm) && <p>מקור המגבלות: {limits?.source} · <bdi>{limits?.date}</bdi></p>}
         <p>סימולציה — אינה אישור בנקאי</p>
       </section>
       <section className="panel">
