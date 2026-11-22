@@ -10,15 +10,18 @@ import { SaveEntry } from './SaveEntry'
 import { MixResults, type Alternative, type MixOutput } from './MixResults'
 import { defaultTrack, NumericField, readNumber, readTrack, TrackFields, type DraftTrack } from './MixTracks'
 
-type Calculation = { output: MixOutput; alternatives: Alternative[]; tracks: Track[]; total: number }
+type Calculation = { output: MixOutput; alternatives: Alternative[]; tracks: Track[]; total: number; bankRate?: number; savedTracks: DraftTrack[] }
 
 type SavedMix = Extract<EntryData, { kind: 'mix' }>
 
 export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) {
-  const { limits } = useBankData()
+  const { limits, rate } = useBankData()
   const nextId = useRef((initial?.tracks.length ?? 1) + 1)
   const [total, setTotal] = useState(initial?.total ?? '')
   const [drafts, setDrafts] = useState<DraftTrack[]>(() => initial?.tracks.map((track, index) => ({ ...track, id: index + 1 })) ?? [defaultTrack(1)])
+  const [expandedTrack, setExpandedTrack] = useState<number | undefined>(initial ? undefined : 1)
+  const [historicalPrime, setHistoricalPrime] = useState(() =>
+    new Set(initial?.tracks.flatMap((track, offset) => track.type === 'prime' ? [offset + 1] : [])))
   const [index, setIndex] = useState(initial?.index ?? '0')
   const [scenarios, setScenarios] = useState(initial?.scenarios ?? false)
   const [changeMonth, setChangeMonth] = useState(initial?.changeMonth ?? '13')
@@ -27,7 +30,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
   const [custom, setCustom] = useState(initial?.custom ?? false)
   const [customIndex, setCustomIndex] = useState(initial?.customIndex ?? '0')
   const [customRate, setCustomRate] = useState(initial?.customRate ?? '0')
-  const [result, setResult] = useState<Calculation>()
+  const [calculated, setResult] = useState<Calculation>()
   const [reference, setReference] = useState<MixOutput>()
   const [error, setError] = useState('')
   const summary = useRef<HTMLElement>(null)
@@ -38,6 +41,8 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
     if (!(share > 0)) return sum
     return sum + (draft.allocation === 'percent' ? requestedAmount * (share / 100) : share)
   }, 0)
+  const liveBankRate = drafts.some(track => track.type === 'prime' && !historicalPrime.has(track.id)) ? rate.value : undefined
+  const result = calculated?.bankRate === liveBankRate ? calculated : undefined
   const activeScenarios = (scenarios ? 2 : 0) + (custom ? 1 : 0)
 
   useEffect(() => {
@@ -59,7 +64,10 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
       const amount = readNumber(total)
       if (!(amount > 0)) throw new RangeError('יש להזין סכום הלוואה גדול מאפס.')
       const base: Scenario = { annualIndex: readNumber(index), rateChange: 0, changeMonth: 1 }
-      const tracks = drafts.map((draft, offset) => {
+      const savedTracks = drafts.map(track => track.type === 'prime' && !historicalPrime.has(track.id)
+        ? { ...track, useAnchor: true, anchor: String(rate.value), primeChecked: rate.checkedAt.slice(0, 10) }
+        : track)
+      const tracks = savedTracks.map((draft, offset) => {
         try {
           return readTrack(draft, amount)
         } catch (problem) {
@@ -87,10 +95,12 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
         label: 'תרחיש מותאם',
         mix: buildMix(tracks, { annualIndex: readNumber(customIndex), rateChange: readNumber(customRate), changeMonth: start }),
       })
-      setResult({ output, alternatives, tracks, total: amount })
+      setResult({ output, alternatives, tracks, total: amount, bankRate: liveBankRate, savedTracks })
     } catch (problem) {
       if (!(problem instanceof RangeError)) throw problem
       setResult(undefined)
+      const invalidTrack = /^מסלול (\d+):/.exec(problem.message)
+      if (invalidTrack) setExpandedTrack(drafts[Number(invalidTrack[1]) - 1]?.id)
       setError(problem.message)
     }
   }
@@ -99,9 +109,11 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
     edit(() => {
       setTotal('600000')
       setIndex('0')
+      setExpandedTrack(undefined)
+      setHistoricalPrime(new Set())
       setDrafts([
         { ...defaultTrack(nextId.current++), share: '300000', rate: '4', months: '240' },
-        { ...defaultTrack(nextId.current++), type: 'prime', share: '200000', rate: '5', months: '240' },
+        { ...defaultTrack(nextId.current++), type: 'prime', share: '200000', months: '240' },
         { ...defaultTrack(nextId.current++), type: 'indexed', share: '100000', rate: '3', months: '240' },
       ])
       setScenarios(true)
@@ -134,14 +146,26 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           <progress aria-label="סכום ששויך למסלולים" value={Math.min(allocatedAmount, requestedAmount)} max={requestedAmount} />
         </div>}
         {drafts.map((draft, offset) => (
-          <TrackFields key={draft.id} draft={draft} position={offset + 1}
-            onChange={change => edit(() => setDrafts(previous => previous.map(item => item.id === draft.id ? { ...item, ...change } : item)))}
+          <TrackFields key={draft.id} draft={draft} position={offset + 1} expanded={expandedTrack === draft.id}
+            officialRate={rate.value} checkedDate={rate.checkedAt.slice(0, 10)} historicalPrime={historicalPrime.has(draft.id)}
+            onToggle={() => setExpandedTrack(expandedTrack === draft.id ? undefined : draft.id)}
+            onUseOfficial={() => edit(() => {
+              setHistoricalPrime(previous => new Set([...previous].filter(id => id !== draft.id)))
+              if (!draft.useAnchor) setDrafts(previous => previous.map(item => item.id === draft.id ? { ...item, margin: '0' } : item))
+            })}
+            onChange={change => edit(() => {
+              if (change.type && change.type !== draft.type) {
+                setHistoricalPrime(previous => new Set([...previous].filter(id => id !== draft.id)))
+              }
+              setDrafts(previous => previous.map(item => item.id === draft.id ? { ...item, ...change } : item))
+            })}
             onRemove={drafts.length > 1 ? () => edit(() => setDrafts(previous => previous.filter(item => item.id !== draft.id))) : undefined}
           />
         ))}
         {drafts.length < 12 && <button type="button" className="pill mix-action mix-add-track" onClick={() => edit(() => {
           const track = defaultTrack(nextId.current++)
           setDrafts(previous => [...previous, track])
+          setExpandedTrack(track.id)
         })}><Plus size={18} aria-hidden="true" />הוספת מסלול</button>}
         <CalculatorDisclosure title="תרחישי שינוי" icon={ChartNoAxesCombined} color="blue"
           summary={activeScenarios ? `${activeScenarios} פעילים` : 'רשות'}>
@@ -175,7 +199,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           ...(reference ? [{ label: 'תמהיל להשוואה', mix: reference }] : []),
         ]} />
         <SaveEntry vault={vault} data={{
-          kind: 'mix', total, index, tracks: drafts, scenarios, changeMonth, rateIncrease, indexIncrease,
+          kind: 'mix', total, index, tracks: result.savedTracks, scenarios, changeMonth, rateIncrease, indexIncrease,
           custom, customIndex, customRate,
         }} />
       </>}
@@ -183,7 +207,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
         <summary>הנחות וסדר החישוב<ChevronDown className="calculator-chevron" size={18} aria-hidden="true" /></summary>
         <p>בכל חודש הקרן מוצמדת תחילה לפי המדד השנתי שהוזן, שהומר למדד חודשי מצטבר. אחר כך מחושבת הריבית על היתרה המוצמדת לפי ריבית נומינלית שנתית חלקי 12. שינוי הריבית מוחל רק על מסלולים משתנים ופריים, במועד העדכון הראשון מחודש השינוי והלאה. חודשים לעדכון נספרים מתחילת ההלוואה.</p>
         <p>בהצמדה או שינוי ריבית ההחזר מחושב על היתרה והתקופה שנותרו. בגרייס חלקי משולמת הריבית בלבד, ובגרייס מלא הריבית מתווספת לקרן. בבלון הריבית משולמת חודשית, והיתרה נפרעת בחודש האחרון. תרחישי המדד חלים מהחודש הראשון. החישוב לפני עמלות וביטוח.</p>
-        <p>הריביות והמדד שהוזנו הם הנחות ידניות. התוצאות מעוגלות לתצוגה בלבד.</p>
+        <p>בתמהיל חדש ריבית הפריים מבוססת על ריבית בנק ישראל שנבדקה לאחרונה ועל המרווח שהוזן. יתר הריביות והמדד הם הנחות שהוזנו לחישוב. התוצאות מעוגלות לתצוגה בלבד.</p>
       </details>
     </>
   )

@@ -1,4 +1,4 @@
-import { validPreferences, type Preferences } from './preferences.ts'
+import { validDate, validPreferences, type Preferences } from './preferences.ts'
 import type { DraftTrack } from '../screens/MixTracks'
 
 export type EntryData =
@@ -33,6 +33,7 @@ function isTrack(track: unknown): boolean {
     ['amount', 'percent'].includes(String(track.allocation)) &&
     ['annuity', 'equal', 'balloon'].includes(String(track.repayment)) &&
     ['none', 'interest', 'full'].includes(String(track.grace)) &&
+    (track.primeChecked === undefined || (typeof track.primeChecked === 'string' && validDate(track.primeChecked))) &&
     ['share', 'months', 'rate', 'anchor', 'margin', 'reset', 'graceMonths'].every(key => text(track[key], 30))
 }
 

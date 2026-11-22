@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Bookmark, Calculator, House, Layers, Settings as SettingsIcon } from 'lucide-react'
 import { calculators, type Calculator as CalculatorItem } from './catalog'
 import { CalculatorDetails, CalculatorLibrary } from './screens/Calculators'
@@ -26,6 +26,18 @@ function readRoute() {
   return window.location.hash.slice(1) || 'home'
 }
 
+const favoritesKey = 'mashkanta.calculator-favorites'
+
+function readFavorites() {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(favoritesKey) ?? '[]')
+    if (Array.isArray(ids)) return new Set(calculators.filter(item => ids.includes(item.id)).map(item => item.id))
+  } catch {
+    // Storage may be unavailable in standalone HTML previews.
+  }
+  return new Set<CalculatorItem['id']>()
+}
+
 export function App() {
   const [route, setRoute] = useState(readRoute)
   const vault = useVault()
@@ -35,9 +47,11 @@ export function App() {
   const sequence = useRef(0)
   const activeCalculator = openedCalculator?.version === vault.lockedVersion ? openedCalculator : undefined
   const activeMix = openedMix?.version === vault.lockedVersion ? openedMix : undefined
-  const [favorites, setFavorites] = useState<ReadonlySet<CalculatorItem['id']>>(new Set())
+  const [favorites, setFavorites] = useState<ReadonlySet<CalculatorItem['id']>>(readFavorites)
   const main = useRef<HTMLElement>(null)
-  const item = calculators.find(calculator => route === `calculator/${calculator.id}`)
+  const historical = route.startsWith('history/')
+  const example = route === 'example/financing'
+  const item = calculators.find(calculator => route === `${historical ? 'history' : example ? 'example' : 'calculator'}/${calculator.id}`)
 
   useEffect(() => {
     function navigate() {
@@ -62,17 +76,24 @@ export function App() {
   }
 
   useEffect(() => {
+    try {
+      localStorage.setItem(favoritesKey, JSON.stringify([...favorites]))
+    } catch {
+      // Favorites remain usable in memory when storage is unavailable.
+    }
+  }, [favorites])
+
+  useEffect(() => {
     if (vault.lockedVersion > 0) {
       setOpenedCalculator(undefined)
       setOpenedMix(undefined)
       setRecents([])
-      setFavorites(new Set())
     }
   }, [vault.lockedVersion])
 
-  function openCalculator(data: CalculatorDraft) {
+  function openCalculator(data: CalculatorDraft, historical = true) {
     setOpenedCalculator({ data, sequence: ++sequence.current, version: vault.lockedVersion })
-    window.location.hash = `calculator/${data.calculator}`
+    window.location.hash = `${historical ? 'history' : 'example'}/${data.calculator}`
   }
 
   function openMix(data: MixDraft) {
@@ -101,15 +122,15 @@ export function App() {
     })
   }
 
-  let screen = <Home recents={recents} onOpen={entry => openCalculator(entry.draft)} />
+  let screen: ReactNode = <Home recents={recents} onOpen={entry => openCalculator(entry.draft)} />
   switch (route) {
     case 'exercise':
       screen = <Exercise onOpen={() => openCalculator({
         kind: 'calculator', calculator: 'financing', input: { price: '1015000', recognized: '1015000', loan: '761250' },
-      })} />
+      }, false)} />
       break
     case 'calculators':
-      screen = <CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite} />
+      screen = null
       break
     case 'saved':
       screen = <Saved vault={vault} openEntry={openEntry} />
@@ -118,9 +139,9 @@ export function App() {
       screen = <Settings vault={vault} />
       break
   }
-  const initialCalculator = activeCalculator?.data.calculator === item?.id ? activeCalculator : undefined
+  const initialCalculator = (historical || example) && activeCalculator?.data.calculator === item?.id ? activeCalculator : undefined
   if (item) screen = <CalculatorDetails key={`${item.id}:${vault.lockedVersion}:${initialCalculator?.sequence ?? ''}`}
-    item={item} initialInput={initialCalculator?.data.input} vault={vault}
+    item={item} historical={historical && Boolean(initialCalculator)} initialInput={initialCalculator?.data.input} vault={vault}
     onCalculated={input => remember({ kind: 'calculator', calculator: item.id, input })} onStartMix={startMix} />
 
   const activeTab = item ? 'calculators' : route === 'exercise' ? 'home' : route
@@ -140,6 +161,7 @@ export function App() {
         {item && <a className="back" href="#calculators"><ArrowRight size={17} /> למחשבונים</a>}
         {(route === 'settings' || route === 'exercise') && <a className="back" href="#home"><ArrowRight size={17} /> למסך הבית</a>}
         {route !== 'mixes' && screen}
+        <div hidden={route !== 'calculators'}><CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite} /></div>
         <div hidden={route !== 'mixes'}><Mixes key={`${vault.lockedVersion}:${activeMix?.sequence ?? ''}`} initial={activeMix?.data} vault={vault} /></div>
       </main>
       <nav className="bottom-bar" aria-label="ניווט ראשי">

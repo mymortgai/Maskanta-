@@ -114,9 +114,10 @@ const compactLabels: Record<string, string> = {
 }
 const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export function CalculatorDetails({ item, initialInput, vault, onCalculated, onStartMix }: {
+export function CalculatorDetails({ item, initialInput, historical, vault, onCalculated, onStartMix }: {
   item: Calculator
   initialInput?: Record<string, string>
+  historical: boolean
   vault: Vault
   onCalculated: (input: Record<string, string>) => void
   onStartMix: (track: { amount: string; rate?: string; months?: string; repayment?: 'annuity' | 'equal' }) => void
@@ -275,6 +276,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
         <span className="calculator-banner-icon"><item.icon size={27} aria-hidden="true" /></span>
         <div><h1>{item.name}</h1><p>{isFinancing ? 'כמה מימון צריך וכמה הון עצמי להביא לעסקה.' : item.description}</p></div>
       </header> : <><h1>{item.name}</h1><p className="intro">{item.description}</p></>}
+      {historical && <p className="panel financing-hint">חישוב קודם · <a className="back" href={`#calculator/${item.id}`}>פתיחת חישוב חדש</a></p>}
       <form className={redesigned ? 'calc-form redesigned-calculator' : 'panel calc-form'} onSubmit={submit} noValidate>
         {isFinancing ? <FinancingFields
           deal={dealSelector}
