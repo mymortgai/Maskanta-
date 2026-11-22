@@ -5,7 +5,7 @@ import { CalculationExport } from './CalculationExport'
 import { dealTypes, type DealType } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Banknote, ChevronDown, CirclePercent, House, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { ArrowLeft, Banknote, Calculator as CalculatorIcon, ChevronDown, CirclePercent, House, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
 import { forms, validate } from '../calculations/forms'
 import type { Vault } from '../storage/useVault'
@@ -21,47 +21,78 @@ export function CalculatorLink({ item }: { item: Calculator }) {
   )
 }
 
+const libraryCategories = [
+  { name: 'עסקה ומימון', icon: House },
+  { name: 'הכנסה והחזר', icon: Banknote },
+  { name: 'ריביות והחזרים', icon: CirclePercent },
+  { name: 'כלים מתקדמים', icon: SlidersHorizontal },
+] as const satisfies readonly { name: Calculator['category']; icon: typeof House }[]
+
 export function CalculatorLibrary({ favorites, toggleFavorite }: {
   favorites: ReadonlySet<Calculator['id']>
   toggleFavorite: (id: Calculator['id']) => void
 }) {
   const [query, setQuery] = useState('')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
-  const results = calculators.filter(item =>
-    (!favoritesOnly || favorites.has(item.id)) &&
-    [item.name, item.category, item.description].some(value => value.includes(query.trim())),
-  )
-  const categories = [...new Set(results.map(item => item.category))]
+  const [category, setCategory] = useState<Calculator['category']>()
+  const searchTerm = query.trim()
+  const results = searchTerm || favoritesOnly || category
+    ? calculators.filter(item =>
+      (!favoritesOnly || favorites.has(item.id)) &&
+      (searchTerm
+        ? [item.name, item.category, item.description].some(value => value.includes(searchTerm))
+        : favoritesOnly || item.category === category),
+    )
+    : calculators.slice(0, 4)
+  const heading = searchTerm ? 'תוצאות חיפוש' : favoritesOnly ? 'מחשבונים מועדפים' : category ?? 'מחשבונים נפוצים'
 
   return (
     <>
-      <h1>מחשבונים</h1>
-      <p className="intro">בחרו כלי לפי סוג החישוב.</p>
+      <header className="calculator-banner">
+        <span className="calculator-banner-icon"><CalculatorIcon size={27} aria-hidden="true" /></span>
+        <h1>מחשבונים</h1>
+      </header>
       <div className="filters">
         <label className="search"><Search size={19} aria-hidden="true" />
-          <input value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש מחשבון" aria-label="חיפוש מחשבון" />
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש מחשבון" aria-label="חיפוש מחשבון" />
         </label>
-        <button className="pill" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>מועדפים</button>
+        <button type="button" className="pill library-favorites" aria-pressed={favoritesOnly}
+          onClick={() => setFavoritesOnly(!favoritesOnly)}><Star size={17} aria-hidden="true" />מועדפים</button>
       </div>
-      {categories.map(category => (
-        <section key={category} className="category">
-          <h2>{category}</h2>
-          {results.filter(item => item.category === category).map(item => (
-            <div className="library-row" key={item.id}>
-              <CalculatorLink item={item} />
-              <button className="icon-button favorite" aria-pressed={favorites.has(item.id)}
-                aria-label={`${item.name} · מועדף`} onClick={() => toggleFavorite(item.id)}>
-                <Star size={20} />
-              </button>
-            </div>
-          ))}
-        </section>
-      ))}
-      {results.length === 0 && <p className="panel" role="status">לא נמצאו מחשבונים.</p>}
+      <div className="library-categories" role="group" aria-label="קטגוריות מחשבונים">
+        {libraryCategories.map(({ name, icon: Icon }) => (
+          <button type="button" className="pill" key={name} aria-pressed={!searchTerm && !favoritesOnly && category === name}
+            onClick={() => {
+              setCategory(!searchTerm && !favoritesOnly && category === name ? undefined : name)
+              setQuery('')
+              setFavoritesOnly(false)
+            }}><Icon size={17} aria-hidden="true" />{name}</button>
+        ))}
+      </div>
+      <section className="category" aria-labelledby="library-heading">
+        <h2 id="library-heading">{heading}</h2>
+        {results.length === 0 ? <p className="panel" role="status">{favoritesOnly && !searchTerm
+          ? 'לחץ על כוכב בכרטיס מחשבון כדי להוסיף אותו למועדפים.'
+          : 'לא נמצאו מחשבונים.'}</p> : (
+          <ul className="library-grid">
+            {results.map(item => (
+              <li className="panel library-tile" key={item.id}>
+                <a href={`#calculator/${item.id}`} className="library-tile-link">
+                  <span className={`icon-tile ${item.color}`}><item.icon size={20} aria-hidden="true" /></span>
+                  <strong>{item.name}</strong>
+                </a>
+                <button type="button" className="icon-button favorite" aria-pressed={favorites.has(item.id)}
+                  aria-label={`${item.name} · מועדף`} onClick={() => toggleFavorite(item.id)}>
+                  <Star size={17} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   )
 }
-
 
 const calculatorExamples: Record<string, string> = {
   price: '1,200,000', recognized: '1,200,000', loan: '800,000', income: '12,000',

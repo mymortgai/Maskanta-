@@ -85,7 +85,7 @@ small, .intro, .panel p { color: var(--muted); }
 .section-heading a, .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--teal); font-weight: 700; font-size: .86rem; }
 .back { margin-bottom: 6px; }
 .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.panel, .calculator-card, .library-row {
+.panel, .calculator-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 17px;
   box-shadow: 0 3px 10px #15294506;
 }
@@ -120,11 +120,23 @@ small, .intro, .panel p { color: var(--muted); }
 .search input:focus-visible { outline-offset: 0; }
 .pill { border: 1px solid var(--line); border-radius: 13px; color: #152945; background: #fff; padding-inline: 13px; }
 .pill[aria-pressed="true"] { background: #e2f6f2; border-color: #71c4bc; color: var(--teal); }
-.category { margin-top: 19px; }
+.category { margin-top: 17px; }
 .category h2 { margin-bottom: 8px; }
-.filters + .panel, .library-row + .library-row { margin-top: 9px; }
-.library-row { display: flex; align-items: center; gap: 6px; padding-inline-end: 9px; }
-.library-row .calculator-card { flex: 1; border: 1px solid transparent; box-shadow: none; }
+.library-favorites, .library-categories .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; }
+.library-favorites svg, .library-categories svg { color: var(--teal); flex: none; }
+.library-categories, .library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.library-categories { margin-top: 10px; }
+.library-categories .pill { padding-inline: 8px; text-align: start; font-size: .85rem; }
+.library-grid { margin: 0; padding: 0; list-style: none; }
+.library-tile { position: relative; min-width: 0; padding: 0; }
+.library-tile-link { display: grid; align-content: start; justify-items: start; gap: 8px; min-height: 92px; height: 100%; padding: 10px; border-radius: inherit; }
+.library-tile-link strong { font-size: .93rem; line-height: 1.3; }
+.library-tile-link .icon-tile { width: 36px; height: 36px; }
+.library-tile .favorite { position: absolute; inset-block-start: 3px; inset-inline-end: 4px; width: 44px; height: 44px; border-color: transparent; }
+.library-tile .favorite[aria-pressed="true"] { color: var(--teal); background: #e2f6f2; }
+@media (min-width: 680px) {
+  .library-grid, .library-categories { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 .bottom-bar {
   position: fixed; z-index: 1; inset: auto 0 0; padding-block: 6px calc(6px + env(safe-area-inset-bottom));
