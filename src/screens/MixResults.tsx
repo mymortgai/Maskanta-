@@ -1,17 +1,18 @@
+import { formatMoney } from '../calculations/display'
 import { useState } from 'react'
 import { balanceOnDate, buildMix, trackTypes, type Track } from '../calculations/schedule'
 
 export type MixOutput = ReturnType<typeof buildMix>
 export type Alternative = { label: string; mix: MixOutput }
 
-export const money = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' })
 const percent = new Intl.NumberFormat('he-IL', { style: 'percent', maximumFractionDigits: 3 })
 
-export function MixResults({ output, alternatives, tracks, total }: {
+export function MixResults({ output, alternatives, tracks, total, digits }: {
   output: MixOutput
   alternatives: Alternative[]
   tracks: Track[]
   total: number
+  digits?: 0 | 2
 }) {
   const [selection, setSelection] = useState('all')
   const [scenario, setScenario] = useState('בסיס')
@@ -22,7 +23,7 @@ export function MixResults({ output, alternatives, tracks, total }: {
   const rows = selection === 'all' ? selected.mix.rows : selected.mix.schedules[Number(selection)] ?? selected.mix.rows
   const openingBalance = selection === 'all' ? total : tracks[Number(selection)]?.amount ?? total
   const datedBalance = firstPayment && balanceDate ? balanceOnDate(rows, openingBalance, firstPayment, balanceDate) : undefined
-  const payment = (value: number) => <bdi>{money.format(value)}</bdi>
+  const payment = (value: number) => <bdi>{formatMoney(value, digits)}</bdi>
   const metrics = [
     ['החזר ראשון', output.first], ['החזר מרבי בתרחיש הבסיס', output.peak],
     ['סך תשלומים בתרחיש הבסיס', output.total], ['סך ריבית שנצברה', output.interest],

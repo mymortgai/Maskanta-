@@ -27,3 +27,12 @@ test('vault rejects incompatible versions, duplicate entries and invalid calcula
   const entry = vault.entries[0]
   assert.throws(() => readVault({ version: 1, entries: [{ ...entry, data: { ...entry.data, calculator: 'unknown' } }] }))
 })
+
+test('encrypted backup restores optional calculation preferences and accepts older backups', async () => {
+  const preferences = { bankRate: { rate: 4.5, source: 'בנק ישראל', date: '2026-11-22' }, target: 32, digits: 0 }
+  const configured = { ...vault, preferences }
+  assert.deepEqual(await decryptBackup(await encryptBackup(configured, password), password), configured)
+  assert.deepEqual(readVault(vault), vault)
+  assert.throws(() => readVault({ ...configured, preferences: { ...preferences, digits: 1 } }))
+  assert.throws(() => readVault({ ...configured, preferences: { ...preferences, bankRate: { ...preferences.bankRate, date: '2026-02-29' } } }))
+})

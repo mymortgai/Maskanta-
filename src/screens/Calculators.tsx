@@ -1,3 +1,4 @@
+import { formatMoney } from '../calculations/display'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Search, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
@@ -57,7 +58,6 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
 }
 
 
-const moneyFormat = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' })
 const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function CalculatorDetails({ item, initialInput, vault }: {
@@ -66,13 +66,24 @@ export function CalculatorDetails({ item, initialInput, vault }: {
   vault: Vault
 }) {
   const form = forms[item.id]
-  const [input, setInput] = useState<Record<string, string>>(() => initialInput ?? {})
+  const preferences = vault.data?.preferences
+  const [input, setInput] = useState<Record<string, string>>(() => {
+    if (initialInput) return initialInput
+    const market = preferences?.bankRate
+    if (item.id === 'prime' && market) return { bankRate: String(market.rate), source: market.source, updated: market.date }
+    if ((item.id === 'income' || item.id === 'rate-stress') && preferences?.target !== undefined) {
+      return { target: String(preferences.target) }
+    }
+    return {}
+  })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<ReturnType<typeof form.calculate>>()
 
   function change(key: string, value: string) {
-    setInput(previous => ({ ...previous, [key]: value }))
+    setInput(previous => key === 'bankRate' && value !== previous.bankRate
+      ? { ...previous, bankRate: value, source: '', updated: '' }
+      : { ...previous, [key]: value })
     setErrors(previous => ({ ...previous, [key]: '' }))
     setMessage('')
     setResult(undefined)
@@ -145,7 +156,7 @@ export function CalculatorDetails({ item, initialInput, vault }: {
               {result.results.map(row => (
                 <div key={row.label}>
                   <dt>{row.label}</dt>
-                  <dd><bdi>{row.unit === 'money' ? moneyFormat.format(row.value) : row.unit === 'percent' ? percentFormat.format(row.value / 100) : row.value + ' חודשים'}</bdi></dd>
+                  <dd><bdi>{row.unit === 'money' ? formatMoney(row.value, preferences?.digits) : row.unit === 'percent' ? percentFormat.format(row.value / 100) : row.value + ' חודשים'}</bdi></dd>
                 </div>
               ))}
             </dl>

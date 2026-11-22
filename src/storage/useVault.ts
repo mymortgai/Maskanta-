@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { blankVault, readVault, type Entry, type EntryData, type VaultData } from './cases'
+import type { Preferences } from './preferences'
 import { deviceVault, native } from './device'
 
 export function useVault() {
@@ -77,7 +78,7 @@ export function useVault() {
       const current = await open(version)
       const unique = Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('')
       const entry = { id: unique, title: title.trim(), data: entryData, updated: Date.now() }
-      await commit({ version: 1, entries: [entry, ...current.entries] }, version)
+      await commit({ ...current, entries: [entry, ...current.entries] }, version)
       return entry
     })
   }
@@ -85,7 +86,7 @@ export function useVault() {
   function rename(entry: Entry, title: string) {
     return run(async version => {
       const current = await open(version)
-      await commit({ version: 1, entries: current.entries.map(item => item.id === entry.id
+      await commit({ ...current, entries: current.entries.map(item => item.id === entry.id
         ? { ...item, title: title.trim(), updated: Date.now() } : item) }, version)
       return true
     })
@@ -94,13 +95,18 @@ export function useVault() {
   function remove(entry: Entry) {
     return run(async version => {
       const current = await open(version)
-      await commit({ version: 1, entries: current.entries.filter(item => item.id !== entry.id) }, version)
+      await commit({ ...current, entries: current.entries.filter(item => item.id !== entry.id) }, version)
       return true
     })
   }
 
   return {
     data, busy, error, lockedVersion, save, rename, remove,
+    savePreferences: (preferences: Preferences) => run(async version => {
+      const current = await open(version)
+      await commit({ ...current, preferences }, version)
+      return true
+    }),
     unlock: () => run(open),
     lock: () => {
       close()
@@ -108,7 +114,7 @@ export function useVault() {
     },
     replace: (next: VaultData) => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את התיקים לפני הייבוא.')
-      await commit(next, version)
+      await commit({ ...active.current, ...next }, version)
       return true
     }),
     erase: () => run(async version => {

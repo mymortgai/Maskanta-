@@ -1,9 +1,10 @@
+import { formatMoney } from '../calculations/display'
 import { useRef, useState, type FormEvent } from 'react'
 import { buildMix, type Scenario, type Track } from '../calculations/schedule'
 import type { EntryData } from '../storage/cases'
 import type { Vault } from '../storage/useVault'
 import { SaveEntry } from './SaveEntry'
-import { MixResults, money, type Alternative, type MixOutput } from './MixResults'
+import { MixResults, type Alternative, type MixOutput } from './MixResults'
 import { defaultTrack, NumericField, readNumber, readTrack, TrackFields, type DraftTrack } from './MixTracks'
 
 type Calculation = { output: MixOutput; alternatives: Alternative[]; tracks: Track[]; total: number }
@@ -49,7 +50,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
       })
       const allocated = tracks.reduce((sum, track) => sum + track.amount, 0)
       if (Math.abs(allocated - amount) > 0.005) {
-        throw new RangeError(`סכום המסלולים ${money.format(allocated)} צריך להשתוות לסכום ההלוואה ${money.format(amount)}.`)
+        throw new RangeError(`סכום המסלולים ${formatMoney(allocated)} צריך להשתוות לסכום ההלוואה ${formatMoney(amount)}.`)
       }
       const output = buildMix(tracks, base)
       const alternatives: Alternative[] = []
@@ -139,7 +140,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           {reference && <button type="button" className="pill mix-action" onClick={() => setReference(undefined)}>הסרת החלופה</button>}
         </div>
         {reference && <p className="intro" role="status">החלופה זמינה להשוואה במשך ההפעלה.</p>}
-        <MixResults {...result} alternatives={[
+        <MixResults {...result} digits={vault.data?.preferences?.digits} alternatives={[
           ...result.alternatives,
           ...(reference ? [{ label: 'תמהיל להשוואה', mix: reference }] : []),
         ]} />

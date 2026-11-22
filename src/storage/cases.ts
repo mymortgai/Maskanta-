@@ -1,3 +1,4 @@
+import { validPreferences, type Preferences } from './preferences.ts'
 import type { DraftTrack } from '../screens/MixTracks'
 
 export type EntryData =
@@ -6,7 +7,7 @@ export type EntryData =
     changeMonth: string; rateIncrease: string; indexIncrease: string; custom: boolean; customIndex: string; customRate: string }
 
 export type Entry = { id: string; title: string; updated: number; data: EntryData }
-export type VaultData = { version: 1; entries: Entry[] }
+export type VaultData = { version: 1; entries: Entry[]; preferences?: Preferences }
 
 export const blankVault: VaultData = { version: 1, entries: [] }
 export const maxFileSize = 4 * 1024 * 1024
@@ -47,7 +48,7 @@ function isEntryData(value: unknown): value is EntryData {
 }
 
 export function readVault(value: unknown): VaultData {
-  if (!record(value) || value.version !== 1 || !Array.isArray(value.entries) || value.entries.length > 500 ||
+  if (!record(value) || value.version !== 1 || (value.preferences !== undefined && !validPreferences(value.preferences)) || !Array.isArray(value.entries) || value.entries.length > 500 ||
     !value.entries.every(entry => record(entry) && text(entry.id, 80) && Boolean(entry.id) &&
       text(entry.title, 80) && Boolean(entry.title.trim()) && typeof entry.updated === 'number' &&
       Number.isSafeInteger(entry.updated) && entry.updated >= 0 && isEntryData(entry.data)) ||

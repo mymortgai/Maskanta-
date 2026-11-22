@@ -104,7 +104,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
         }} />}
       </>}
       {pending && <div className="saved-confirm">
-        <p>בגיבוי נמצאו {pending.entries.length} תיקים. ייבוא יחליף את {data.entries.length} התיקים הנוכחיים.</p>
+        <p>בגיבוי נמצאו {pending.entries.length} תיקים. ייבוא יחליף את {data.entries.length} התיקים הנוכחיים ואת ההגדרות אם הן כלולות בגיבוי.</p>
         <div className="entry-actions">
           <button className="pill mix-action" disabled={disabled} onClick={() => void perform(async () => {
             if (await vault.replace(pending)) {
@@ -116,16 +116,16 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
         </div>
       </div>}
       <div className="entry-actions">
-        <button className="pill mix-action" disabled={disabled || !data.entries.length || Boolean(pending)}
+        <button className="pill mix-action" disabled={disabled || (!data.entries.length && !data.preferences) || Boolean(pending)}
           onClick={() => setConfirmation('export')}>ייצוא תיקים לקובץ נתונים</button>
-        <button className="pill mix-action mix-remove" disabled={disabled || !data.entries.length || Boolean(pending)}
+        <button className="pill mix-action mix-remove" disabled={disabled || (!data.entries.length && !data.preferences) || Boolean(pending)}
           onClick={() => setConfirmation('erase')}>מחיקת כל התיקים</button>
         <button className="pill mix-action" disabled={disabled} onClick={vault.lock}>נעילת תיקים</button>
       </div>
       {confirmation && <div className="saved-confirm">
         <p>{confirmation === 'export' ? 'קובץ הנתונים יהיה גלוי לכל מי שיכול לפתוח אותו. אפשר לבחור גיבוי מוצפן לצורך שמירה פרטית.'
-          : confirmation === 'erase' ? 'למחוק את כל התיקים? אפשר ליצור גיבוי לפני המחיקה.'
-            : 'אישור אחרון למחיקה מלאה של התיקים מהמכשיר.'}</p>
+          : confirmation === 'erase' ? 'למחוק את כל התיקים והגדרות החישוב? אפשר ליצור גיבוי לפני המחיקה.'
+            : 'אישור אחרון למחיקה מלאה של התיקים והגדרות החישוב מהמכשיר.'}</p>
         <div className="entry-actions">
           <button className="pill mix-action" disabled={disabled} onClick={() => {
             if (confirmation === 'erase') {
