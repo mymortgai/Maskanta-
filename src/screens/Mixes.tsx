@@ -1,3 +1,4 @@
+import { useBankData } from '../storage/BankData'
 import { Banknote, ChartNoAxesCombined, ChevronDown, Layers, Plus } from 'lucide-react'
 import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { formatMoney } from '../calculations/display'
@@ -14,6 +15,7 @@ type Calculation = { output: MixOutput; alternatives: Alternative[]; tracks: Tra
 type SavedMix = Extract<EntryData, { kind: 'mix' }>
 
 export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) {
+  const { limits } = useBankData()
   const nextId = useRef((initial?.tracks.length ?? 1) + 1)
   const [total, setTotal] = useState(initial?.total ?? '')
   const [drafts, setDrafts] = useState<DraftTrack[]>(() => initial?.tracks.map((track, index) => ({ ...track, id: index + 1 })) ?? [defaultTrack(1)])
@@ -167,7 +169,8 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           {reference && <button type="button" className="pill mix-action" onClick={() => setReference(undefined)}>הסרת החלופה</button>}
         </div>
         {reference && <p className="intro" role="status">החלופה זמינה להשוואה במשך ההפעלה.</p>}
-        <MixResults {...result} summaryRef={summary} limits={vault.data?.preferences?.limits} digits={vault.data?.preferences?.digits} alternatives={[
+        {!limits && <p className="panel calc-warning">בדיקת מגבלות התמהיל ממתינה לאימות הוראה 329.</p>}
+        <MixResults {...result} summaryRef={summary} limits={limits} digits={vault.data?.preferences?.digits} alternatives={[
           ...result.alternatives,
           ...(reference ? [{ label: 'תמהיל להשוואה', mix: reference }] : []),
         ]} />

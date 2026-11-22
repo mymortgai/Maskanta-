@@ -1,3 +1,4 @@
+import { bankSource, useBankData } from '../storage/BankData'
 import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { expenseKeys, FinancingFields } from './FinancingFields'
 import { CalculationExport } from './CalculationExport'
@@ -95,18 +96,32 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
   const showResult = useRef(false)
   const resultPanel = useRef<HTMLElement>(null)
   const preferences = vault.data?.preferences
-  const [input, setInput] = useState<Record<string, string>>(() => {
+  const bank = useBankData()
+  const limits = bank.limits
+  const isPrime = item.id === 'prime'
+  const [historicalLimit, setHistoricalLimit] = useState(Boolean(initialInput?.limit))
+  const [draft, setInput] = useState<Record<string, string>>(() => {
     if (initialInput) return initialInput
-    const market = preferences?.bankRate
-    if (item.id === 'prime' && market) return { bankRate: String(market.rate), source: market.source, updated: market.date }
     if ((item.id === 'income' || item.id === 'rate-stress') && preferences?.target !== undefined) {
       return { target: String(preferences.target) }
     }
     return {}
   })
+  const officialLimit = Object.hasOwn(dealTypes, draft.deal ?? '') ? limits?.[draft.deal as DealType] : undefined
+  let input = draft
+  if (isPrime && !initialInput?.bankRate) {
+    input = { ...draft, bankRate: String(bank.rate.value), source: bankSource, updated: bank.rate.checkedAt.slice(0, 10) }
+  }
+  if (isFinancing && !historicalLimit) {
+    input = { ...draft, limit: officialLimit === undefined ? '' : String(officialLimit),
+      limitSource: officialLimit === undefined ? '' : limits?.source ?? '',
+      limitDate: officialLimit === undefined ? '' : limits?.date ?? '' }
+  }
+  const officialValue = isPrime ? input.bankRate : isFinancing ? input.limit : undefined
+  const [calculatedValue, setCalculatedValue] = useState(officialValue)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
-  const [result, setResult] = useState<ReturnType<typeof form.calculate> | undefined>(() => {
+  const [calculatedResult, setResult] = useState<ReturnType<typeof form.calculate> | undefined>(() => {
     if (!initialInput) return
     const { values, errors } = validate(form, initialInput)
     if (Object.keys(errors).length || (form.marketSource && Boolean(initialInput.source?.trim()) !== Boolean(initialInput.updated))) return
@@ -116,6 +131,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
       if (!(error instanceof RangeError)) throw error
     }
   })
+  const result = calculatedValue === officialValue ? calculatedResult : undefined
   useEffect(() => {
     if (!redesigned || !result || !showResult.current) return
     showResult.current = false
@@ -123,7 +139,6 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
     resultPanel.current?.scrollIntoView({ block: 'start' })
   }, [redesigned, result])
 
-  const limits = preferences?.limits
   const ptiWarning = result?.repaymentRatio !== undefined && limits?.pti !== undefined &&
     result.repaymentRatio - limits.pti > 1e-9
   const [confirmMix, setConfirmMix] = useState(false)
@@ -132,10 +147,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
   const canTransfer = result && transferAmount && Number(transferAmount.replace(/,/g, '')) > 0
 
   function change(key: string, value: string) {
-    setInput(previous => key === 'bankRate' && value !== previous.bankRate
-      ? { ...previous, bankRate: value, source: '', updated: '' }
-      : key === 'limit' ? { ...previous, limit: value, limitSource: '', limitDate: '' }
-      : { ...previous, [key]: value })
+    setInput(previous => ({ ...previous, [key]: value }))
     setErrors(previous => ({ ...previous, [key]: '' }))
     setMessage('')
     setResult(undefined)
@@ -143,12 +155,8 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
   }
 
   function selectDeal(value: string) {
-    const limit = Object.prototype.hasOwnProperty.call(dealTypes, value) ? limits?.[value as DealType] : undefined
-    setInput(previous => ({
-      ...previous, deal: value, limit: limit === undefined ? (previous.limitSource ? '' : previous.limit ?? '') : String(limit),
-      limitSource: limit === undefined ? '' : limits?.source ?? '',
-      limitDate: limit === undefined ? '' : limits?.date ?? '',
-    }))
+    setHistoricalLimit(false)
+    setInput(previous => ({ ...previous, deal: value }))
     setResult(undefined)
     setErrors(previous => ({ ...previous, limit: '' }))
     setMessage('')
@@ -180,6 +188,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
     try {
       const calculated = form.calculate(validation.values)
       showResult.current = redesigned
+      setCalculatedValue(officialValue)
       setResult(calculated)
       onCalculated(input)
     } catch (error) {
@@ -194,7 +203,8 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
       <label htmlFor={field.key}>{compactLabels[field.key] ?? field.label}{field.optional && <small> · רשות</small>}</label>
       <div className={errors[field.key] ? 'calc-input invalid' : 'calc-input'}>
         <input id={field.key} type="text" inputMode={field.signed ? 'text' : field.whole ? 'numeric' : 'decimal'}
-          placeholder={redesigned ? (item.id === 'bridge' && field.key === 'months' ? '6' : calculatorExamples[field.key]) : undefined}
+          readOnly={(isPrime && field.key === 'bankRate') || (isFinancing && field.key === 'limit')}
+          placeholder={redesigned && field.key !== 'bankRate' && field.key !== 'limit' ? (item.id === 'bridge' && field.key === 'months' ? '6' : calculatorExamples[field.key]) : undefined}
           dir="ltr" maxLength={30} value={input[field.key] ?? ''} onChange={event => change(field.key, event.target.value)}
           required={!field.optional} aria-invalid={Boolean(errors[field.key])}
           aria-describedby={errors[field.key] ? `${field.key}-error` : undefined} />
@@ -239,7 +249,10 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
           deal={dealSelector}
           renderFields={renderFields}
           expenseSummary={expenseTotal > 0 ? formatMoney(expenseTotal, preferences?.digits) : 'רשות'}
-          limitSummary={financingValues.limit === undefined ? 'רשות' : percentFormat.format(financingValues.limit / 100)}
+          limitSummary={financingValues.limit === undefined ? 'לפי סוג העסקה' : percentFormat.format(financingValues.limit / 100)}
+          limitNote={historicalLimit ? 'מגבלת המימון מהחישוב השמור.' : limits
+            ? 'המגבלה נקבעת אוטומטית לפי סוג העסקה והוראה 329.'
+            : 'המגבלה ממתינה לאימות הנוסח המעודכן של הוראה 329.'}
         /> : item.id === 'income' ? <>
           <CalculatorCard title="הכנסה והתחייבויות" icon={Banknote} color="mint">
             {renderFields(['income', 'commitments'])}
@@ -260,10 +273,13 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
           <CalculatorCard title="ריבית ומרווח" icon={CirclePercent} color="mint">
             {renderFields([item.id === 'prime' ? 'bankRate' : 'anchor', 'margin'])}
           </CalculatorCard>
-          <CalculatorDisclosure title="מקור ותאריך עדכון" icon={Landmark} color="blue"
-            summary={input.source || input.updated ? 'הוזן' : 'רשות'}>
-            {marketFields}
-          </CalculatorDisclosure>
+          {isPrime ? <p className="financing-hint">{initialInput?.bankRate
+            ? 'ריבית מתוך החישוב שנפתח.'
+            : <>ריבית מבנק ישראל · נבדקה ב־<bdi>{input.updated}</bdi></>}</p>
+          : <CalculatorDisclosure title="מקור ותאריך עדכון" icon={Landmark} color="blue"
+              summary={input.source || input.updated ? 'הוזן' : 'רשות'}>
+              {marketFields}
+            </CalculatorDisclosure>}
         </> : item.id === 'rate-stress' ? <>
           <CalculatorCard title="פרטי ההלוואה" icon={Banknote} color="mint">
             {renderFields(['principal', 'months'])}
@@ -354,10 +370,11 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
               ))}
             </dl>
             {input.limitDate && input.limitSource && <p>מגבלת המימון לפי {input.limitSource} · <bdi>{input.limitDate}</bdi></p>}
+            {!limits && result.repaymentRatio !== undefined && <p className="calc-warning">בדיקת מגבלת יחס ההחזר ממתינה לאימות הוראה 329.</p>}
             {ptiWarning && <p className="calc-warning">יחס ההחזר גבוה מהמגבלה ({limits?.pti}%) · {limits?.source} · <bdi>{limits?.date}</bdi></p>}
             {result.warning && <p className="calc-warning">{result.warning}</p>}
             {form.marketSource && input.updated && (
-              <p>עודכן ידנית בתאריך <bdi>{input.updated}</bdi> · מקור: {input.source?.trim()}</p>
+              <p>{isPrime ? (initialInput?.bankRate ? 'תאריך מקור בחישוב השמור' : 'מועד בדיקת הריבית') : 'מועד עדכון ידני'} <bdi>{input.updated}</bdi> · מקור: {input.source?.trim()}</p>
             )}
             <p>סימולציה — אינה אישור בנקאי</p>
           </section>

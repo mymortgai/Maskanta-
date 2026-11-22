@@ -1,117 +1,87 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { limitFields, validDate, validLimit, type LimitKey, type Limits, type Preferences } from '../storage/preferences'
+import { directiveUrl, rateUrl, useBankData } from '../storage/BankData'
+import { native } from '../storage/device'
+import { limitFields, type LimitKey, type Preferences } from '../storage/preferences'
 import type { Vault } from '../storage/useVault'
 
+const limitKeys = Object.keys(limitFields) as LimitKey[]
+const status = {
+  bundled: 'מוצגים הנתונים הרשמיים שנכללו בגרסה זו.',
+  checking: 'בודק מול בנק ישראל…',
+  checked: 'הבדיקה מול בנק ישראל הושלמה.',
+  cached: 'הבדיקה לא הושלמה. ייתכן שחלק מהנתונים המוצגים הם מהבדיקה האחרונה.',
+}
+const percent = new Intl.NumberFormat('he-IL', { style: 'percent', maximumFractionDigits: 3 })
+
 export function CalculationSettings({ vault }: { vault: Vault }) {
-  if (!vault.data) return (
-    <section className="panel calc-form">
-      <h2>נתוני שוק וכללי חישוב</h2>
-      <p>ברירות המחדל נשמרות עם התיקים. פתח את התיקים כדי להשתמש בהן או לערוך אותן.</p>
+  const bank = useBankData()
+  return <>
+    <section className="panel calc-form bank-settings">
+      <h2>נתונים רשמיים מבנק ישראל</h2>
+      <p role="status">{status[bank.state]}</p>
+      <dl className="bank-values">
+        <div><dt>ריבית בנק ישראל</dt><dd><bdi>{percent.format(bank.rate.value / 100)}</bdi></dd></div>
+        <div><dt>ריבית פריים</dt><dd><bdi>{percent.format((bank.rate.value + 1.5) / 100)}</bdi></dd></div>
+      </dl>
+      <p>הריבית נבדקה ב־<bdi>{new Date(bank.rate.checkedAt).toLocaleDateString('he-IL')}</bdi> · <a href={rateUrl} target="_blank" rel="noreferrer">אתר בנק ישראל</a></p>
+      {!bank.limits && <p className="calc-warning">הנוסח שזוהה ממתין לאימות. בדיקות המגבלות מושעות עד לאימותו.</p>}
+      <details>
+        <summary>מגבלות משכנתא לפי הוראה 329</summary>
+        <div className="calc-form schedule-picker">
+          <p>תאריך פרסום: <bdi>{bank.directive.published}</bdi> · <a href={directiveUrl} target="_blank" rel="noreferrer">ההוראה באתר בנק ישראל</a></p>
+          {bank.limits && <dl className="bank-values">{limitKeys.map(key =>
+            <div key={key}><dt>{limitFields[key]}</dt><dd><bdi>{bank.limits?.[key]}</bdi></dd></div>)}</dl>}
+          <p>הבדיקות מכסות את המגבלות המפורטות כאן. תנאים וחריגים מופיעים בהוראה הרשמית.</p>
+        </div>
+      </details>
+      {native && <button className="pill mix-action" type="button" onClick={bank.refresh} disabled={bank.state === 'checking'}>בדיקה עכשיו</button>}
     </section>
-  )
-  return <PreferenceForm preferences={vault.data.preferences} vault={vault} />
+    {vault.data ? <PreferenceForm preferences={vault.data.preferences} vault={vault} /> :
+      <section className="panel calc-form">
+        <h2>העדפות חישוב</h2>
+        <p>פתח את התיקים כדי לערוך את יעד יחס ההחזר ואת עיגול הסכומים.</p>
+      </section>}
+  </>
 }
 
-const limitKeys = Object.keys(limitFields) as LimitKey[]
-
 function PreferenceForm({ preferences, vault }: { preferences?: Preferences; vault: Vault }) {
-  const [rate, setRate] = useState(preferences?.bankRate?.rate.toString() ?? '')
-  const [source, setSource] = useState(preferences?.bankRate?.source ?? '')
-  const [date, setDate] = useState(preferences?.bankRate?.date ?? '')
   const [target, setTarget] = useState(preferences?.target?.toString() ?? '')
   const [digits, setDigits] = useState<Preferences['digits']>(preferences?.digits ?? 2)
-  const [limits, setLimits] = useState<Partial<Record<LimitKey, string>>>({})
-  const [limitSource, setLimitSource] = useState('')
-  const [limitDate, setLimitDate] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
-    setRate(preferences?.bankRate?.rate.toString() ?? '')
-    setSource(preferences?.bankRate?.source ?? '')
-    setDate(preferences?.bankRate?.date ?? '')
     setTarget(preferences?.target?.toString() ?? '')
     setDigits(preferences?.digits ?? 2)
-    setLimits(Object.fromEntries(limitKeys.map(key => [key, preferences?.limits?.[key]?.toString() ?? ''])))
-    setLimitSource(preferences?.limits?.source ?? '')
-    setLimitDate(preferences?.limits?.date ?? '')
   }, [preferences])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
     setError('')
-    const parsedRate = Number(rate)
-    const parsedTarget = Number(target)
-    if ((rate && (!Number.isFinite(parsedRate) || parsedRate < 0 || parsedRate > 100)) ||
-        (target && (!Number.isFinite(parsedTarget) || parsedTarget < 0 || parsedTarget > 100))) {
+    const parsed = Number(target)
+    if (target && (!Number.isFinite(parsed) || parsed < 0 || parsed > 100)) {
       setError('יש להזין אחוז בין 0 ל־100.')
       return
     }
-    const hasMarketFields = Boolean(rate || source.trim() || date)
-    if (hasMarketFields && (!rate || !source.trim() || !validDate(date))) {
-      setError('כדי לשמור ריבית יש להזין שיעור, מקור ותאריך תקין.')
-      return
+    if (await vault.savePreferences({ ...preferences, digits, target: target ? parsed : undefined })) {
+      setMessage('העדפות החישוב נשמרו.')
     }
-    const entries = limitKeys.filter(key => limits[key]).map(key => [key, Number(limits[key])] as const)
-    if (entries.some(([key, value]) => !validLimit(key, value))) {
-      setError('מגבלה באחוזים צריכה להיות בין 0 ל־100. תקופה מרבית צריכה להיות בין 1 ל־360 חודשים שלמים.')
-      return
-    }
-    if ((entries.length || limitSource.trim() || limitDate) && (!entries.length || !limitSource.trim() || !validDate(limitDate))) {
-      setError('לשמירת מגבלות הזן מגבלה אחת לפחות, מקור ותאריך תקין.')
-      return
-    }
-    const storedLimits: Limits | undefined = entries.length
-      ? { ...Object.fromEntries(entries), source: limitSource.trim(), date: limitDate } : undefined
-    if (await vault.savePreferences({
-      digits, limits: storedLimits, target: target ? parsedTarget : undefined,
-      bankRate: hasMarketFields ? { rate: parsedRate, source: source.trim(), date } : undefined,
-    })) setMessage('ברירות המחדל נשמרו.')
   }
 
-  return (
-    <form className="panel calc-form" onSubmit={save} noValidate>
-      <h2>נתוני שוק וכללי חישוב</h2>
-      <label className="calc-field">ריבית בנק ישראל (%)
-        <input dir="ltr" type="number" min="0" max="100" step="any" value={rate} onChange={event => setRate(event.target.value)} />
-      </label>
-      <label className="calc-field">מקור ריבית בנק ישראל
-        <input maxLength={120} value={source} onChange={event => setSource(event.target.value)} />
-      </label>
-      <label className="calc-field">תאריך עדכון הריבית
-        <input type="date" value={date} onChange={event => setDate(event.target.value)} />
-      </label>
-      <label className="calc-field">יעד יחס החזר (%)
-        <input dir="ltr" type="number" min="0" max="100" step="any" value={target} onChange={event => setTarget(event.target.value)} />
-      </label>
-      <label className="calc-field">עיגול סכומים לתצוגה
-        <select value={digits} onChange={event => setDigits(event.target.value === '0' ? 0 : 2)}>
-          <option value="2">שקלים ואגורות</option>
-          <option value="0">שקלים שלמים</option>
-        </select>
-      </label>
-      <p>הערכים משמשים כברירות מחדל במחשבונים. אפשר להשאיר אותם ריקים ולמלא בכל חישוב בנפרד.</p>
-      <details>
-        <summary>מגבלות והתראות</summary>
-        <div className="calc-form schedule-picker">
-          <p>הזן את המגבלות שברצונך לבדוק. התראה מוצגת לפי הערכים והמקור שהזנת.</p>
-          {limitKeys.map(key => <label className="calc-field" key={key}>{limitFields[key]}
-            <input dir="ltr" type="number" min={key === 'months' ? 1 : 0} max={key === 'months' ? 360 : 100}
-              step={key === 'months' ? 1 : 'any'} value={limits[key] ?? ''}
-              onChange={event => setLimits(previous => ({ ...previous, [key]: event.target.value }))} />
-          </label>)}
-          <label className="calc-field">מקור המגבלות
-            <input maxLength={120} value={limitSource} onChange={event => setLimitSource(event.target.value)} />
-          </label>
-          <label className="calc-field">תאריך בדיקת המקור
-            <input type="date" value={limitDate} onChange={event => setLimitDate(event.target.value)} />
-          </label>
-        </div>
-      </details>
-      <button className="pill mix-action" type="submit" disabled={vault.busy}>שמירת הגדרות</button>
-      {message && <p role="status">{message}</p>}
-      {error && <p className="form-error" role="alert">{error}</p>}
-    </form>
-  )
+  return <form className="panel calc-form" onSubmit={save} noValidate>
+    <h2>העדפות חישוב</h2>
+    <label className="calc-field">יעד אישי ליחס ההחזר (%)
+      <input dir="ltr" type="number" min="0" max="100" step="any" value={target} onChange={event => setTarget(event.target.value)} />
+    </label>
+    <label className="calc-field">עיגול סכומים לתצוגה
+      <select value={digits} onChange={event => setDigits(event.target.value === '0' ? 0 : 2)}>
+        <option value="2">שקלים ואגורות</option>
+        <option value="0">שקלים שלמים</option>
+      </select>
+    </label>
+    <button className="pill mix-action" type="submit" disabled={vault.busy}>שמירת הגדרות</button>
+    {message && <p role="status">{message}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </form>
 }

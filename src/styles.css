@@ -170,6 +170,12 @@ small, .intro, .panel p { color: var(--muted); }
 .calc-result dl div:first-child { background: #e2f6f2; border-radius: 10px; padding-inline: 9px; }
 .calc-result p + p { margin-top: 5px; }
 .calc-result .calc-warning { color: #704500; background: #fff1d7; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+.bank-values { display: grid; gap: 6px; margin: 0; }
+.bank-values div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 12px; background: #e2f6f2; border-radius: 10px; }
+.bank-values dd { margin: 0; color: var(--teal); font-weight: 700; }
+.bank-settings a { color: var(--teal); font-weight: 700; }
+.bank-settings .calc-warning { color: #704500; background: #fff1d7; border-radius: 8px; padding: 8px; }
+.calc-input input[readonly] { background: #f2f7f8; }
 .calc-assumptions p { line-height: 1.6; }
 
 .mix-form, .mix-results { display: grid; gap: 14px; }

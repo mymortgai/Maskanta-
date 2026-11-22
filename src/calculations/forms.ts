@@ -58,7 +58,7 @@ export const forms: Record<Calculator['id'], Form> = {
         results.push(moneyResult('הון עצמי מינימלי כולל הוצאות לפי המגבלה', Math.max(0, price + totalExpenses - maxLoan)))
       }
       const warnings = []
-      if (limit !== undefined && result.ltv - limit > 1e-9) warnings.push('יחס המימון גבוה מהמגבלה שהזנת.')
+      if (limit !== undefined && result.ltv - limit > 1e-9) warnings.push('יחס המימון גבוה מהמגבלה ששימשה לחישוב.')
       if (result.purchaseEquity < 0) warnings.push('סכום ההלוואה גבוה ממחיר הנכס.')
       return { results, warning: warnings.join(' ') }
     },
@@ -87,7 +87,7 @@ export const forms: Record<Calculator['id'], Form> = {
   prime: {
     marketSource: true,
     fields: [percent('bankRate', 'ריבית בנק ישראל'), { ...percent('margin', 'מרווח מסלול'), unit: 'נק׳ אחוז', signed: true }],
-    assumption: 'ריבית פריים = ריבית בנק ישראל + 1.5 נקודות אחוז. ריבית המסלול = פריים + המרווח. ריבית בנק ישראל מוזנת ידנית כהנחת סימולציה.',
+    assumption: 'ריבית פריים = ריבית בנק ישראל + 1.5 נקודות אחוז. ריבית המסלול = פריים + המרווח. בחישוב חדש נעשה שימוש בריבית האחרונה שנקראה מבנק ישראל.',
     calculate({ bankRate, margin }) {
       const result = primeRate(bankRate, margin)
       return { results: [percentResult('ריבית המסלול', result.trackRate), percentResult('ריבית פריים', result.prime)] }
