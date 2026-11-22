@@ -176,7 +176,7 @@ export const forms: Record<Calculator['id'], Form> = {
     fields: [amount('purchase', 'מחיר הדירה החליפית'), amount('costs', 'הוצאות רכישה'),
       amount('equity', 'הון עצמי זמין לפני המכירה'), amount('mortgage', 'משכנתא קבועה לרכישה'),
       amount('proceeds', 'תמורה צפויה ממכירת הדירה'), amount('saleBalance', 'יתרת חוב על הדירה הנמכרת'),
-      amount('saleCosts', 'הוצאות מכירה'), rate('annualRate', 'ריבית גישור שנתית נומינלית'),
+      amount('saleCosts', 'הוצאות מכירה'), rate('annualRate', 'ריבית גישור שנתית'),
       term('months', 'מספר חודשי גישור'), amount('fees', 'עמלות גישור')],
     assumption: 'גישור בריבית קבועה לא צמודה. הריבית משולמת בכל חודש, הקרן בחודש האחרון והעמלות בנפרד. התמורה נטו היא מחיר המכירה פחות חוב והוצאות מכירה. הזן מסים והוצאות לפי הנתונים שבידך.',
     calculate({ purchase, costs, equity, mortgage, proceeds, saleBalance, saleCosts, annualRate, months, fees }) {

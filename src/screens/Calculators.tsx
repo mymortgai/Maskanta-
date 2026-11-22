@@ -4,7 +4,7 @@ import { CalculationExport } from './CalculationExport'
 import { dealTypes, type DealType } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Banknote, ChevronDown, CirclePercent, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { ArrowLeft, Banknote, ChevronDown, CirclePercent, House, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
 import { forms, validate } from '../calculations/forms'
 import type { Vault } from '../storage/useVault'
@@ -67,11 +67,19 @@ const calculatorExamples: Record<string, string> = {
   commitments: '1,500', payment: '3,500', principal: '800,000', annualRate: '5', months: '360',
   bankRate: '4.25', margin: '-0.5', anchor: '4.5', baseRate: '5', highRate: '6',
   nominal: '5', periods: '12', oldRate: '5', oldMonths: '240', newRate: '4.5',
-  newMonths: '240',
+  newMonths: '240', rateA: '4.5', rateB: '4.75', monthsA: '240', monthsB: '240',
+  purchase: '1,600,000', proceeds: '1,200,000', prepaid: '100,000',
 }
 const redesignedCalculators = new Set<Calculator['id']>([
   'financing', 'income', 'annuity', 'prime', 'rate-stress', 'equal-principal', 'effective-rate', 'anchor-rate', 'refinance',
+  'bank-offers', 'bridge', 'early-repayment',
 ])
+const compactLabels: Record<string, string> = {
+  rateA: 'ריבית שנתית', rateB: 'ריבית שנתית',
+  monthsA: 'תקופה בחודשים', monthsB: 'תקופה בחודשים',
+  feesA: 'עלויות חד־פעמיות', feesB: 'עלויות חד־פעמיות',
+  equity: 'הון עצמי זמין', mortgage: 'משכנתא לרכישה', saleBalance: 'יתרת חוב על הדירה',
+}
 const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function CalculatorDetails({ item, initialInput, vault, onCalculated, onStartMix }: {
@@ -183,10 +191,10 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
   const groups = [...new Set(form.fields.flatMap(field => field.group ? [field.group] : []))]
   const renderField = (field: (typeof form.fields)[number]) => (
     <div className="calc-field" key={field.key}>
-      <label htmlFor={field.key}>{field.label}{field.optional && <small> · רשות</small>}</label>
+      <label htmlFor={field.key}>{compactLabels[field.key] ?? field.label}{field.optional && <small> · רשות</small>}</label>
       <div className={errors[field.key] ? 'calc-input invalid' : 'calc-input'}>
         <input id={field.key} type="text" inputMode={field.signed ? 'text' : field.whole ? 'numeric' : 'decimal'}
-          placeholder={redesigned ? calculatorExamples[field.key] : undefined}
+          placeholder={redesigned ? (item.id === 'bridge' && field.key === 'months' ? '6' : calculatorExamples[field.key]) : undefined}
           dir="ltr" maxLength={30} value={input[field.key] ?? ''} onChange={event => change(field.key, event.target.value)}
           required={!field.optional} aria-invalid={Boolean(errors[field.key])}
           aria-describedby={errors[field.key] ? `${field.key}-error` : undefined} />
@@ -287,6 +295,38 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
           <CalculatorCard title="עלויות המחזור" icon={ReceiptText} color="mint">
             {renderFields(['fee', 'otherFees'])}
             <p className="calculator-wide-field financing-hint">הזן את העלויות לפי הצעת הבנק. הזן 0 בשדה ללא עלות.</p>
+          </CalculatorCard>
+        </> : item.id === 'bank-offers' ? <>
+          <CalculatorCard title="סכום להשוואה" icon={Banknote} color="mint">
+            <div className="calculator-wide-field">{renderFields(['principal'])}</div>
+          </CalculatorCard>
+          <CalculatorCard title="הצעה א׳" icon={Landmark} color="blue">
+            {renderFields(['rateA', 'monthsA'])}
+            <div className="calculator-wide-field">{renderFields(['feesA'])}</div>
+          </CalculatorCard>
+          <CalculatorCard title="הצעה ב׳" icon={Landmark} color="mint">
+            {renderFields(['rateB', 'monthsB'])}
+            <div className="calculator-wide-field">{renderFields(['feesB'])}</div>
+          </CalculatorCard>
+        </> : item.id === 'bridge' ? <>
+          <CalculatorCard title="רכישת הדירה החליפית" icon={House} color="mint">
+            {renderFields(['purchase', 'costs', 'equity', 'mortgage'])}
+          </CalculatorCard>
+          <CalculatorCard title="מכירת הדירה הקיימת" icon={Banknote} color="blue">
+            <div className="calculator-wide-field">{renderFields(['proceeds'])}</div>
+            {renderFields(['saleBalance', 'saleCosts'])}
+          </CalculatorCard>
+          <CalculatorCard title="תנאי הגישור" icon={CirclePercent} color="mint">
+            {renderFields(['annualRate', 'months'])}
+            <div className="calculator-wide-field">{renderFields(['fees'])}</div>
+          </CalculatorCard>
+        </> : item.id === 'early-repayment' ? <>
+          <CalculatorCard title="יתרת ההלוואה" icon={Banknote} color="mint">
+            <div className="calculator-wide-field">{renderFields(['principal'])}</div>
+            {renderFields(['annualRate', 'months'])}
+          </CalculatorCard>
+          <CalculatorCard title="פרטי הפירעון" icon={ReceiptText} color="blue">
+            {renderFields(['prepaid', 'fee'])}
           </CalculatorCard>
         </> : <>
           <h2>נתונים לחישוב</h2>
