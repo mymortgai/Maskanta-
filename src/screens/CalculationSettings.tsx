@@ -1,3 +1,5 @@
+import { Landmark, RefreshCw, Scale, SlidersHorizontal } from 'lucide-react'
+import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { useEffect, useState, type FormEvent } from 'react'
 import { directiveUrl, rateUrl, useBankData } from '../storage/BankData'
 import { native } from '../storage/device'
@@ -16,31 +18,33 @@ const percent = new Intl.NumberFormat('he-IL', { style: 'percent', maximumFracti
 export function CalculationSettings({ vault }: { vault: Vault }) {
   const bank = useBankData()
   return <>
-    <section className="panel calc-form bank-settings">
-      <h2>נתונים רשמיים מבנק ישראל</h2>
-      <p role="status">{status[bank.state]}</p>
-      <dl className="bank-values">
+    <CalculatorCard title="נתונים רשמיים מבנק ישראל" icon={Landmark} color="mint">
+      <dl className="bank-values bank-rates">
         <div><dt>ריבית בנק ישראל</dt><dd><bdi>{percent.format(bank.rate.value / 100)}</bdi></dd></div>
         <div><dt>ריבית פריים</dt><dd><bdi>{percent.format((bank.rate.value + 1.5) / 100)}</bdi></dd></div>
       </dl>
-      <p>הריבית נבדקה ב־<bdi>{new Date(bank.rate.checkedAt).toLocaleDateString('he-IL')}</bdi> · <a href={rateUrl} target="_blank" rel="noreferrer">אתר בנק ישראל</a></p>
-      {!bank.limits && <p className="calc-warning">הנוסח שזוהה ממתין לאימות. בדיקות המגבלות מושעות עד לאימותו.</p>}
-      <details>
-        <summary>מגבלות משכנתא לפי הוראה 329</summary>
-        <div className="calc-form schedule-picker">
-          <p>תאריך פרסום: <bdi>{bank.directive.published}</bdi> · <a href={directiveUrl} target="_blank" rel="noreferrer">ההוראה באתר בנק ישראל</a></p>
-          {bank.limits && <dl className="bank-values">{limitKeys.map(key =>
-            <div key={key}><dt>{limitFields[key]}</dt><dd><bdi>{bank.limits?.[key]}</bdi></dd></div>)}</dl>}
-          <p>הבדיקות מכסות את המגבלות המפורטות כאן. תנאים וחריגים מופיעים בהוראה הרשמית.</p>
-        </div>
-      </details>
-      {native && <button className="pill mix-action" type="button" onClick={bank.refresh} disabled={bank.state === 'checking'}>בדיקה עכשיו</button>}
-    </section>
-    {vault.data ? <PreferenceForm preferences={vault.data.preferences} vault={vault} /> :
-      <section className="panel calc-form">
-        <h2>העדפות חישוב</h2>
-        <p>פתח את התיקים כדי לערוך את יעד יחס ההחזר ואת עיגול הסכומים.</p>
-      </section>}
+      <div className="settings-source">
+        <p className="financing-hint">הריבית נבדקה ב־<bdi>{new Date(bank.rate.checkedAt).toLocaleDateString('he-IL')}</bdi></p>
+        <a href={rateUrl} target="_blank" rel="noreferrer">אתר בנק ישראל</a>
+      </div>
+      <p className="financing-hint" role="status">{status[bank.state]}</p>
+      {native && <button className="pill mix-action settings-refresh" type="button" onClick={bank.refresh}
+        disabled={bank.state === 'checking'}><RefreshCw size={16} aria-hidden="true" />בדיקה עכשיו</button>}
+    </CalculatorCard>
+    <CalculatorDisclosure title="מגבלות משכנתא" icon={Scale} color="blue" summary="הוראה 329">
+      <div className="settings-source">
+        <p className="financing-hint">תאריך פרסום: <bdi>{bank.directive.published}</bdi></p>
+        <a href={directiveUrl} target="_blank" rel="noreferrer">ההוראה באתר בנק ישראל</a>
+      </div>
+      {bank.limits && <dl className="bank-values">{limitKeys.map(key =>
+        <div key={key}><dt>{limitFields[key]}</dt><dd><bdi>{bank.limits?.[key]}</bdi></dd></div>)}</dl>}
+      <p className="financing-hint">הבדיקות מכסות את המגבלות המפורטות כאן. תנאים וחריגים מופיעים בהוראה הרשמית.</p>
+    </CalculatorDisclosure>
+    {!bank.limits && <p className="panel settings-warning" role="status">הנוסח שזוהה ממתין לאימות. בדיקות המגבלות מושעות עד לאימותו.</p>}
+    <CalculatorCard title="העדפות חישוב" icon={SlidersHorizontal} color="blue">
+      {vault.data ? <PreferenceForm preferences={vault.data.preferences} vault={vault} /> :
+        <p className="financing-hint">פתח את התיקים כדי לערוך את יעד יחס ההחזר ואת עיגול הסכומים.</p>}
+    </CalculatorCard>
   </>
 }
 
@@ -69,8 +73,7 @@ function PreferenceForm({ preferences, vault }: { preferences?: Preferences; vau
     }
   }
 
-  return <form className="panel calc-form" onSubmit={save} noValidate>
-    <h2>העדפות חישוב</h2>
+  return <form className="calc-form" onSubmit={save} noValidate>
     <label className="calc-field">יעד אישי ליחס ההחזר (%)
       <input dir="ltr" type="number" min="0" max="100" step="any" value={target} onChange={event => setTarget(event.target.value)} />
     </label>
@@ -80,7 +83,7 @@ function PreferenceForm({ preferences, vault }: { preferences?: Preferences; vau
         <option value="0">שקלים שלמים</option>
       </select>
     </label>
-    <button className="pill mix-action" type="submit" disabled={vault.busy}>שמירת הגדרות</button>
+    <button className="calculate-button" type="submit" disabled={vault.busy}>שמירת הגדרות</button>
     {message && <p role="status">{message}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
   </form>

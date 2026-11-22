@@ -1,3 +1,5 @@
+import { Settings as SettingsIcon, Smartphone } from 'lucide-react'
+import { CalculatorCard } from './CalculatorSections'
 import { CalculationSettings } from './CalculationSettings'
 import type { Vault } from '../storage/useVault'
 import { VaultSettings } from './VaultSettings'
@@ -5,13 +7,16 @@ import { VaultSettings } from './VaultSettings'
 export function Settings({ vault }: { vault: Vault }) {
   return (
     <>
-      <h1>הגדרות</h1>
-      <div className="settings-list">
+      <header className="calculator-banner">
+        <span className="calculator-banner-icon"><SettingsIcon size={27} aria-hidden="true" /></span>
+        <h1>הגדרות</h1>
+      </header>
+      <div className="settings-list redesigned-calculator">
         <CalculationSettings vault={vault} />
         <VaultSettings vault={vault} />
-        <section className="panel settings-row">
-          <div><h2>גרסת האפליקציה</h2><p><bdi>0.18.0</bdi> · גרסת Android</p></div>
-        </section>
+        <CalculatorCard title="גרסת האפליקציה" icon={Smartphone} color="blue">
+          <p className="financing-hint"><bdi>0.18.1</bdi> · גרסת Android</p>
+        </CalculatorCard>
       </div>
     </>
   )

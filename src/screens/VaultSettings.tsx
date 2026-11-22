@@ -1,3 +1,5 @@
+import { ShieldCheck } from 'lucide-react'
+import { CalculatorCard } from './CalculatorSections'
 import { useRef, useState } from 'react'
 import { decryptBackup, encryptBackup } from '../storage/backup'
 import { maxFileSize, type VaultData } from '../storage/cases'
@@ -8,13 +10,12 @@ import type { Vault } from '../storage/useVault'
 export function VaultSettings({ vault }: { vault: Vault }) {
   return vault.data
     ? <BackupActions vault={vault} data={vault.data} />
-    : <section className="panel calc-form">
-        <h2>פרטיות וגיבוי</h2>
-        <p>{native ? 'פתח את התיקים באמצעות אימות המכשיר לניהול גיבוי.' : 'פתח את תיקי התרגול לניהול גיבוי.'}</p>
+    : <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
+        <p className="financing-hint">{native ? 'פתח את התיקים באמצעות אימות המכשיר לניהול גיבוי.' : 'פתח את תיקי התרגול לניהול גיבוי.'}</p>
         <button className="pill mix-action" disabled={vault.busy}
           onClick={() => void vault.unlock()}>{native ? 'פתיחה באמצעות אימות המכשיר' : 'פתיחת תיקי תרגול'}</button>
         {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
-      </section>
+      </CalculatorCard>
 }
 
 function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
@@ -69,9 +70,8 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   }
 
   return (
-    <section className="panel calc-form">
-      <h2>פרטיות וגיבוי</h2>
-      <p>ללא גיבוי חיצוני, התיקים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד.</p>
+    <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
+      <p className="financing-hint">ללא גיבוי חיצוני, התיקים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד.</p>
       {!cryptoAvailable && <p>גיבוי מוצפן זמין באפליקציית Android או בדפדפן שתומך בהצפנה בתצוגה זו.</p>}
       {cryptoAvailable && <>
         <label className="calc-field">סיסמת גיבוי
@@ -136,6 +136,6 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
       </div>}
       {message && <p role="status">{message}</p>}
       {(error || vault.error) && <p className="form-error" role="alert">{error || vault.error}</p>}
-    </section>
+    </CalculatorCard>
   )
 }
