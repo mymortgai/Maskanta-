@@ -1,5 +1,7 @@
+import { Banknote, ChartNoAxesCombined, ChevronDown, Layers, Plus } from 'lucide-react'
+import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { formatMoney } from '../calculations/display'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { buildMix, type Scenario, type Track } from '../calculations/schedule'
 import type { EntryData } from '../storage/cases'
 import type { Vault } from '../storage/useVault'
@@ -26,6 +28,21 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
   const [result, setResult] = useState<Calculation>()
   const [reference, setReference] = useState<MixOutput>()
   const [error, setError] = useState('')
+  const summary = useRef<HTMLElement>(null)
+  const feedback = useRef<HTMLParagraphElement>(null)
+  const requestedAmount = readNumber(total)
+  const allocatedAmount = drafts.reduce((sum, draft) => {
+    const share = readNumber(draft.share)
+    if (!(share > 0)) return sum
+    return sum + (draft.allocation === 'percent' ? requestedAmount * (share / 100) : share)
+  }, 0)
+  const activeScenarios = (scenarios ? 2 : 0) + (custom ? 1 : 0)
+
+  useEffect(() => {
+    const target = result ? summary.current : error ? feedback.current : undefined
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'start' })
+  }, [result, error])
 
   function edit(update: () => void) {
     update()
@@ -95,27 +112,37 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
 
   return (
     <>
-      <h1>תמהילים</h1>
-      <p className="intro">חלק את ההלוואה למסלולים ובדוק את ההחזר לאורך התקופה.</p>
-      <form className="mix-form" onSubmit={calculate} noValidate>
-        <section className="panel calc-form">
-          <h2>סכום והנחות בסיס</h2>
-          <NumericField label="סכום הלוואה כולל (₪)" value={total} onChange={value => edit(() => setTotal(value))} />
-          <NumericField label="מדד שנתי בבסיס (%)" value={index} mode="text" onChange={value => edit(() => setIndex(value))} />
-          <button type="button" className="pill mix-action" onClick={loadExample}>טעינת תמהיל לדוגמה</button>
-        </section>
+      <header className="calculator-banner">
+        <span className="calculator-banner-icon"><Layers size={27} aria-hidden="true" /></span>
+        <div><h1>תמהילים</h1><p>חלק את ההלוואה למסלולים ובדוק את ההחזר לאורך התקופה.</p></div>
+      </header>
+      <form className="mix-form redesigned-calculator" onSubmit={calculate} noValidate>
+        <CalculatorCard title="נתוני הבסיס" icon={Banknote} color="mint">
+          <NumericField label="סכום הלוואה כולל (₪)" unit="₪" placeholder="600,000" value={total} onChange={value => edit(() => setTotal(value))} />
+          <NumericField label="מדד שנתי בבסיס (%)" unit="%" value={index} mode="text" onChange={value => edit(() => setIndex(value))} />
+          <div className="calculator-wide-field">
+            <button type="button" className="pill mix-action" onClick={loadExample}>טעינת תמהיל לדוגמה</button>
+          </div>
+        </CalculatorCard>
+        {requestedAmount > 0 && Number.isFinite(allocatedAmount) && <div className="panel mix-allocation">
+          <div>
+            <strong>סכום ששויך למסלולים</strong>
+            <bdi>{formatMoney(allocatedAmount, 0)} / {formatMoney(requestedAmount, 0)}</bdi>
+          </div>
+          <progress aria-label="סכום ששויך למסלולים" value={Math.min(allocatedAmount, requestedAmount)} max={requestedAmount} />
+        </div>}
         {drafts.map((draft, offset) => (
           <TrackFields key={draft.id} draft={draft} position={offset + 1}
             onChange={change => edit(() => setDrafts(previous => previous.map(item => item.id === draft.id ? { ...item, ...change } : item)))}
             onRemove={drafts.length > 1 ? () => edit(() => setDrafts(previous => previous.filter(item => item.id !== draft.id))) : undefined}
           />
         ))}
-        {drafts.length < 12 && <button type="button" className="pill mix-action" onClick={() => edit(() => {
+        {drafts.length < 12 && <button type="button" className="pill mix-action mix-add-track" onClick={() => edit(() => {
           const track = defaultTrack(nextId.current++)
           setDrafts(previous => [...previous, track])
-        })}>הוספת מסלול</button>}
-        <section className="panel calc-form">
-          <h2>תרחישי שינוי</h2>
+        })}><Plus size={18} aria-hidden="true" />הוספת מסלול</button>}
+        <CalculatorDisclosure title="תרחישי שינוי" icon={ChartNoAxesCombined} color="blue"
+          summary={activeScenarios ? `${activeScenarios} פעילים` : 'רשות'}>
           <label className="mix-check"><input type="checkbox" checked={scenarios}
             onChange={event => edit(() => setScenarios(event.target.checked))} /> השוואת ריבית עולה ומדד עולה</label>
           <label className="mix-check"><input type="checkbox" checked={custom}
@@ -130,9 +157,9 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
             <NumericField label="מדד שנתי מותאם (%)" value={customIndex} mode="text" onChange={value => edit(() => setCustomIndex(value))} />
             <NumericField label="שינוי ריבית מותאם (נק׳ אחוז)" value={customRate} mode="text" onChange={value => edit(() => setCustomRate(value))} />
           </>}
-        </section>
+        </CalculatorDisclosure>
         <button type="submit" className="calculate-button">חישוב תמהיל</button>
-        {error && <p className="panel form-error" role="alert">{error}</p>}
+        {error && <p className="panel form-error" role="alert" tabIndex={-1} ref={feedback}>{error}</p>}
       </form>
       {result && <>
         <div className="mix-compare">
@@ -140,7 +167,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           {reference && <button type="button" className="pill mix-action" onClick={() => setReference(undefined)}>הסרת החלופה</button>}
         </div>
         {reference && <p className="intro" role="status">החלופה זמינה להשוואה במשך ההפעלה.</p>}
-        <MixResults {...result} limits={vault.data?.preferences?.limits} digits={vault.data?.preferences?.digits} alternatives={[
+        <MixResults {...result} summaryRef={summary} limits={vault.data?.preferences?.limits} digits={vault.data?.preferences?.digits} alternatives={[
           ...result.alternatives,
           ...(reference ? [{ label: 'תמהיל להשוואה', mix: reference }] : []),
         ]} />
@@ -149,8 +176,8 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           custom, customIndex, customRate,
         }} />
       </>}
-      <details className="panel mix-notes">
-        <summary>הנחות וסדר החישוב</summary>
+      <details className="panel calculator-disclosure mix-notes">
+        <summary>הנחות וסדר החישוב<ChevronDown className="calculator-chevron" size={18} aria-hidden="true" /></summary>
         <p>בכל חודש הקרן מוצמדת תחילה לפי המדד השנתי שהוזן, שהומר למדד חודשי מצטבר. אחר כך מחושבת הריבית על היתרה המוצמדת לפי ריבית נומינלית שנתית חלקי 12. שינוי הריבית מוחל רק על מסלולים משתנים ופריים, במועד העדכון הראשון מחודש השינוי והלאה. חודשים לעדכון נספרים מתחילת ההלוואה.</p>
         <p>בהצמדה או שינוי ריבית ההחזר מחושב על היתרה והתקופה שנותרו. בגרייס חלקי משולמת הריבית בלבד, ובגרייס מלא הריבית מתווספת לקרן. בבלון הריבית משולמת חודשית, והיתרה נפרעת בחודש האחרון. תרחישי המדד חלים מהחודש הראשון. החישוב לפני עמלות וביטוח.</p>
         <p>הריביות והמדד שהוזנו הם הנחות ידניות. התוצאות מעוגלות לתצוגה בלבד.</p>

@@ -1,6 +1,6 @@
 import type { Limits } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { balanceOnDate, buildMix, isVariable, trackTypes, type Track } from '../calculations/schedule'
 
 export type MixOutput = ReturnType<typeof buildMix>
@@ -8,13 +8,14 @@ export type Alternative = { label: string; mix: MixOutput }
 
 const percent = new Intl.NumberFormat('he-IL', { style: 'percent', maximumFractionDigits: 3 })
 
-export function MixResults({ output, alternatives, tracks, total, digits, limits }: {
+export function MixResults({ output, alternatives, tracks, total, digits, limits, summaryRef }: {
   output: MixOutput
   alternatives: Alternative[]
   tracks: Track[]
   total: number
   digits?: 0 | 2
   limits?: Limits
+  summaryRef: Ref<HTMLElement>
 }) {
   const [selection, setSelection] = useState('all')
   const [scenario, setScenario] = useState('בסיס')
@@ -40,7 +41,7 @@ export function MixResults({ output, alternatives, tracks, total, digits, limits
 
   return (
     <div className="mix-results" aria-live="polite">
-      <section className="panel calc-result">
+      <section className="panel calc-result calculator-highlight" ref={summaryRef} tabIndex={-1}>
         <h2>סיכום התמהיל · בסיס</h2>
         <dl className="exercise-data">
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{payment(value)}</dd></div>)}

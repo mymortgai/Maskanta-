@@ -1,3 +1,4 @@
+import { Layers } from 'lucide-react'
 import type { Grace, Repayment, Track, TrackType } from '../calculations/schedule'
 import { isVariable, trackTypes } from '../calculations/schedule'
 
@@ -44,17 +45,22 @@ export function readTrack(draft: DraftTrack, total: number): Track {
   }
 }
 
-export function NumericField({ label, value, onChange, mode = 'decimal' }: {
+export function NumericField({ label, value, onChange, mode = 'decimal', unit, placeholder }: {
   label: string
   value: string
   onChange: (value: string) => void
   mode?: 'decimal' | 'numeric' | 'text'
+  unit?: string
+  placeholder?: string
 }) {
   return (
     <label className="calc-field">
       <span>{label}</span>
-      <input dir="ltr" type="text" inputMode={mode} maxLength={30} value={value}
-        onChange={event => onChange(event.target.value)} />
+      <span className="calc-input">
+        <input dir="ltr" type="text" inputMode={mode} maxLength={30} value={value} placeholder={placeholder}
+          onChange={event => onChange(event.target.value)} />
+        {unit && <span aria-hidden="true">{unit}</span>}
+      </span>
     </label>
   )
 }
@@ -67,7 +73,7 @@ export function TrackFields({ draft, position, onChange, onRemove }: {
 }) {
   return (
     <fieldset className="panel mix-track">
-      <legend>מסלול {position}</legend>
+      <legend><span className="mix-track-label"><Layers size={16} aria-hidden="true" /> מסלול {position}</span></legend>
       <label className="calc-field">
         <span>סוג מסלול</span>
         <select value={draft.type} onChange={event => onChange({ type: event.target.value as TrackType })}>
@@ -81,16 +87,16 @@ export function TrackFields({ draft, position, onChange, onRemove }: {
             <option value="amount">שקלים</option><option value="percent">אחוז מההלוואה</option>
           </select>
         </label>
-        <NumericField label={draft.allocation === 'amount' ? 'סכום מסלול (₪)' : 'אחוז מההלוואה'} value={draft.share}
+        <NumericField label={draft.allocation === 'amount' ? 'סכום מסלול (₪)' : 'אחוז מההלוואה'} value={draft.share} unit={draft.allocation === 'amount' ? '₪' : '%'}
           onChange={share => onChange({ share })} />
-        <NumericField label="תקופה בחודשים" value={draft.months} mode="numeric" onChange={months => onChange({ months })} />
+        <NumericField label="תקופה בחודשים" unit="חודשים" value={draft.months} mode="numeric" onChange={months => onChange({ months })} />
         {isVariable(draft.type) && draft.useAnchor
           ? <>
               <NumericField label={draft.type === 'prime' ? 'ריבית בנק ישראל (%)' : 'ריבית עוגן (%)'}
                 value={draft.anchor} onChange={anchor => onChange({ anchor })} />
               <NumericField label="מרווח (נק׳ אחוז)" mode="text" value={draft.margin} onChange={margin => onChange({ margin })} />
             </>
-          : <NumericField label="ריבית שנתית נומינלית (%)" value={draft.rate} onChange={rate => onChange({ rate })} />}
+          : <NumericField label="ריבית שנתית נומינלית (%)" unit="%" value={draft.rate} onChange={rate => onChange({ rate })} />}
         {isVariable(draft.type) && draft.type !== 'prime' &&
           <NumericField label="עדכון ריבית כל כמה חודשים" mode="numeric" value={draft.reset} onChange={reset => onChange({ reset })} />}
         <label className="calc-field">
