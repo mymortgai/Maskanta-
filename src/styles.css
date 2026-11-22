@@ -213,3 +213,5 @@ button:disabled { cursor: default; opacity: .65; }
 .recent-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .recent-button { width: 100%; color: inherit; text-align: start; }
 .recent-button strong { flex: 1; }
+.calc-field-group { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 12px; }
+.calc-field-group legend { font-weight: 700; padding-inline: 4px; }

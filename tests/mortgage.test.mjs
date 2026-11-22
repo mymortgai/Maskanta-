@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { anchorRate, annuity, convertAnnualRate, equalPrincipal, financing, primeRate, rateStress, repaymentCapacity } from '../src/calculations/mortgage.ts'
+import { anchorRate, annuity, convertAnnualRate, equalPrincipal, familyCashFlow, financing, primeRate, rateStress, repaymentCapacity } from '../src/calculations/mortgage.ts'
 
 test('financing uses bank-recognized value and separates expenses', () => {
   assert.deepEqual(financing(1_015_000, 1_015_000, 761_250, 0), {
@@ -53,4 +53,9 @@ test('anchor margin and rate stress use the entered values', () => {
   assert.equal(result.basePti, 10)
   assert.ok(result.stressed > result.base && result.stressedPti > result.basePti)
   assert.throws(() => rateStress(120_000, 5, 4, 120, 11_000, 1_000), RangeError)
+})
+
+test('family cash flow can differ from bank-recognized disposable income', () => {
+  assert.deepEqual(familyCashFlow(12500, 11000, 3744), { before: 1500, after: -2244 })
+  assert.equal(repaymentCapacity(10440, 1000, 3744).disposable, 9440)
 })

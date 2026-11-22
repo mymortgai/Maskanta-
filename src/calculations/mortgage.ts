@@ -71,3 +71,8 @@ export function rateStress(principal: number, baseRate: number, highRate: number
     stressedPti: repaymentCapacity(income, commitments, stressed).pti,
   }
 }
+
+export function familyCashFlow(income: number, expenses: number, mortgagePayment: number) {
+  const before = income - expenses
+  return { before, after: before - mortgagePayment }
+}

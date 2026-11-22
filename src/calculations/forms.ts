@@ -1,8 +1,8 @@
 import { bridgeLoan, compareOffers, earlyRepayment } from './advanced'
 import type { Calculator } from '../catalog'
-import { anchorRate, annuity, convertAnnualRate, equalPrincipal, financing, primeRate, rateStress, repaymentCapacity } from './mortgage'
+import { anchorRate, annuity, convertAnnualRate, equalPrincipal, financing, primeRate, rateStress, repaymentCapacity, familyCashFlow } from './mortgage'
 
-type Field = { key: string; label: string; unit: string; optional?: boolean; signed?: boolean; whole?: boolean; max?: number; min?: number }
+type Field = { key: string; label: string; unit: string; optional?: boolean; signed?: boolean; whole?: boolean; max?: number; min?: number; group?: string }
 type Result = { label: string; value: number; unit: 'money' | 'percent' | 'months' }
 type Form = {
   fields: Field[]
@@ -30,26 +30,32 @@ export const forms: Record<Calculator['id'], Form> = {
   financing: {
     fields: [
       amount('price', 'מחיר הנכס'), amount('recognized', 'שווי מוכר לבנק'), amount('loan', 'סכום הלוואה'),
-      { ...amount('expenses', 'הוצאות נלוות'), optional: true },
+      { ...amount('legal', 'שכר טרחת עורך דין'), optional: true, group: 'הוצאות נלוות לרכישה' },
+      { ...amount('broker', 'דמי תיווך'), optional: true, group: 'הוצאות נלוות לרכישה' },
+      { ...amount('purchaseTax', 'מס רכישה'), optional: true, group: 'הוצאות נלוות לרכישה' },
+      { ...amount('renovation', 'שיפוץ'), optional: true, group: 'הוצאות נלוות לרכישה' },
+      { ...amount('expenses', 'הוצאות נלוות נוספות'), optional: true, group: 'הוצאות נלוות לרכישה' },
       { ...amount('available', 'הון עצמי זמין'), optional: true },
       { ...percent('limit', 'מגבלת מימון לבדיקה'), optional: true },
     ],
-    assumption: 'יחס מימון = הלוואה ÷ שווי מוכר לבנק. הון עצמי כולל = מחיר הנכס + הוצאות נלוות פחות הלוואה. שווי ומגבלת מימון לפי הקלט שלך. הוצאות ריקות מחושבות כ־0.',
-    calculate({ price, recognized, loan, expenses = 0, available, limit }) {
-      const result = financing(price, recognized, loan, expenses)
+    assumption: 'יחס מימון = הלוואה ÷ שווי מוכר לבנק. הון עצמי כולל = מחיר הנכס + הוצאות נלוות פחות הלוואה. שווי ומגבלת מימון לפי הקלט שלך. ההוצאות הן סכום הסעיפים שהוזנו. הוצאות ריקות מחושבות כ־0.',
+    calculate({ price, recognized, loan, expenses = 0, legal = 0, broker = 0, purchaseTax = 0, renovation = 0, available, limit }) {
+      const totalExpenses = expenses + legal + broker + purchaseTax + renovation
+      const result = financing(price, recognized, loan, totalExpenses)
       const results = [
         percentResult('יחס מימון (LTV)', result.ltv),
         moneyResult('הון עצמי למחיר הרכישה', Math.max(0, result.purchaseEquity)),
         moneyResult('הון עצמי כולל הוצאות', Math.max(0, result.totalEquity)),
+        moneyResult('סך הוצאות נלוות', totalExpenses),
       ]
       if (available !== undefined) {
-        results.push(moneyResult('מימון נדרש לפי ההון הזמין', Math.max(0, price + expenses - available)))
+        results.push(moneyResult('מימון נדרש לפי ההון הזמין', Math.max(0, price + totalExpenses - available)))
         results.push(moneyResult('פער מימון', Math.max(0, result.totalEquity - available)))
       }
       if (limit !== undefined) {
         const maxLoan = recognized * (limit / 100)
         results.push(moneyResult('מימון מרבי לפי המגבלה שהוזנה', maxLoan))
-        results.push(moneyResult('הון עצמי מינימלי כולל הוצאות לפי המגבלה', Math.max(0, price + expenses - maxLoan)))
+        results.push(moneyResult('הון עצמי מינימלי כולל הוצאות לפי המגבלה', Math.max(0, price + totalExpenses - maxLoan)))
       }
       const warnings = []
       if (limit !== undefined && result.ltv - limit > 1e-9) warnings.push('יחס המימון גבוה מהמגבלה שהזנת.')
@@ -61,12 +67,20 @@ export const forms: Record<Calculator['id'], Form> = {
     fields: [
       amount('income', 'הכנסה חודשית מוכרת'), amount('commitments', 'התחייבויות חודשיות'),
       amount('payment', 'החזר חודשי'), { ...percent('target', 'יעד יחס החזר'), optional: true },
+      { ...amount('familyIncome', 'הכנסה משפחתית חודשית בפועל'), optional: true, group: 'תזרים משפחתי בפועל' },
+      { ...amount('familyExpenses', 'כל הוצאות המשפחה לפני ההחזר החדש'), optional: true, group: 'תזרים משפחתי בפועל' },
     ],
-    assumption: 'הכנסה פנויה מוכרת = הכנסה מוכרת פחות התחייבויות. יחס החזר = החזר חודשי ÷ הכנסה פנויה מוכרת. החישוב מבוסס על הנתונים המוכרים שהזנת.',
-    calculate({ income, commitments, payment, target }) {
+    assumption: 'הכנסה פנויה מוכרת = הכנסה מוכרת פחות התחייבויות. יחס החזר = החזר חודשי ÷ הכנסה פנויה מוכרת. התזרים המשפחתי מחושב בנפרד לפי הכנסה בפועל פחות כלל ההוצאות וההחזר החדש. הזן בהוצאות גם התחייבויות שממשיכות לאחר קבלת המשכנתא.',
+    calculate({ income, commitments, payment, target, familyIncome, familyExpenses }) {
       const result = repaymentCapacity(income, commitments, payment)
       const results = [percentResult('יחס החזר (PTI)', result.pti), moneyResult('הכנסה פנויה מוכרת', result.disposable)]
       if (target !== undefined) results.push(moneyResult('החזר חודשי לפי היעד', result.disposable * (target / 100)))
+      if ((familyIncome === undefined) !== (familyExpenses === undefined)) throw new RangeError('לתזרים משפחתי יש להזין גם הכנסה בפועל וגם הוצאות.')
+      if (familyIncome !== undefined && familyExpenses !== undefined) {
+        const cashFlow = familyCashFlow(familyIncome, familyExpenses, payment)
+        results.push(moneyResult('תזרים משפחתי לפני ההחזר החדש', cashFlow.before))
+        results.push(moneyResult('תזרים משפחתי אחרי ההחזר החדש', cashFlow.after))
+      }
       return { results, repaymentRatio: result.pti, warning: target !== undefined && result.pti > target ? 'יחס ההחזר גבוה מהיעד שהזנת.' : undefined }
     },
   },

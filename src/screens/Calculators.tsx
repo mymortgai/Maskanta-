@@ -1,3 +1,4 @@
+import { CalculationExport } from './CalculationExport'
 import { dealTypes, type DealType } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useState, type FormEvent } from 'react'
@@ -149,6 +150,21 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
     }
   }
 
+  const groups = [...new Set(form.fields.flatMap(field => field.group ? [field.group] : []))]
+  const renderField = (field: (typeof form.fields)[number]) => (
+    <div className="calc-field" key={field.key}>
+      <label htmlFor={field.key}>{field.label}{field.optional && <small> · רשות</small>}</label>
+      <div className="calc-input">
+        <input id={field.key} type="text" inputMode={field.signed ? 'text' : field.whole ? 'numeric' : 'decimal'}
+          dir="ltr" maxLength={30} value={input[field.key] ?? ''} onChange={event => change(field.key, event.target.value)}
+          required={!field.optional} aria-invalid={Boolean(errors[field.key])}
+          aria-describedby={errors[field.key] ? `${field.key}-error` : undefined} />
+        <span>{field.unit}</span>
+      </div>
+      {errors[field.key] && <small className="form-error" id={`${field.key}-error`}>{errors[field.key]}</small>}
+    </div>
+  )
+
   return (
     <>
       <h1>{item.name}</h1>
@@ -161,19 +177,11 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
             {Object.entries(dealTypes).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
           </select>
         </label>}
-        {form.fields.map(field => (
-          <div className="calc-field" key={field.key}>
-            <label htmlFor={field.key}>{field.label}{field.optional && <small> · רשות</small>}</label>
-            <div className="calc-input">
-              <input id={field.key} type="text" inputMode={field.signed ? 'text' : field.whole ? 'numeric' : 'decimal'}
-                dir="ltr" maxLength={30} value={input[field.key] ?? ''} onChange={event => change(field.key, event.target.value)}
-                required={!field.optional} aria-invalid={Boolean(errors[field.key])}
-                aria-describedby={errors[field.key] ? `${field.key}-error` : undefined} />
-              <span>{field.unit}</span>
-            </div>
-            {errors[field.key] && <small className="form-error" id={`${field.key}-error`}>{errors[field.key]}</small>}
-          </div>
-        ))}
+        {form.fields.filter(field => !field.group).map(renderField)}
+        {groups.map(group => <fieldset className="calc-field-group" key={group}>
+          <legend>{group}</legend>
+          {form.fields.filter(field => field.group === group).map(renderField)}
+        </fieldset>)}
         {form.marketSource && (
           <>
             <div className="calc-field">
@@ -224,7 +232,21 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
             </div>
           </>}
       </section>}
-      {result && <SaveEntry vault={vault} data={{ kind: 'calculator', calculator: item.id, input }} />}
+      {result && <>
+        <SaveEntry vault={vault} data={{ kind: 'calculator', calculator: item.id, input }} />
+        <CalculationExport vault={vault} filename={`Mashkanta-${item.id}.json`} report={{
+          format: 'mashkanta-calculation-v1', calculator: item.id, title: item.name,
+          inputs: Object.fromEntries(form.fields.filter(field => input[field.key] !== undefined && input[field.key] !== '')
+            .map(field => [field.key, { label: field.label, unit: field.unit, value: input[field.key] }])),
+          deal: input.deal || undefined,
+          rateSource: input.source && input.updated ? { source: input.source, date: input.updated } : undefined,
+          financingLimitSource: input.limitSource && input.limitDate ? { source: input.limitSource, date: input.limitDate } : undefined,
+          repaymentLimit: result.repaymentRatio !== undefined && limits?.pti !== undefined
+            ? { value: limits.pti, source: limits.source, date: limits.date, exceeded: ptiWarning } : undefined,
+          results: result.results, warning: result.warning || undefined, assumptions: form.assumption,
+          notice: 'סימולציה — אינה אישור בנקאי',
+        }} />
+      </>}
       <section className="panel calc-assumptions">
         <h2>נוסחה והנחות</h2>
         <p>{form.assumption}</p>
