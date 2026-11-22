@@ -235,7 +235,7 @@ button:disabled { cursor: default; opacity: .65; }
 .redesigned-calculator .calc-input.invalid { border-color: #aa252d; }
 .redesigned-calculator .calc-input input { border: none; border-radius: 0; background: transparent; text-align: right; font-variant-numeric: tabular-nums; outline: none; }
 .redesigned-calculator .calc-input input::placeholder { color: #67778d; opacity: 1; }
-.redesigned-calculator .calc-input span { display: grid; place-items: center; min-width: 42px; padding-inline: 4px; align-self: stretch; text-align: center; line-height: 1.2; border-inline-start: 1px solid #dce4ee; color: #40536c; }
+.redesigned-calculator .calc-input span { display: grid; place-items: center; flex: 0 0 46px; padding-inline: 4px; align-self: stretch; text-align: center; line-height: 1.2; border-inline-start: 1px solid #dce4ee; color: #40536c; }
 .financing-hint { color: var(--muted); line-height: 1.45; }
 .calculator-disclosure { padding: 0 14px; }
 .calculator-disclosure summary { display: grid; grid-template-columns: auto 1fr auto auto; gap: 9px; align-items: center; min-height: 58px; cursor: pointer; list-style: none; }

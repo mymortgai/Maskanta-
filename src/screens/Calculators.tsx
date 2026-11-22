@@ -4,7 +4,7 @@ import { CalculationExport } from './CalculationExport'
 import { dealTypes, type DealType } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Banknote, ChevronDown, CirclePercent, Landmark, ReceiptText, Search, Star } from 'lucide-react'
+import { ArrowLeft, Banknote, ChevronDown, CirclePercent, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
 import { forms, validate } from '../calculations/forms'
 import type { Vault } from '../storage/useVault'
@@ -65,8 +65,13 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
 const calculatorExamples: Record<string, string> = {
   price: '1,200,000', recognized: '1,200,000', loan: '800,000', income: '12,000',
   commitments: '1,500', payment: '3,500', principal: '800,000', annualRate: '5', months: '360',
-  bankRate: '4.25', margin: '-0.5',
+  bankRate: '4.25', margin: '-0.5', anchor: '4.5', baseRate: '5', highRate: '6',
+  nominal: '5', periods: '12', oldRate: '5', oldMonths: '240', newRate: '4.5',
+  newMonths: '240',
 }
+const redesignedCalculators = new Set<Calculator['id']>([
+  'financing', 'income', 'annuity', 'prime', 'rate-stress', 'equal-principal', 'effective-rate', 'anchor-rate', 'refinance',
+])
 const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function CalculatorDetails({ item, initialInput, vault, onCalculated, onStartMix }: {
@@ -78,7 +83,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
 }) {
   const form = forms[item.id]
   const isFinancing = item.id === 'financing'
-  const redesigned = isFinancing || item.id === 'income' || item.id === 'annuity' || item.id === 'prime'
+  const redesigned = redesignedCalculators.has(item.id)
   const showResult = useRef(false)
   const resultPanel = useRef<HTMLElement>(null)
   const preferences = vault.data?.preferences
@@ -238,19 +243,51 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
             summary={input.familyIncome || input.familyExpenses ? 'הוזן' : 'רשות'}>
             {renderFields(['familyIncome', 'familyExpenses'])}
           </CalculatorDisclosure>
-        </> : item.id === 'annuity' ?
+        </> : item.id === 'annuity' || item.id === 'equal-principal' ?
           <CalculatorCard title="פרטי ההלוואה" icon={Banknote} color="mint">
             <div className="calculator-wide-field">{renderFields(['principal'])}</div>
             {renderFields(['annualRate', 'months'])}
           </CalculatorCard>
-        : item.id === 'prime' ? <>
+        : item.id === 'prime' || item.id === 'anchor-rate' ? <>
           <CalculatorCard title="ריבית ומרווח" icon={CirclePercent} color="mint">
-            {renderFields(['bankRate', 'margin'])}
+            {renderFields([item.id === 'prime' ? 'bankRate' : 'anchor', 'margin'])}
           </CalculatorCard>
           <CalculatorDisclosure title="מקור ותאריך עדכון" icon={Landmark} color="blue"
             summary={input.source || input.updated ? 'הוזן' : 'רשות'}>
             {marketFields}
           </CalculatorDisclosure>
+        </> : item.id === 'rate-stress' ? <>
+          <CalculatorCard title="פרטי ההלוואה" icon={Banknote} color="mint">
+            {renderFields(['principal', 'months'])}
+          </CalculatorCard>
+          <CalculatorCard title="ריבית בסיס וריבית לבדיקה" icon={CirclePercent} color="blue">
+            {renderFields(['baseRate', 'highRate'])}
+          </CalculatorCard>
+          <CalculatorCard title="הכנסה והתחייבויות" icon={Landmark} color="mint">
+            {renderFields(['income', 'commitments'])}
+          </CalculatorCard>
+          <CalculatorDisclosure title="יעד יחס החזר" icon={SlidersHorizontal} color="blue"
+            summary={input.target?.trim() ? `${input.target}%` : 'רשות'}>
+            {renderFields(['target'])}
+          </CalculatorDisclosure>
+        </> : item.id === 'effective-rate' ?
+          <CalculatorCard title="נתוני ההמרה" icon={CirclePercent} color="mint">
+            <p className="calculator-wide-field financing-hint">מלא אחת משתי הריביות. עבור צבירה חודשית הזן 12 תקופות.</p>
+            {renderFields(['nominal', 'effective'])}
+            <div className="calculator-wide-field">{renderFields(['periods'])}</div>
+          </CalculatorCard>
+        : item.id === 'refinance' ? <>
+          <CalculatorCard title="ההלוואה הקיימת" icon={Banknote} color="mint">
+            <div className="calculator-wide-field">{renderFields(['principal'])}</div>
+            {renderFields(['oldRate', 'oldMonths'])}
+          </CalculatorCard>
+          <CalculatorCard title="ההלוואה החדשה" icon={Landmark} color="blue">
+            {renderFields(['newRate', 'newMonths'])}
+          </CalculatorCard>
+          <CalculatorCard title="עלויות המחזור" icon={ReceiptText} color="mint">
+            {renderFields(['fee', 'otherFees'])}
+            <p className="calculator-wide-field financing-hint">הזן את העלויות לפי הצעת הבנק. הזן 0 בשדה ללא עלות.</p>
+          </CalculatorCard>
         </> : <>
           <h2>נתונים לחישוב</h2>
           {form.fields.filter(field => !field.group).map(renderField)}
@@ -259,7 +296,7 @@ export function CalculatorDetails({ item, initialInput, vault, onCalculated, onS
             {form.fields.filter(field => field.group === group).map(renderField)}
           </fieldset>)}
         </>}
-        {form.marketSource && item.id !== 'prime' && marketFields}
+        {form.marketSource && !redesigned && marketFields}
         <button type="submit" className="calculate-button">{isFinancing ? 'חישוב מימון והון עצמי' : 'חישוב'}</button>
         {message && <p className="form-error" role="alert">{message}</p>}
       </form>

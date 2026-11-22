@@ -135,7 +135,7 @@ export const forms: Record<Calculator['id'], Form> = {
   },
   'rate-stress': {
     fields: [amount('principal', 'סכום הלוואה או יתרה'), rate('baseRate', 'ריבית התחלתית שנתית'),
-      rate('highRate', 'ריבית שנתית גבוהה לבדיקה'), term('months', 'תקופה בחודשים'), amount('income', 'הכנסה חודשית מוכרת'),
+      rate('highRate', 'ריבית גבוהה לבדיקה'), term('months', 'תקופה בחודשים'), amount('income', 'הכנסה חודשית מוכרת'),
       amount('commitments', 'התחייבויות חודשיות'), { ...percent('target', 'יעד יחס החזר'), optional: true }],
     assumption: 'סימולציית שפיצר בשתי ריביות על אותה קרן ותקופה, ללא הצמדה, עמלות או ביטוח. יחס החזר מבוסס על הכנסה מוכרת פחות התחייבויות, לפי הנתונים שהוזנו.',
     calculate({ principal, baseRate, highRate, months, income, commitments, target }) {
@@ -148,7 +148,7 @@ export const forms: Record<Calculator['id'], Form> = {
   },
   refinance: {
     fields: [amount('principal', 'יתרת קרן לסילוק'), rate('oldRate', 'ריבית שנתית קיימת'),
-      term('oldMonths', 'חודשים שנותרו בהלוואה הקיימת'), rate('newRate', 'ריבית שנתית חדשה'),
+      term('oldMonths', 'חודשים שנותרו'), rate('newRate', 'ריבית שנתית חדשה'),
       term('newMonths', 'תקופה חדשה בחודשים'), amount('fee', 'עמלת פירעון מוקדם'), amount('otherFees', 'עלויות מחזור נוספות')],
     assumption: fixedComparison + ' הזן עמלות ועלויות מהצעת הבנק. הזן 0 אם אין עלות.',
     calculate({ principal, oldRate, oldMonths, newRate, newMonths, fee, otherFees }) {
