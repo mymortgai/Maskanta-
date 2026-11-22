@@ -1,14 +1,27 @@
+import { useSyncExternalStore } from 'react'
 import { ArrowLeft, History, House, WifiOff } from 'lucide-react'
 import type { RecentCalculation } from '../App'
 import { calculators } from '../catalog'
 import { CalculatorLink } from './Calculators'
 
+function subscribeToConnection(onChange: () => void) {
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return () => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
+  }
+}
+
+const isOffline = () => !navigator.onLine
+
 export function Home({ recents, onOpen }: { recents: RecentCalculation[]; onOpen: (entry: RecentCalculation) => void }) {
+  const offline = useSyncExternalStore(subscribeToConnection, isOffline)
   return (
     <>
       <section className="hero">
         <div className="hero-icon"><House size={29} aria-hidden="true" /></div>
-        <span className="offline"><WifiOff size={15} /> פועל ללא אינטרנט</span>
+        {offline && <span className="offline" role="status"><WifiOff size={15} aria-hidden="true" /> פועל ללא אינטרנט</span>}
         <h1>מתכננים משכנתא</h1>
         <p>בודקים מימון, מעריכים החזר ובוחנים תמהילים לפני קבלת החלטה.</p>
         <div className="hero-actions">
