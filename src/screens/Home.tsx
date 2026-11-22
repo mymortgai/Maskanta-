@@ -1,8 +1,9 @@
 import { ArrowLeft, History, House, WifiOff } from 'lucide-react'
+import type { RecentCalculation } from '../App'
 import { calculators } from '../catalog'
 import { CalculatorLink } from './Calculators'
 
-export function Home() {
+export function Home({ recents, onOpen }: { recents: RecentCalculation[]; onOpen: (entry: RecentCalculation) => void }) {
   return (
     <>
       <section className="hero">
@@ -24,7 +25,16 @@ export function Home() {
       </section>
       <section className="section">
         <h2>חישובים אחרונים</h2>
-        <div className="panel empty-inline"><History size={23} aria-hidden="true" /><span>אין חישובים אחרונים</span></div>
+        {recents.length === 0 ? <div className="panel empty-inline"><History size={23} aria-hidden="true" /><span>אין חישובים אחרונים</span></div> :
+          <ul className="recent-list">{recents.map(entry => {
+            const calculator = calculators.find(item => item.id === entry.draft.calculator)
+            return calculator && <li key={entry.id}>
+              <button className="calculator-card recent-button" onClick={() => onOpen(entry)}>
+                <span className={`icon-tile ${calculator.color}`}><calculator.icon size={20} aria-hidden="true" /></span>
+                <strong>{calculator.name}</strong><ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
+              </button>
+            </li>
+          })}</ul>}
       </section>
     </>
   )
@@ -36,7 +46,7 @@ const exercise = [
   { label: 'סכום הלוואה', amount: '761,250 ₪' },
 ]
 
-export function Exercise() {
+export function Exercise({ onOpen }: { onOpen: () => void }) {
   return (
     <>
       <h1>תרגול לדוגמה</h1>
@@ -46,7 +56,7 @@ export function Exercise() {
           <div key={label}><dt>{label}</dt><dd><bdi>{amount}</bdi></dd></div>
         ))}
       </dl>
-      <a className="back" href="#calculator/financing">למסך מימון והון עצמי <ArrowLeft size={17} /></a>
+      <a className="back" href="#calculator/financing" onClick={onOpen}>למסך מימון והון עצמי <ArrowLeft size={17} /></a>
     </>
   )
 }

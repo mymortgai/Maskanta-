@@ -209,3 +209,7 @@ html { scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 .saved-confirm .entry-actions { margin-top: 8px; }
 .panel .form-error { color: #aa252d; }
 button:disabled { cursor: default; opacity: .65; }
+
+.recent-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.recent-button { width: 100%; color: inherit; text-align: start; }
+.recent-button strong { flex: 1; }

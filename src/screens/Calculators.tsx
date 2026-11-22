@@ -60,10 +60,12 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
 
 const percentFormat = new Intl.NumberFormat('he-IL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export function CalculatorDetails({ item, initialInput, vault }: {
+export function CalculatorDetails({ item, initialInput, vault, onCalculated, onStartMix }: {
   item: Calculator
   initialInput?: Record<string, string>
   vault: Vault
+  onCalculated: (input: Record<string, string>) => void
+  onStartMix: (track: { amount: string; rate?: string; months?: string; repayment?: 'annuity' | 'equal' }) => void
 }) {
   const form = forms[item.id]
   const preferences = vault.data?.preferences
@@ -78,7 +80,20 @@ export function CalculatorDetails({ item, initialInput, vault }: {
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
-  const [result, setResult] = useState<ReturnType<typeof form.calculate>>()
+  const [result, setResult] = useState<ReturnType<typeof form.calculate> | undefined>(() => {
+    if (!initialInput) return
+    const { values, errors } = validate(form, initialInput)
+    if (Object.keys(errors).length || (form.marketSource && Boolean(initialInput.source?.trim()) !== Boolean(initialInput.updated))) return
+    try {
+      return form.calculate(values)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+    }
+  })
+  const [confirmMix, setConfirmMix] = useState(false)
+  const transferAmount = item.id === 'financing' ? input.loan
+    : item.id === 'annuity' || item.id === 'equal-principal' ? input.principal : undefined
+  const canTransfer = result && transferAmount && Number(transferAmount.replace(/,/g, '')) > 0
 
   function change(key: string, value: string) {
     setInput(previous => key === 'bankRate' && value !== previous.bankRate
@@ -87,6 +102,7 @@ export function CalculatorDetails({ item, initialInput, vault }: {
     setErrors(previous => ({ ...previous, [key]: '' }))
     setMessage('')
     setResult(undefined)
+    setConfirmMix(false)
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -108,6 +124,7 @@ export function CalculatorDetails({ item, initialInput, vault }: {
 
     try {
       setResult(form.calculate(validation.values))
+      onCalculated(input)
     } catch (error) {
       if (!(error instanceof RangeError)) throw error
       setMessage(error.message)
@@ -162,12 +179,25 @@ export function CalculatorDetails({ item, initialInput, vault }: {
             </dl>
             {result.warning && <p className="calc-warning">{result.warning}</p>}
             {form.marketSource && input.updated && (
-              <p>עודכן ידנית בתאריך <bdi>{input.updated}</bdi> · מקור: {input.source.trim()}</p>
+              <p>עודכן ידנית בתאריך <bdi>{input.updated}</bdi> · מקור: {input.source?.trim()}</p>
             )}
             <p>סימולציה — אינה אישור בנקאי</p>
           </section>
         )}
       </div>
+      {canTransfer && <section className="panel save-entry">
+        {!confirmMix ? <button className="pill mix-action" onClick={() => setConfirmMix(true)}>העברה לתמהיל חדש</button> :
+          <>
+            <p>החישוב יפתח תמהיל חדש ויחליף את הטיוטה הפתוחה בתמהילים.</p>
+            <div className="entry-actions">
+              <button className="pill mix-action" onClick={() => onStartMix({
+                amount: transferAmount, rate: input.annualRate, months: input.months,
+                repayment: item.id === 'equal-principal' ? 'equal' : 'annuity',
+              })}>פתיחת תמהיל חדש</button>
+              <button className="pill mix-action" onClick={() => setConfirmMix(false)}>ביטול העברה</button>
+            </div>
+          </>}
+      </section>}
       {result && <SaveEntry vault={vault} data={{ kind: 'calculator', calculator: item.id, input }} />}
       <section className="panel calc-assumptions">
         <h2>נוסחה והנחות</h2>

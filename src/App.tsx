@@ -6,8 +6,14 @@ import { Exercise, Home } from './screens/Home'
 import { Settings } from './screens/Workspace'
 import { Saved } from './screens/Saved'
 import { useVault } from './storage/useVault'
-import type { Entry } from './storage/cases'
+import type { Entry, EntryData } from './storage/cases'
 import { Mixes } from './screens/Mixes'
+import { defaultTrack } from './screens/MixTracks'
+
+type CalculatorDraft = Extract<EntryData, { kind: 'calculator' }>
+type MixDraft = Extract<EntryData, { kind: 'mix' }>
+type Opened<T> = { data: T; sequence: number; version: number }
+export type RecentCalculation = { id: number; draft: CalculatorDraft }
 
 const tabs = [
   { id: 'home', label: 'בית', icon: House },
@@ -23,8 +29,12 @@ function readRoute() {
 export function App() {
   const [route, setRoute] = useState(readRoute)
   const vault = useVault()
-  const [opened, setOpened] = useState<{ entry: Entry; sequence: number; version: number }>()
-  const entry = opened?.version === vault.lockedVersion ? opened.entry : undefined
+  const [openedCalculator, setOpenedCalculator] = useState<Opened<CalculatorDraft>>()
+  const [openedMix, setOpenedMix] = useState<Opened<MixDraft>>()
+  const [recents, setRecents] = useState<RecentCalculation[]>([])
+  const sequence = useRef(0)
+  const activeCalculator = openedCalculator?.version === vault.lockedVersion ? openedCalculator : undefined
+  const activeMix = openedMix?.version === vault.lockedVersion ? openedMix : undefined
   const [favorites, setFavorites] = useState<ReadonlySet<CalculatorItem['id']>>(new Set())
   const main = useRef<HTMLElement>(null)
   const item = calculators.find(calculator => route === `calculator/${calculator.id}`)
@@ -53,20 +63,50 @@ export function App() {
 
   useEffect(() => {
     if (vault.lockedVersion > 0) {
-      setOpened(undefined)
+      setOpenedCalculator(undefined)
+      setOpenedMix(undefined)
+      setRecents([])
       setFavorites(new Set())
     }
   }, [vault.lockedVersion])
 
-  function openEntry(next: Entry) {
-    setOpened(previous => ({ entry: next, sequence: (previous?.sequence ?? 0) + 1, version: vault.lockedVersion }))
-    window.location.hash = next.data.kind === 'mix' ? 'mixes' : `calculator/${next.data.calculator}`
+  function openCalculator(data: CalculatorDraft) {
+    setOpenedCalculator({ data, sequence: ++sequence.current, version: vault.lockedVersion })
+    window.location.hash = `calculator/${data.calculator}`
   }
 
-  let screen = <Home />
+  function openMix(data: MixDraft) {
+    setOpenedMix({ data, sequence: ++sequence.current, version: vault.lockedVersion })
+    window.location.hash = 'mixes'
+  }
+
+  function openEntry(entry: Entry) {
+    if (entry.data.kind === 'mix') openMix(entry.data)
+    else openCalculator(entry.data)
+  }
+
+  function remember(draft: CalculatorDraft) {
+    const id = ++sequence.current
+    setRecents(previous => [{ id, draft }, ...previous].slice(0, 5))
+  }
+
+  function startMix(track: { amount: string; rate?: string; months?: string; repayment?: 'annuity' | 'equal' }) {
+    const first = defaultTrack(1)
+    openMix({
+      kind: 'mix', total: track.amount, index: '0',
+      tracks: [{ ...first, share: track.amount, rate: track.rate ?? first.rate, months: track.months ?? first.months,
+        repayment: track.repayment ?? first.repayment }],
+      scenarios: false, changeMonth: '13', rateIncrease: '2', indexIncrease: '2',
+      custom: false, customIndex: '0', customRate: '0',
+    })
+  }
+
+  let screen = <Home recents={recents} onOpen={entry => openCalculator(entry.draft)} />
   switch (route) {
     case 'exercise':
-      screen = <Exercise />
+      screen = <Exercise onOpen={() => openCalculator({
+        kind: 'calculator', calculator: 'financing', input: { price: '1015000', recognized: '1015000', loan: '761250' },
+      })} />
       break
     case 'calculators':
       screen = <CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite} />
@@ -78,11 +118,10 @@ export function App() {
       screen = <Settings vault={vault} />
       break
   }
-  const savedCalculator = entry?.data.kind === 'calculator' && entry.data.calculator === item?.id
-    ? entry.data : undefined
-  const savedMix = entry?.data.kind === 'mix' ? entry.data : undefined
-  if (item) screen = <CalculatorDetails key={`${item.id}:${vault.lockedVersion}:${savedCalculator ? opened?.sequence : ''}`}
-    item={item} initialInput={savedCalculator?.input} vault={vault} />
+  const initialCalculator = activeCalculator?.data.calculator === item?.id ? activeCalculator : undefined
+  if (item) screen = <CalculatorDetails key={`${item.id}:${vault.lockedVersion}:${initialCalculator?.sequence ?? ''}`}
+    item={item} initialInput={initialCalculator?.data.input} vault={vault}
+    onCalculated={input => remember({ kind: 'calculator', calculator: item.id, input })} onStartMix={startMix} />
 
   const activeTab = item ? 'calculators' : route === 'exercise' ? 'home' : route
   return (
@@ -101,7 +140,7 @@ export function App() {
         {item && <a className="back" href="#calculators"><ArrowRight size={17} /> למחשבונים</a>}
         {(route === 'settings' || route === 'exercise') && <a className="back" href="#home"><ArrowRight size={17} /> למסך הבית</a>}
         {route !== 'mixes' && screen}
-        <div hidden={route !== 'mixes'}><Mixes key={`${vault.lockedVersion}:${savedMix ? opened?.sequence : ''}`} initial={savedMix} vault={vault} /></div>
+        <div hidden={route !== 'mixes'}><Mixes key={`${vault.lockedVersion}:${activeMix?.sequence ?? ''}`} initial={activeMix?.data} vault={vault} /></div>
       </main>
       <nav className="bottom-bar" aria-label="ניווט ראשי">
         <div className="frame tabs">{tabs.map(tab => (
