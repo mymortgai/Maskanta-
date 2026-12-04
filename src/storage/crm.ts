@@ -59,7 +59,21 @@ export type Meeting = {
   notes: string
   summary?: string
 }
-export type Task = { id: string; clientId?: string; title: string; due?: string; done: boolean; created: number }
+// A task's status is open, in progress or done. `done` stays the source of truth for older data;
+// `progress` marks a task the advisor is working on. `stage` files the task under a case stage.
+export type Task = {
+  id: string; clientId?: string; title: string; due?: string; done: boolean; created: number
+  stage?: Stage; progress?: boolean
+}
+export type TaskStatus = 'open' | 'progress' | 'done'
+export const taskStatusLabels: Record<TaskStatus, string> = { open: 'פתוח', progress: 'בטיפול', done: 'בוצע' }
+export const taskStatus = (task: Pick<Task, 'done' | 'progress'>): TaskStatus => task.done ? 'done' : task.progress ? 'progress' : 'open'
+export function withStatus(task: Task, status: TaskStatus): Task {
+  const next: Task = { ...task, done: status === 'done' }
+  delete next.progress
+  if (status === 'progress') next.progress = true
+  return next
+}
 export const banks = ['בנק הפועלים', 'מזרחי טפחות', 'בנק לאומי', 'בנק דיסקונט', 'בנק ירושלים'] as const
 
 export const proposalStatuses = { waiting: 'ממתינה לתשובה', received: 'התקבלה', chosen: 'נבחרה', declined: 'נדחתה' } as const
@@ -153,7 +167,7 @@ export function moveStage(crm: Crm, clientId: string, stage: Stage, today = loca
   const client = crm.clients.find(item => item.id === clientId)
   if (!client || client.stage === stage) return crm
   const tasks = (templates[stage] ?? []).map(item => ({
-    id: newId(), clientId, title: item.title, due: addDays(today, item.days), done: false, created: now,
+    id: newId(), clientId, title: item.title, due: addDays(today, item.days), done: false, created: now, stage,
   }))
   return {
     ...crm,
@@ -182,7 +196,7 @@ export function submitToBanks(crm: Crm, clientId: string, names: string[], today
     ...requested?.mix && { mix: structuredClone(requested.mix) },
   }))
   const tasks: Task[] = fresh.map(bank => ({
-    id: newId(), clientId, title: `מעקב הצעה · ${bank}`, due: addDays(today, 5), done: false, created: now,
+    id: newId(), clientId, title: `מעקב הצעה · ${bank}`, due: addDays(today, 5), done: false, created: now, stage: 'submitted',
   }))
   let next: Crm = { ...crm, proposals: [...crm.proposals, ...proposals], tasks: [...tasks, ...crm.tasks] }
   next = { ...next, clients: next.clients.map(item => item.id === clientId ? logged(item, `הוגש ל: ${fresh.join(', ')}`, now) : item) }
@@ -200,7 +214,7 @@ export function receiveOffer(crm: Crm, proposalId: string, validUntil: string | 
   if (validUntil) {
     const remind = addDays(validUntil, -2)
     tasks.unshift({ id: newId(), clientId: offer.clientId, title: `תוקף הצעת ${offer.bank} מסתיים`,
-      due: remind < today ? today : remind, done: false, created: now })
+      due: remind < today ? today : remind, done: false, created: now, stage: 'offers' })
   }
   let next: Crm = {
     ...crm, tasks,
@@ -230,6 +244,14 @@ export function chooseOffer(crm: Crm, proposalId: string, today = localDate(), n
 
 export function daysLeft(validUntil: string, today = localDate()) {
   return Math.round((Date.parse(validUntil + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 864e5)
+}
+
+// The stage a task belongs to. Tasks saved before stages were recorded are matched by their title.
+export function taskStage(task: Task, templates: Partial<Record<Stage, { title: string; days: number }[]>> = stageTasks): Stage | undefined {
+  if (task.stage) return task.stage
+  if (task.title.startsWith('מעקב הצעה · ')) return 'submitted'
+  if (task.title.startsWith('תוקף הצעת ')) return 'offers'
+  return stages.find(stage => (templates[stage] ?? stageTasks[stage] ?? []).some(item => item.title === task.title))
 }
 
 export type TaskGroup = 'overdue' | 'today' | 'week' | 'later' | 'none'
@@ -309,7 +331,8 @@ function isMeeting(value: unknown) {
 
 function isTask(value: unknown) {
   return record(value) && id(value.id) && optional(value.clientId, id) && text(value.title, 160) &&
-    Boolean(value.title.trim()) && optional(value.due, date) && typeof value.done === 'boolean' && time(value.created)
+    Boolean(value.title.trim()) && optional(value.due, date) && typeof value.done === 'boolean' && time(value.created) &&
+    optional(value.stage, item => stages.includes(item as Stage)) && optional(value.progress, item => item === true)
 }
 
 function unique(items: { id: string }[]) {

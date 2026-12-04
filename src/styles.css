@@ -404,6 +404,17 @@ button:disabled { cursor: default; opacity: .65; }
 .task-check { display: flex; align-items: center; gap: 11px; flex: 1; min-height: 54px; padding-block: 6px; cursor: pointer; }
 .task-check input { width: 20px; height: 20px; flex: none; accent-color: var(--teal); }
 .task-row.done .row-main > span { text-decoration: line-through; color: var(--muted); }
+.task-row { min-height: 54px; padding-block: 6px; }
+.task-status {
+  flex: none; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: #fff; color: #12202f; font: inherit; font-size: .82rem; font-weight: 700;
+}
+.task-status[data-status="progress"] { background: #fff3d6; border-color: #f0d48c; color: #6b4300; }
+.task-status[data-status="done"] { background: #e3f3ee; border-color: #c9ddd8; color: #0b5a4a; }
+.stage-tasks .calculator-disclosure { margin-top: 10px; }
+.stage-client + .stage-client { margin-top: 12px; }
+.stage-client h3 { margin: 4px 0 2px; font-size: .9rem; color: var(--muted); }
+.stage-client h3 a { color: inherit; }
 .quiet-button { border-color: transparent; color: var(--muted); }
 .add-task { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .add-task-title, .add-task-submit { grid-column: 1 / -1; }

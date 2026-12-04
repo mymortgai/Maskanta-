@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, attention, blankClient, moveStage, pipeline, sortClients, stageTasks, taskGroup, validCrm, whatsappLink,
+  addDays, attention, blankClient, moveStage, pipeline, sortClients, stageTasks, taskGroup, taskStage, taskStatus, validCrm, withStatus, whatsappLink,
 } from '../src/storage/crm.ts'
 import { readVault } from '../src/storage/cases.ts'
 
@@ -220,4 +220,26 @@ test('the document checklist follows the borrowers and is stored as checkmarks o
   assert.deepEqual(readVault(vault).clients[0].documents, documents)
   assert.throws(() => readVault({ ...vault, clients: [{ ...client, documents: [{ id: 'd', title: 'x', received: 'yes' }] }] }))
   assert.throws(() => readVault({ ...vault, clients: [{ ...client, documents: [{ id: 'd', title: ' ', received: true }] }] }))
+})
+
+test('tasks carry a stage and a three-way status', () => {
+  const client = blankClient('כהן', now)
+  const crm = moveStage({ clients: [client], meetings: [], tasks: [], proposals: [] }, client.id, 'approval', today, now)
+  assert.ok(crm.tasks.every(task => task.stage === 'approval'))
+  assert.equal(validCrm(crm), true)
+  const task = crm.tasks[0]
+  assert.equal(taskStatus(task), 'open')
+  const working = withStatus(task, 'progress')
+  assert.equal(taskStatus(working), 'progress')
+  assert.equal(working.done, false)
+  assert.equal(validCrm({ ...crm, tasks: [working] }), true)
+  const done = withStatus(working, 'done')
+  assert.equal(taskStatus(done), 'done')
+  assert.equal('progress' in done, false)
+  assert.equal(validCrm({ ...crm, tasks: [{ ...task, stage: 'nope' }] }), false)
+  // Older tasks without a stage are matched by title.
+  const old = { id: 'a', title: stageTasks.approval[0].title, done: false, created: now }
+  assert.equal(taskStage(old), 'approval')
+  assert.equal(taskStage({ ...old, title: 'מעקב הצעה · לאומי' }), 'submitted')
+  assert.equal(taskStage({ ...old, title: 'להתקשר' }), undefined)
 })
