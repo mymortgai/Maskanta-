@@ -6,7 +6,7 @@ import { CalculationExport } from './CalculationExport'
 import { dealTypes, type DealType } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Banknote, Calculator as CalculatorIcon, ChevronDown, CirclePercent, House, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { ArrowLeft, Banknote, Bookmark, Layers, ChevronDown, CirclePercent, House, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
 import { forms, validate } from '../calculations/forms'
 import type { Vault } from '../storage/useVault'
@@ -29,9 +29,13 @@ const libraryCategories = [
   { name: 'כלים מתקדמים', icon: SlidersHorizontal },
 ] as const satisfies readonly { name: Calculator['category']; icon: typeof House }[]
 
-export function CalculatorLibrary({ favorites, toggleFavorite }: {
+export type RecentCalculation = { id: number; calculator: string; input: Record<string, string> }
+
+export function CalculatorLibrary({ favorites, toggleFavorite, recents, onOpenRecent }: {
   favorites: ReadonlySet<Calculator['id']>
   toggleFavorite: (id: Calculator['id']) => void
+  recents: RecentCalculation[]
+  onOpenRecent: (recent: RecentCalculation) => void
 }) {
   const [query, setQuery] = useState('')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
@@ -44,15 +48,24 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
         ? [item.name, item.category, item.description].some(value => value.includes(searchTerm))
         : favoritesOnly || item.category === category),
     )
-    : calculators.slice(0, 4)
-  const heading = searchTerm ? 'תוצאות חיפוש' : favoritesOnly ? 'מחשבונים מועדפים' : category ?? 'מחשבונים נפוצים'
+    : [...calculators].sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)))
+  const heading = searchTerm ? 'תוצאות חיפוש' : favoritesOnly ? 'מחשבונים מועדפים' : category ?? 'כל המחשבונים'
 
   return (
     <>
-      <header className="calculator-banner">
-        <span className="calculator-banner-icon"><CalculatorIcon size={27} aria-hidden="true" /></span>
-        <h1>מחשבונים</h1>
-      </header>
+      <h1>כלים</h1>
+      <div className="tool-shortcuts">
+        <a className="panel tool-feature" href="#mixes">
+          <span className="icon-tile mint"><Layers size={22} aria-hidden="true" /></span>
+          <span className="calculator-copy"><strong>בניית תמהיל</strong><small>מסלולים, החזר חודשי, תרחישים ולוח סילוקין</small></span>
+          <ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
+        </a>
+        <a className="panel tool-feature" href="#saved">
+          <span className="icon-tile blue"><Bookmark size={22} aria-hidden="true" /></span>
+          <span className="calculator-copy"><strong>חישובים שמורים</strong><small>חישובים ותמהילים ששמרת</small></span>
+          <ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
+        </a>
+      </div>
       <div className="filters">
         <label className="search"><Search size={19} aria-hidden="true" />
           <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש מחשבון" aria-label="חיפוש מחשבון" />
@@ -91,6 +104,19 @@ export function CalculatorLibrary({ favorites, toggleFavorite }: {
           </ul>
         )}
       </section>
+      {recents.length > 0 && <section className="category">
+        <h2>חישובים אחרונים</h2>
+        <ul className="row-list panel">{recents.map(recent => {
+          const calculator = calculators.find(item => item.id === recent.calculator)
+          return calculator && <li key={recent.id}>
+            <button className="row-link row-button" onClick={() => onOpenRecent(recent)}>
+              <span className={`icon-tile ${calculator.color}`}><calculator.icon size={18} aria-hidden="true" /></span>
+              <span className="row-main"><strong>{calculator.name}</strong></span>
+              <ArrowLeft size={17} aria-hidden="true" />
+            </button>
+          </li>
+        })}</ul>
+      </section>}
     </>
   )
 }

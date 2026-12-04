@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { blankVault, readVault, type Entry, type EntryData, type VaultData } from './cases'
 import type { Preferences } from './preferences'
 import { deviceVault, native } from './device'
+import { newId, type Crm } from './crm.ts'
 
 export function useVault() {
   const [data, setData] = useState<VaultData>()
@@ -48,7 +49,7 @@ export function useVault() {
   }
 
   function checkVersion(version: number) {
-    if (version !== lockVersion.current) throw new Error('התיקים ננעלו. יש לפתוח אותם מחדש.')
+    if (version !== lockVersion.current) throw new Error('הנתונים ננעלו. יש לפתוח אותם מחדש.')
   }
 
   async function open(version: number) {
@@ -73,11 +74,10 @@ export function useVault() {
     update(next)
   }
 
-  function save(title: string, entryData: EntryData) {
+  function save(title: string, entryData: EntryData, clientId?: string) {
     return run(async version => {
       const current = await open(version)
-      const unique = Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('')
-      const entry = { id: unique, title: title.trim(), data: entryData, updated: Date.now() }
+      const entry: Entry = { id: newId(), title: title.trim(), data: entryData, updated: Date.now(), ...clientId && { clientId } }
       await commit({ ...current, entries: [entry, ...current.entries] }, version)
       return entry
     })
@@ -102,6 +102,13 @@ export function useVault() {
 
   return {
     data, busy, error, lockedVersion, save, rename, remove,
+    // Applies a change to clients, meetings and tasks as one encrypted write.
+    crm: (change: (crm: Crm) => Crm) => run(async version => {
+      const current = await open(version)
+      const next = change({ clients: current.clients ?? [], meetings: current.meetings ?? [], tasks: current.tasks ?? [] })
+      await commit({ ...current, ...next }, version)
+      return true
+    }),
     savePreferences: (preferences: Preferences) => run(async version => {
       const current = await open(version)
       await commit({ ...current, preferences }, version)
@@ -110,15 +117,16 @@ export function useVault() {
     unlock: () => run(open),
     lock: () => {
       close()
-      if (native) void deviceVault.lock().catch(() => setError('לא ניתן לנעול את מסד התיקים.'))
+      if (native) void deviceVault.lock().catch(() => setError('לא ניתן לנעול את מסד הנתונים.'))
     },
     replace: (next: VaultData) => run(async version => {
-      if (!active.current) throw new Error('יש לפתוח את התיקים לפני הייבוא.')
-      await commit({ ...active.current, ...next }, version)
+      if (!active.current) throw new Error('יש לפתוח את הנתונים לפני הייבוא.')
+      // A restore replaces clients, meetings and tasks too, even when the backup predates them.
+      await commit({ ...active.current, clients: [], meetings: [], tasks: [], ...next }, version)
       return true
     }),
     erase: () => run(async version => {
-      if (!active.current) throw new Error('יש לפתוח את התיקים לפני המחיקה.')
+      if (!active.current) throw new Error('יש לפתוח את הנתונים לפני המחיקה.')
       if (native) await deviceVault.clear()
       else memory.current = blankVault
       checkVersion(version)

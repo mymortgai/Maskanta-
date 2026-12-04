@@ -47,7 +47,7 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
     {!bank.limits && <p className="panel settings-warning" role="status">הנוסח שזוהה ממתין לאימות. בדיקות המגבלות מושעות עד לאימותו.</p>}
     <CalculatorCard title="העדפות חישוב" icon={SlidersHorizontal} color="blue">
       {vault.data ? <PreferenceForm preferences={vault.data.preferences} vault={vault} /> :
-        <p className="financing-hint">פתח את התיקים כדי לערוך את יעד יחס ההחזר ואת עיגול הסכומים.</p>}
+        <p className="financing-hint">פתח את הנתונים כדי לערוך את יעד יחס ההחזר ואת עיגול הסכומים.</p>}
     </CalculatorCard>
   </>
 }

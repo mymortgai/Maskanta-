@@ -1,26 +1,38 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, Bookmark, Calculator, House, Layers, Settings as SettingsIcon } from 'lucide-react'
+import { ArrowRight, CalendarDays, ListChecks, LockKeyhole, LockKeyholeOpen, Settings as SettingsIcon, Sun, Users, Wrench } from 'lucide-react'
 import { calculators, type Calculator as CalculatorItem } from './catalog'
-import { CalculatorDetails, CalculatorLibrary } from './screens/Calculators'
-import { Exercise, Home } from './screens/Home'
+import { CalculatorDetails, CalculatorLibrary, type RecentCalculation } from './screens/Calculators'
 import { Settings } from './screens/Workspace'
 import { Saved } from './screens/Saved'
 import { useVault } from './storage/useVault'
 import type { Entry, EntryData } from './storage/cases'
 import { Mixes } from './screens/Mixes'
 import { defaultTrack } from './screens/MixTracks'
+import { Today } from './screens/Today'
+import { Clients } from './screens/Clients'
+import { ClientCase } from './screens/ClientCase'
+import { Calendar } from './screens/Calendar'
+import { Tasks } from './screens/Tasks'
+import { stages, type Stage } from './storage/crm'
 
 type CalculatorDraft = Extract<EntryData, { kind: 'calculator' }>
 type MixDraft = Extract<EntryData, { kind: 'mix' }>
 type Opened<T> = { data: T; sequence: number; version: number }
-export type RecentCalculation = { id: number; draft: CalculatorDraft }
 
 const tabs = [
-  { id: 'home', label: 'בית', icon: House },
-  { id: 'calculators', label: 'מחשבונים', icon: Calculator },
-  { id: 'mixes', label: 'תמהילים', icon: Layers },
-  { id: 'saved', label: 'שמורים', icon: Bookmark },
+  { id: 'home', label: 'היום', icon: Sun },
+  { id: 'clients', label: 'לקוחות', icon: Users },
+  { id: 'calendar', label: 'יומן', icon: CalendarDays },
+  { id: 'tasks', label: 'משימות', icon: ListChecks },
+  { id: 'calculators', label: 'כלים', icon: Wrench },
 ] as const
+
+function tabFor(route: string) {
+  if (route.startsWith('client')) return 'clients'
+  if (route.startsWith('calendar')) return 'calendar'
+  if (['calculators', 'mixes', 'saved'].includes(route) || /^(calculator|history|example)\//.test(route)) return 'calculators'
+  return route
+}
 
 function readRoute() {
   return window.location.hash.slice(1) || 'home'
@@ -106,11 +118,6 @@ export function App() {
     else openCalculator(entry.data)
   }
 
-  function remember(draft: CalculatorDraft) {
-    const id = ++sequence.current
-    setRecents(previous => [{ id, draft }, ...previous].slice(0, 5))
-  }
-
   function startMix(track: { amount: string; rate?: string; months?: string; repayment?: 'annuity' | 'equal' }) {
     const first = defaultTrack(1)
     openMix({
@@ -122,46 +129,45 @@ export function App() {
     })
   }
 
-  let screen: ReactNode = <Home recents={recents} onOpen={entry => openCalculator(entry.draft)} />
-  switch (route) {
-    case 'exercise':
-      screen = <Exercise onOpen={() => openCalculator({
-        kind: 'calculator', calculator: 'financing', input: { price: '1015000', recognized: '1015000', loan: '761250' },
-      }, false)} />
-      break
-    case 'calculators':
-      screen = null
-      break
-    case 'saved':
-      screen = <Saved vault={vault} openEntry={openEntry} />
-      break
-    case 'settings':
-      screen = <Settings vault={vault} />
-      break
-  }
+  const [section, param, extra] = route.split('/')
+  let screen: ReactNode = <Today vault={vault} />
+  if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
+    stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
+  else if (section === 'client' && param) screen = <ClientCase key={param} vault={vault} id={param} openEntry={openEntry} />
+  else if (section === 'calendar') screen = <Calendar key={route} vault={vault} adding={param === 'new'} clientId={extra} />
+  else if (route === 'tasks') screen = <Tasks vault={vault} />
+  else if (route === 'calculators') screen = null
+  else if (route === 'saved') screen = <Saved vault={vault} openEntry={openEntry} />
+  else if (route === 'settings') screen = <Settings vault={vault} />
   const initialCalculator = (historical || example) && activeCalculator?.data.calculator === item?.id ? activeCalculator : undefined
   if (item) screen = <CalculatorDetails key={`${item.id}:${vault.lockedVersion}:${initialCalculator?.sequence ?? ''}`}
     item={item} historical={historical && Boolean(initialCalculator)} initialInput={initialCalculator?.data.input} vault={vault}
-    onCalculated={input => remember({ kind: 'calculator', calculator: item.id, input })} onStartMix={startMix} />
+    onCalculated={input => setRecents(previous => [{ id: ++sequence.current, calculator: item.id, input },
+      ...previous.filter(recent => recent.calculator !== item.id)].slice(0, 5))} onStartMix={startMix} />
 
-  const activeTab = item ? 'calculators' : route === 'exercise' ? 'home' : route
+  const activeTab = tabFor(route)
   return (
     <>
       <header className="topbar">
         <div className="frame header-inner">
-          <a className="brand" href="#home" aria-label="משכנתא PRO, בית">
-            <span className="brand-icon"><House size={21} aria-hidden="true" /></span>
+          <a className="brand" href="#home" aria-label="משכנתא PRO, היום">
+            <span className="brand-icon"><Sun size={21} aria-hidden="true" /></span>
             <span>משכנתא <bdi>PRO</bdi></span>
           </a>
-          <a href="#settings" className="icon-button" aria-label="הגדרות"
-            aria-current={route === 'settings' ? 'page' : undefined}><SettingsIcon size={22} /></a>
+          <div className="header-actions">
+            {vault.data && <button className="icon-button" onClick={vault.lock} aria-label="נעילת הנתונים"><LockKeyholeOpen size={21} /></button>}
+            {!vault.data && <button className="icon-button" onClick={() => void vault.unlock()} disabled={vault.busy} aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></button>}
+            <a href="#settings" className="icon-button" aria-label="הגדרות"
+              aria-current={route === 'settings' ? 'page' : undefined}><SettingsIcon size={22} /></a>
+          </div>
         </div>
       </header>
       <main className="frame main" ref={main} tabIndex={-1}>
-        {item && <a className="back" href="#calculators"><ArrowRight size={17} /> למחשבונים</a>}
-        {(route === 'settings' || route === 'exercise') && <a className="back" href="#home"><ArrowRight size={17} /> למסך הבית</a>}
+        {(item || route === 'mixes' || route === 'saved') && <a className="back" href="#calculators"><ArrowRight size={17} /> לכלים</a>}
+        {route === 'settings' && <a className="back" href="#home"><ArrowRight size={17} /> להיום</a>}
         {route !== 'mixes' && screen}
-        <div hidden={route !== 'calculators'}><CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite} /></div>
+        <div hidden={route !== 'calculators'}><CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite}
+          recents={recents} onOpenRecent={recent => openCalculator({ kind: 'calculator', calculator: recent.calculator, input: recent.input })} /></div>
         <div hidden={route !== 'mixes'}><Mixes key={`${vault.lockedVersion}:${activeMix?.sequence ?? ''}`} initial={activeMix?.data} vault={vault} /></div>
       </main>
       <nav className="bottom-bar" aria-label="ניווט ראשי">

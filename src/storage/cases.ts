@@ -1,14 +1,18 @@
 import { validDate, validPreferences, type Preferences } from './preferences.ts'
 import { calculatorIds } from '../catalog.ts'
 import type { DraftTrack } from '../types.ts'
+import { validCrm, type Client, type Meeting, type Task } from './crm.ts'
 
 export type EntryData =
   | { kind: 'calculator'; calculator: string; input: Record<string, string> }
   | { kind: 'mix'; total: string; index: string; tracks: DraftTrack[]; scenarios: boolean;
     changeMonth: string; rateIncrease: string; indexIncrease: string; custom: boolean; customIndex: string; customRate: string }
 
-export type Entry = { id: string; title: string; updated: number; data: EntryData }
-export type VaultData = { version: 1; entries: Entry[]; preferences?: Preferences }
+export type Entry = { id: string; title: string; updated: number; data: EntryData; clientId?: string }
+export type VaultData = {
+  version: 1; entries: Entry[]; preferences?: Preferences
+  clients?: Client[]; meetings?: Meeting[]; tasks?: Task[]
+}
 
 export const blankVault: VaultData = { version: 1, entries: [] }
 export const maxFileSize = 4 * 1024 * 1024
@@ -52,12 +56,13 @@ export function readVault(value: unknown): VaultData {
   if (!record(value) || value.version !== 1 || (value.preferences !== undefined && !validPreferences(value.preferences)) || !Array.isArray(value.entries) || value.entries.length > 500 ||
     !value.entries.every(entry => record(entry) && text(entry.id, 80) && Boolean(entry.id) &&
       text(entry.title, 80) && Boolean(entry.title.trim()) && typeof entry.updated === 'number' &&
-      Number.isSafeInteger(entry.updated) && entry.updated >= 0 && isEntryData(entry.data)) ||
+      Number.isSafeInteger(entry.updated) && entry.updated >= 0 && isEntryData(entry.data) &&
+      (entry.clientId === undefined || text(entry.clientId, 80))) || !validCrm(value) ||
     new Set(value.entries.map(entry => entry.id)).size !== value.entries.length) {
-    throw new Error('מבנה התיקים או גרסת הגיבוי אינם נתמכים.')
+    throw new Error('מבנה הנתונים או גרסת הגיבוי אינם נתמכים.')
   }
   if (new TextEncoder().encode(JSON.stringify(value)).length > maxVaultSize) {
-    throw new Error('נתוני התיקים גדולים מדי.')
+    throw new Error('הנתונים גדולים מדי.')
   }
   return value as VaultData
 }

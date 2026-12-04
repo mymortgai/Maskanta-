@@ -19,7 +19,7 @@ export function CalculationExport({ filename, report, vault }: {
     setMessage('')
     try {
       if (native && !vault.data && !await vault.unlock()) {
-        setError('פתיחת התיקים נדרשת לפני בחירת יעד לקובץ.')
+        setError('פתיחת הנתונים נדרשת לפני בחירת יעד לקובץ.')
         return
       }
       if (await writeFile(filename, JSON.stringify(report, null, 2))) {

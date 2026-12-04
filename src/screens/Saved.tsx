@@ -13,15 +13,15 @@ function entryLabel(data: Entry['data']) {
 export function Saved({ vault, openEntry }: { vault: Vault; openEntry: (entry: Entry) => void }) {
   return (
     <>
-      <h1>שמורים</h1>
-      <p className="intro">{native ? 'תרגולים ותיקי משכנתא במכשיר.' : 'בתצוגת HTML התיקים נשמרים עד סגירת הדף.'}</p>
+      <h1>חישובים שמורים</h1>
+      <p className="intro">{native ? 'חישובים ותמהילים מוצפנים במכשיר.' : 'בתצוגת HTML החישובים נשמרים עד סגירת הדף.'}</p>
       {vault.data
         ? <OpenVault vault={vault} entries={vault.data.entries} openEntry={openEntry} />
         : <section className="panel empty">
             <span className="icon-tile blue"><LockKeyhole size={24} /></span>
-            <h2>{native ? 'התיקים נעולים' : 'תצוגת תיקים'}</h2>
+            <h2>{native ? 'הנתונים נעולים' : 'חישובים שמורים'}</h2>
             <button className="pill mix-action" disabled={vault.busy} onClick={() => void vault.unlock()}>
-              {native ? 'פתיחה באמצעות אימות המכשיר' : 'פתיחת תיקי תרגול'}
+              {native ? 'פתיחה באמצעות אימות המכשיר' : 'פתיחה'}
             </button>
           </section>}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
@@ -43,17 +43,17 @@ function OpenVault({ vault, entries, openEntry }: { vault: Vault; entries: Entry
   return (
     <>
       <div className="entry-actions">
-        <button className="pill mix-action" onClick={vault.lock}>נעילת תיקים</button>
         <a className="back" href="#settings">גיבוי וייבוא</a>
       </div>
       {entries.length === 0 && <section className="panel empty">
         <span className="icon-tile blue"><Bookmark size={24} /></span>
-        <h2>אין תיקים שמורים</h2>
+        <h2>אין חישובים שמורים</h2>
       </section>}
       {entries.map(entry => (
         <article className="panel saved-entry" key={entry.id}>
           <h2>{entry.title}</h2>
-          <p>{entryLabel(entry.data)}</p>
+          <p>{entryLabel(entry.data)}{entry.clientId && vault.data?.clients?.some(client => client.id === entry.clientId) &&
+            <> · <a className="inline-link" href={`#client/${entry.clientId}`}>{vault.data.clients.find(client => client.id === entry.clientId)?.name}</a></>}</p>
           <div className="entry-actions">
             <button className="pill mix-action" disabled={vault.busy} onClick={() => openEntry(entry)}>פתיחה</button>
             <button className="pill mix-action" disabled={vault.busy}
@@ -69,7 +69,7 @@ function OpenVault({ vault, entries, openEntry }: { vault: Vault; entries: Entry
             {action.type === 'rename'
               ? <label className="calc-field">כותרת חדשה<input maxLength={80} value={title}
                   onChange={event => setTitle(event.target.value)} required /></label>
-              : <p>למחוק את התיק „{entry.title}”?</p>}
+              : <p>למחוק את „{entry.title}”?</p>}
             <div className="entry-actions">
               <button className="pill mix-action" disabled={vault.busy || (action.type === 'rename' && !title.trim())}
                 type="submit">{action.type === 'rename' ? 'עדכון כותרת' : 'אישור מחיקה'}</button>

@@ -9,7 +9,7 @@ import { chromium } from 'playwright'
 const require = createRequire(import.meta.url)
 const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
 const { calculators } = await import('../src/catalog.ts')
-const routes = ['home', 'calculators', 'mixes', 'saved', 'settings', 'example/financing',
+const routes = ['home', 'clients', 'clients/new', 'calendar', 'calendar/new', 'tasks', 'calculators', 'mixes', 'saved', 'settings', 'example/financing',
   ...calculators.map(item => `calculator/${item.id}`)]
 
 const server = await preview({ preview: { port: 4174, strictPort: true }, logLevel: 'error' })
@@ -17,8 +17,26 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 let failures = 0
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
-  for (const route of routes) {
-    await page.goto(`http://localhost:4174/#${route}`)
+  // Unlocked screens: open the in-memory vault and add a client with a meeting and a task.
+  await page.goto('http://localhost:4174/#clients/new')
+  await page.click('[aria-label="פתיחת הנתונים"]')
+  await page.fill('input[maxlength="80"]', 'לקוח בדיקה')
+  await page.click('button[type=submit]')
+  await page.waitForURL(/#client\//)
+  const client = page.url().split('#')[1]
+  const go = next => page.evaluate(hash => { window.location.hash = hash }, next)
+  await go(`calendar/new/${client.split('/')[1]}`)
+  await page.waitForSelector('form select')
+  await page.click('form button[type=submit]')
+  await page.waitForURL(/#client\//)
+  await go('tasks')
+  await page.fill('form input[maxlength="160"]', 'משימת בדיקה')
+  await page.click('form button[type=submit]')
+  await page.waitForSelector('.task-row')
+  const unlocked = [client, 'home', 'clients', 'calendar', 'tasks']
+  for (const [index, route] of [...unlocked, ...routes].entries()) {
+    if (index === unlocked.length) await page.click('[aria-label="נעילת הנתונים"]')
+    await go(route)
     await page.waitForSelector('h1', { state: 'attached' })
     await page.waitForTimeout(200)
     await page.evaluate(() => document.querySelectorAll('details').forEach(item => { item.open = true }))

@@ -11,7 +11,7 @@ export function VaultSettings({ vault }: { vault: Vault }) {
   return vault.data
     ? <BackupActions vault={vault} data={vault.data} />
     : <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
-        <p className="financing-hint">{native ? 'פתח את התיקים באמצעות אימות המכשיר לניהול גיבוי.' : 'פתח את תיקי התרגול לניהול גיבוי.'}</p>
+        <p className="financing-hint">{native ? 'פתח את הנתונים באמצעות אימות המכשיר לניהול גיבוי.' : 'פתח את הנתונים לניהול גיבוי.'}</p>
         <button className="pill mix-action" disabled={vault.busy}
           onClick={() => void vault.unlock()}>{native ? 'פתיחה באמצעות אימות המכשיר' : 'פתיחת תיקי תרגול'}</button>
         {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
@@ -71,7 +71,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
 
   return (
     <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
-      <p className="financing-hint">ללא גיבוי חיצוני, התיקים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד.</p>
+      <p className="financing-hint">ללא גיבוי חיצוני, הלקוחות והנתונים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד.</p>
       {!cryptoAvailable && <p>גיבוי מוצפן זמין באפליקציית Android או בדפדפן שתומך בהצפנה בתצוגה זו.</p>}
       {cryptoAvailable && <>
         <label className="calc-field">סיסמת גיבוי
@@ -94,28 +94,28 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
         }} />}
       </>}
       {pending && <div className="saved-confirm">
-        <p>בגיבוי נמצאו {pending.entries.length} תיקים. ייבוא יחליף את {data.entries.length} התיקים הנוכחיים ואת ההגדרות אם הן כלולות בגיבוי.</p>
+        <p>בגיבוי נמצאו {pending.clients?.length ?? 0} לקוחות ו־{pending.entries.length} חישובים. ייבוא יחליף את כל הנתונים הנוכחיים ({data.clients?.length ?? 0} לקוחות, {data.entries.length} חישובים).</p>
         <div className="entry-actions">
           <button className="pill mix-action" disabled={disabled} onClick={() => void perform(async () => {
             if (await vault.replace(pending)) {
               setPending(undefined)
               setMessage('הגיבוי שוחזר.')
             }
-          })}>אישור החלפת תיקים</button>
+          })}>אישור החלפת הנתונים</button>
           <button className="pill mix-action" disabled={disabled} onClick={() => setPending(undefined)}>ביטול ייבוא</button>
         </div>
       </div>}
       <div className="entry-actions">
-        <button className="pill mix-action" disabled={disabled || (!data.entries.length && !data.preferences) || Boolean(pending)}
-          onClick={() => setConfirmation('export')}>ייצוא תיקים לקובץ נתונים</button>
-        <button className="pill mix-action mix-remove" disabled={disabled || (!data.entries.length && !data.preferences) || Boolean(pending)}
-          onClick={() => setConfirmation('erase')}>מחיקת כל התיקים</button>
-        <button className="pill mix-action" disabled={disabled} onClick={vault.lock}>נעילת תיקים</button>
+        <button className="pill mix-action" disabled={disabled || (!data.entries.length && !data.preferences && !data.clients?.length && !data.tasks?.length && !data.meetings?.length) || Boolean(pending)}
+          onClick={() => setConfirmation('export')}>ייצוא לקובץ נתונים</button>
+        <button className="pill mix-action mix-remove" disabled={disabled || (!data.entries.length && !data.preferences && !data.clients?.length && !data.tasks?.length && !data.meetings?.length) || Boolean(pending)}
+          onClick={() => setConfirmation('erase')}>מחיקת כל הנתונים</button>
+        <button className="pill mix-action" disabled={disabled} onClick={vault.lock}>נעילת הנתונים</button>
       </div>
       {confirmation && <div className="saved-confirm">
         <p>{confirmation === 'export' ? 'קובץ הנתונים יהיה גלוי לכל מי שיכול לפתוח אותו. אפשר לבחור גיבוי מוצפן לצורך שמירה פרטית.'
-          : confirmation === 'erase' ? 'למחוק את כל התיקים והגדרות החישוב? אפשר ליצור גיבוי לפני המחיקה.'
-            : 'אישור אחרון למחיקה מלאה של התיקים והגדרות החישוב מהמכשיר.'}</p>
+          : confirmation === 'erase' ? 'למחוק את כל הלקוחות, היומן, המשימות, החישובים והגדרות החישוב? אפשר ליצור גיבוי לפני המחיקה.'
+            : 'אישור אחרון למחיקה מלאה של כל הנתונים מהמכשיר.'}</p>
         <div className="entry-actions">
           <button className="pill mix-action" disabled={disabled} onClick={() => {
             if (confirmation === 'erase') {

@@ -1,0 +1,267 @@
+import { useState, type FormEvent } from 'react'
+import { ArrowRight, Calculator, CalendarPlus, ChevronLeft, MessageCircle, Phone, Plus, Trash2 } from 'lucide-react'
+import type { Vault } from '../storage/useVault'
+import type { Entry } from '../storage/cases'
+import { calculators } from '../catalog'
+import {
+  employmentLabels, localDate, logged, maxBorrowers, meetingTypes, moveStage, stageLabels, stages, whatsappLink,
+  type Borrower, type Client, type Crm, type Employment,
+} from '../storage/crm'
+import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
+import { AddTask, TaskRow } from './Tasks'
+
+const sections = { overview: 'סקירה', data: 'נתונים', work: 'חישובים ותמהילים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
+type Section = keyof typeof sections
+
+export function ClientCase({ vault, id, openEntry }: { vault: Vault; id: string; openEntry: (entry: Entry) => void }) {
+  const [section, setSection] = useState<Section>('overview')
+  const crm = crmOf(vault)
+  const back = <a className="back" href="#clients"><ArrowRight size={17} aria-hidden="true" /> ללקוחות</a>
+  if (!crm) return <>{back}<h1>תיק לקוח</h1><Locked vault={vault} /></>
+  const client = crm.clients.find(item => item.id === id)
+  if (!client) return <>{back}<h1>תיק לקוח</h1><p className="panel quiet">התיק לא נמצא.</p></>
+  const whatsapp = whatsappLink(client.phone)
+  const position = stages.indexOf(client.stage)
+  const next = stages.at(position + 1)
+
+  return (
+    <>
+      {back}
+      <header className="case-header panel">
+        <div className="case-title">
+          <div>
+            <h1>{client.name}</h1>
+            {client.phone && <bdi className="case-phone">{client.phone}</bdi>}
+          </div>
+          <div className="case-contact">
+            {client.phone && <a className="icon-button" href={`tel:${client.phone.replace(/[^\d+]/g, '')}`} aria-label={`חיוג אל ${client.name}`}><Phone size={20} /></a>}
+            {whatsapp && <a className="icon-button" href={whatsapp} target="_blank" rel="noreferrer" aria-label={`וואטסאפ אל ${client.name}`}><MessageCircle size={20} /></a>}
+          </div>
+        </div>
+        <StageBar stage={client.stage} />
+        <div className="case-stage">
+          <StageChip stage={client.stage} />
+          <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
+          {next && <button className="pill mix-action" disabled={vault.busy}
+            onClick={() => void vault.crm(current => moveStage(current, client.id, next))}>
+            מעבר ל{stageLabels[next]} <ChevronLeft size={15} aria-hidden="true" />
+          </button>}
+        </div>
+      </header>
+      <div className="segments" role="group" aria-label="חלקי התיק">
+        {(Object.keys(sections) as Section[]).map(item => (
+          <button key={item} className="pill" aria-pressed={section === item} onClick={() => setSection(item)}>{sections[item]}</button>
+        ))}
+      </div>
+      {section === 'overview' && <Overview vault={vault} client={client} crm={crm} />}
+      {section === 'data' && <Details key={client.updated} vault={vault} client={client} />}
+      {section === 'work' && <Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} />}
+      {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
+      {section === 'log' && <Log vault={vault} client={client} />}
+      {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
+    </>
+  )
+}
+
+function update(vault: Vault, id: string, change: (client: Client) => Client) {
+  return vault.crm(crm => ({ ...crm, clients: crm.clients.map(item => item.id === id ? change(item) : item) }))
+}
+
+function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: Crm }) {
+  const [step, setStep] = useState(client.nextStep)
+  const [date, setDate] = useState(client.nextDate ?? '')
+  const [notes, setNotes] = useState(client.notes)
+  const today = localDate()
+  const tasks = crm.tasks.filter(task => task.clientId === client.id && !task.done)
+  const meetings = crm.meetings.filter(item => item.clientId === client.id && item.date >= today)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+
+  async function saveStep(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await update(vault, client.id, item => logged({ ...item, nextStep: step.trim(), nextDate: date || undefined },
+      step.trim() ? `צעד הבא: ${step.trim()}` : 'הצעד הבא נוקה'))
+  }
+
+  return (
+    <div className="case-section">
+      <form className="panel calc-form" onSubmit={saveStep}>
+        <h2>הצעד הבא</h2>
+        <div className="mix-fields">
+          <label className="calc-field">מה עושים<input value={step} maxLength={160} onChange={event => setStep(event.target.value)} /></label>
+          <label className="calc-field">עד מתי<input type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
+        </div>
+        <button className="pill mix-action" type="submit"
+          disabled={vault.busy || (step.trim() === client.nextStep && (date || undefined) === client.nextDate)}>עדכון</button>
+      </form>
+      <dl className="panel case-facts">
+        <div><dt>סכום הלוואה</dt><dd><bdi>{money(client.loan) || '—'}</bdi></dd></div>
+        <div><dt>שווי הנכס</dt><dd><bdi>{money(client.price) || '—'}</bdi></dd></div>
+        <div><dt>לווים</dt><dd>{client.borrowers.map(item => item.name || 'ללא שם').join(', ')}</dd></div>
+      </dl>
+      <section className="panel">
+        <h2>פגישות קרובות</h2>
+        {meetings.length === 0 ? <p className="quiet-text">אין פגישות מתוכננות.</p> :
+          <ul className="row-list">{meetings.map(item => <li key={item.id} className="row-link">
+            <bdi className="row-time">{dayLabel(item.date)} {item.time}</bdi><span>{meetingTypes[item.type]}</span>
+          </li>)}</ul>}
+        <a className="back" href={`#calendar/new/${client.id}`}><CalendarPlus size={16} aria-hidden="true" /> קביעת פגישה</a>
+      </section>
+      <section className="panel">
+        <h2>משימות פתוחות · <bdi>{tasks.length}</bdi></h2>
+        {tasks.length === 0 ? <p className="quiet-text">אין משימות פתוחות.</p> :
+          <ul className="row-list">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} showClient={false} />)}</ul>}
+      </section>
+      <section className="panel calc-form">
+        <label className="calc-field">הערות<textarea value={notes} maxLength={4000} rows={4} onChange={event => setNotes(event.target.value)} /></label>
+        <button className="pill mix-action" disabled={vault.busy || notes === client.notes}
+          onClick={() => void update(vault, client.id, item => ({ ...item, notes, updated: Date.now() }))}>שמירת הערות</button>
+      </section>
+    </div>
+  )
+}
+
+const emptyBorrower: Borrower = { name: '', income: '', employment: 'salaried', commitments: '' }
+
+function Details({ vault, client }: { vault: Vault; client: Client }) {
+  const [form, setForm] = useState(client)
+  const [removing, setRemoving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const set = (change: Partial<Client>) => { setSaved(false); setForm({ ...form, ...change }) }
+  const setBorrower = (index: number, change: Partial<Borrower>) =>
+    set({ borrowers: form.borrowers.map((item, position) => position === index ? { ...item, ...change } : item) })
+  const amount = (value: string) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12)
+  const grouped = (value: string) => value && Number(value).toLocaleString('en-US')
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!form.name.trim()) return
+    if (await update(vault, client.id, item => logged({ ...item, ...form, name: form.name.trim(), stage: item.stage, log: item.log }, 'הנתונים עודכנו'))) setSaved(true)
+  }
+
+  async function remove() {
+    if (await vault.crm(crm => ({
+      clients: crm.clients.filter(item => item.id !== client.id),
+      meetings: crm.meetings.filter(item => item.clientId !== client.id),
+      tasks: crm.tasks.filter(item => item.clientId !== client.id),
+    }))) window.location.hash = 'clients'
+  }
+
+  return (
+    <form className="case-section" onSubmit={save}>
+      <section className="panel calc-form">
+        <h2>פרטי קשר ועסקה</h2>
+        <div className="mix-fields">
+          <label className="calc-field">שם<input value={form.name} maxLength={80} required onChange={event => set({ name: event.target.value })} /></label>
+          <label className="calc-field">טלפון<input type="tel" value={form.phone} maxLength={30} onChange={event => set({ phone: event.target.value })} /></label>
+          <label className="calc-field">שווי הנכס (₪)<input inputMode="numeric" value={grouped(form.price)} onChange={event => set({ price: amount(event.target.value) })} /></label>
+          <label className="calc-field">סכום הלוואה (₪)<input inputMode="numeric" value={grouped(form.loan)} onChange={event => set({ loan: amount(event.target.value) })} /></label>
+        </div>
+      </section>
+      {form.borrowers.map((borrower, index) => (
+        <fieldset className="panel calc-form borrower" key={index}>
+          <legend>לווה {index + 1}</legend>
+          <div className="mix-fields">
+            <label className="calc-field">שם<input value={borrower.name} maxLength={80} onChange={event => setBorrower(index, { name: event.target.value })} /></label>
+            <label className="calc-field">תעסוקה
+              <select value={borrower.employment} onChange={event => setBorrower(index, { employment: event.target.value as Employment })}>
+                {(Object.keys(employmentLabels) as Employment[]).map(item => <option key={item} value={item}>{employmentLabels[item]}</option>)}
+              </select>
+            </label>
+            <label className="calc-field">הכנסה נטו לחודש (₪)<input inputMode="numeric" value={grouped(borrower.income)} onChange={event => setBorrower(index, { income: amount(event.target.value) })} /></label>
+            <label className="calc-field">התחייבויות לחודש (₪)<input inputMode="numeric" value={grouped(borrower.commitments)} onChange={event => setBorrower(index, { commitments: amount(event.target.value) })} /></label>
+          </div>
+          {form.borrowers.length > 1 && <button type="button" className="pill mix-action mix-remove"
+            onClick={() => set({ borrowers: form.borrowers.filter((_, position) => position !== index) })}>הסרת לווה</button>}
+        </fieldset>
+      ))}
+      {form.borrowers.length < maxBorrowers && <button type="button" className="pill mix-action mix-add-track"
+        onClick={() => set({ borrowers: [...form.borrowers, emptyBorrower] })}><Plus size={17} aria-hidden="true" /> הוספת לווה</button>}
+      <button className="calculate-button" type="submit" disabled={vault.busy || !form.name.trim()}>שמירת נתונים</button>
+      {saved && <p role="status" className="financing-hint">הנתונים נשמרו.</p>}
+      <section className="panel danger-zone">
+        <h2>מחיקת התיק</h2>
+        {removing ? <>
+          <p>למחוק את {client.name} עם הפגישות והמשימות שלו? אי אפשר לבטל.</p>
+          <div className="entry-actions">
+            <button type="button" className="pill mix-action mix-remove" disabled={vault.busy} onClick={() => void remove()}>אישור מחיקה</button>
+            <button type="button" className="pill mix-action" onClick={() => setRemoving(false)}>ביטול</button>
+          </div>
+        </> : <button type="button" className="pill mix-action mix-remove" onClick={() => setRemoving(true)}><Trash2 size={16} aria-hidden="true" /> מחיקת התיק</button>}
+      </section>
+    </form>
+  )
+}
+
+function Work({ client, entries, openEntry }: { client: Client; entries: Entry[]; openEntry: (entry: Entry) => void }) {
+  const linked = entries.filter(entry => entry.clientId === client.id)
+  return (
+    <div className="case-section">
+      <section className="panel">
+        <h2>חישובים ותמהילים שמורים</h2>
+        {linked.length === 0 ? <p className="quiet-text">עדיין לא נשמרו חישובים לתיק. בשמירת חישוב או תמהיל אפשר לבחור את הלקוח.</p> :
+          <ul className="row-list">{linked.map(entry => (
+            <li key={entry.id}>
+              <button className="row-link row-button" onClick={() => openEntry(entry)}>
+                <span className="row-main"><strong>{entry.title}</strong>
+                  <small>{entry.data.kind === 'mix' ? 'תמהיל' : calculators.find(item => item.id === (entry.data.kind === 'calculator' ? entry.data.calculator : ''))?.name}</small>
+                </span>
+                <ChevronLeft size={17} aria-hidden="true" />
+              </button>
+            </li>
+          ))}</ul>}
+        <div className="entry-actions">
+          <a className="pill mix-action quick-action" href="#mixes"><Plus size={16} aria-hidden="true" />בניית תמהיל</a>
+          <a className="pill mix-action quick-action" href="#calculators"><Calculator size={16} aria-hidden="true" />מחשבונים</a>
+        </div>
+      </section>
+      <p className="financing-hint">הצעות בנקים, השוואה וקבצי PDF יתווספו לכאן בשלב הבא.</p>
+    </div>
+  )
+}
+
+function Schedule({ vault, client, crm }: { vault: Vault; client: Client; crm: Crm }) {
+  const today = localDate()
+  const meetings = crm.meetings.filter(item => item.clientId === client.id).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+  const tasks = crm.tasks.filter(task => task.clientId === client.id).sort((a, b) => Number(a.done) - Number(b.done))
+  return (
+    <div className="case-section">
+      <section className="panel">
+        <div className="section-heading"><h2>פגישות</h2>
+          <a href={`#calendar/new/${client.id}`}><CalendarPlus size={15} aria-hidden="true" /> פגישה חדשה</a></div>
+        {meetings.length === 0 ? <p className="quiet-text">אין פגישות.</p> :
+          <ul className="row-list">{meetings.map(item => <li key={item.id} className="row-link meeting-history">
+            <bdi className="row-time">{dayLabel(item.date)} {item.time}</bdi>
+            <span className="row-main"><span>{meetingTypes[item.type]}</span>{item.summary && <small>{item.summary}</small>}</span>
+          </li>)}</ul>}
+      </section>
+      <AddTask vault={vault} clients={crm.clients} clientId={client.id} />
+      {tasks.length > 0 && <ul className="row-list panel">{tasks.map(task =>
+        <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} showClient={false} />)}</ul>}
+    </div>
+  )
+}
+
+function Log({ vault, client }: { vault: Vault; client: Client }) {
+  const [note, setNote] = useState('')
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (note.trim() && await update(vault, client.id, item => logged(item, note.trim()))) setNote('')
+  }
+  return (
+    <div className="case-section">
+      <form className="panel calc-form" onSubmit={add}>
+        <label className="calc-field">רישום ביומן<textarea rows={2} maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
+        <button className="pill mix-action" type="submit" disabled={vault.busy || !note.trim()}>הוספה</button>
+      </form>
+      <ol className="activity panel">{client.log.map((item, index) => (
+        <li key={`${item.at}-${index}`}>
+          <time dateTime={new Date(item.at).toISOString()}>
+            {new Date(item.at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+          </time>
+          <span>{item.text}</span>
+        </li>
+      ))}</ol>
+    </div>
+  )
+}
+
