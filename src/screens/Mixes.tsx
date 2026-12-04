@@ -139,7 +139,7 @@ export function Mixes({ initial, vault, target }: { initial?: SavedMix; vault: V
           <NumericField label="סכום הלוואה כולל (₪)" unit="₪" placeholder="600,000" value={total} onChange={value => edit(() => setTotal(value))} />
           <NumericField label="מדד שנתי בבסיס (%)" unit="%" value={index} mode="text" onChange={value => edit(() => setIndex(value))} />
           {!target && <div className="calculator-wide-field">
-            <button type="button" className="pill mix-action" onClick={loadExample}>טעינת תמהיל לדוגמה</button>
+            <button type="button" className="pill secondary-action" onClick={loadExample}>טעינת תמהיל לדוגמה</button>
           </div>}
         </CalculatorCard>
         {requestedAmount > 0 && Number.isFinite(allocatedAmount) && <div className="panel mix-allocation">
@@ -166,7 +166,7 @@ export function Mixes({ initial, vault, target }: { initial?: SavedMix; vault: V
             onRemove={drafts.length > 1 ? () => edit(() => setDrafts(previous => previous.filter(item => item.id !== draft.id))) : undefined}
           />
         ))}
-        {drafts.length < 12 && <button type="button" className="pill mix-action mix-add-track" onClick={() => edit(() => {
+        {drafts.length < 12 && <button type="button" className="pill secondary-action mix-add-track" onClick={() => edit(() => {
           const track = defaultTrack(nextId.current++)
           setDrafts(previous => [...previous, track])
           setExpandedTrack(track.id)
@@ -193,8 +193,8 @@ export function Mixes({ initial, vault, target }: { initial?: SavedMix; vault: V
       </form>
       {result && <>
         <div className="mix-compare">
-          <button type="button" className="pill mix-action" onClick={() => setReference(result.output)}>הגדרת התמהיל כחלופת השוואה</button>
-          {reference && <button type="button" className="pill mix-action" onClick={() => setReference(undefined)}>הסרת החלופה</button>}
+          <button type="button" className="pill secondary-action" onClick={() => setReference(result.output)}>הגדרת התמהיל כחלופת השוואה</button>
+          {reference && <button type="button" className="pill secondary-action" onClick={() => setReference(undefined)}>הסרת החלופה</button>}
         </div>
         {reference && <p className="intro" role="status">החלופה זמינה להשוואה במשך ההפעלה.</p>}
         {!limits && <p className="panel calc-warning">בדיקת מגבלות התמהיל ממתינה לאימות הוראה 329.</p>}

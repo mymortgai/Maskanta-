@@ -49,14 +49,14 @@ function OpenVault({ vault, entries, openEntry }: { vault: Vault; entries: Entry
           <p>{entryLabel(entry.data)}{entry.clientId && vault.data?.clients?.some(client => client.id === entry.clientId) &&
             <> · <a className="inline-link" href={`#client/${entry.clientId}`}>{vault.data.clients.find(client => client.id === entry.clientId)?.name}</a></>}</p>
           <div className="entry-actions">
-            <button className="pill mix-action" disabled={vault.busy} onClick={() => openEntry(entry)}>פתיחה</button>
-            <button className="pill mix-action" disabled={vault.busy}
+            <button className="pill secondary-action" disabled={vault.busy} onClick={() => openEntry(entry)}>פתיחה</button>
+            <button className="pill secondary-action" disabled={vault.busy}
               onClick={() => void vault.save(entry.title.slice(0, 70) + ' · עותק', entry.data)}>שכפול</button>
-            <button className="pill mix-action" disabled={vault.busy} onClick={() => {
+            <button className="pill secondary-action" disabled={vault.busy} onClick={() => {
               setTitle(entry.title)
               setAction({ type: 'rename', entry })
             }}>שינוי שם</button>
-            <button className="pill mix-action mix-remove" disabled={vault.busy}
+            <button className="pill secondary-action mix-remove" disabled={vault.busy}
               onClick={() => setAction({ type: 'delete', entry })}>מחיקה</button>
           </div>
           {action?.entry.id === entry.id && <form className="calc-form saved-confirm" onSubmit={confirm}>
@@ -65,9 +65,9 @@ function OpenVault({ vault, entries, openEntry }: { vault: Vault; entries: Entry
                   onChange={event => setTitle(event.target.value)} required /></label>
               : <p>למחוק את „{entry.title}”?</p>}
             <div className="entry-actions">
-              <button className="pill mix-action" disabled={vault.busy || (action.type === 'rename' && !title.trim())}
+              <button className="pill secondary-action" disabled={vault.busy || (action.type === 'rename' && !title.trim())}
                 type="submit">{action.type === 'rename' ? 'עדכון כותרת' : 'אישור מחיקה'}</button>
-              <button type="button" className="pill mix-action" disabled={vault.busy} onClick={() => setAction(undefined)}>ביטול</button>
+              <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => setAction(undefined)}>ביטול</button>
             </div>
           </form>}
         </article>

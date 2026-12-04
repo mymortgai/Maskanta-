@@ -94,7 +94,7 @@ function NewClient({ vault }: { vault: Vault }) {
       <p className="financing-hint">לא שומרים מספר תעודת זהות, כרטיס אשראי או חשבון בנק.</p>
       <div className="entry-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy || !name.trim()}>פתיחת תיק</button>
-        <a className="pill mix-action cancel-link" href="#clients">ביטול</a>
+        <a className="pill secondary-action cancel-link" href="#clients">ביטול</a>
       </div>
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </form>

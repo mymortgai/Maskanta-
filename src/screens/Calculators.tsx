@@ -5,123 +5,14 @@ import { expenseKeys, FinancingFields } from './FinancingFields'
 import { CalculationExport } from './CalculationExport'
 import { dealTypes, type DealType } from '../storage/preferences'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Banknote, Info, Bookmark, Layers, CirclePercent, House, Landmark, ReceiptText, Search, SlidersHorizontal, Star } from 'lucide-react'
-import { calculators, type Calculator } from '../catalog'
+import { ArrowRight, Banknote, Info, CirclePercent, House, Landmark, ReceiptText, SlidersHorizontal, Star } from 'lucide-react'
+import type { Calculator } from '../catalog'
 import { forms, validate, type Field, type Form, type Result } from '../calculations/forms'
 import { formatMoney, groupDigits } from '../calculations/display'
 import { clientInput } from '../calculations/clientInput'
 import type { Client } from '../storage/crm'
 import type { Vault } from '../storage/useVault'
 import { SaveEntry } from './SaveEntry'
-
-export function CalculatorLink({ item }: { item: Calculator }) {
-  return (
-    <a className="calculator-card" href={`#calculator/${item.id}`}>
-      <span className={`icon-tile ${item.color}`}><item.icon size={22} /></span>
-      <span className="calculator-copy"><strong>{item.name}</strong><small>{item.description}</small></span>
-      <ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
-    </a>
-  )
-}
-
-const libraryCategories = [
-  { name: 'עסקה ומימון', icon: House },
-  { name: 'הכנסה והחזר', icon: Banknote },
-  { name: 'ריביות והחזרים', icon: CirclePercent },
-  { name: 'כלים מתקדמים', icon: SlidersHorizontal },
-] as const satisfies readonly { name: Calculator['category']; icon: typeof House }[]
-
-export type RecentCalculation = { id: number; calculator: string; input: Record<string, string> }
-
-export function CalculatorLibrary({ favorites, toggleFavorite, recents, onOpenRecent }: {
-  favorites: ReadonlySet<Calculator['id']>
-  toggleFavorite: (id: Calculator['id']) => void
-  recents: RecentCalculation[]
-  onOpenRecent: (recent: RecentCalculation) => void
-}) {
-  const [query, setQuery] = useState('')
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
-  const [category, setCategory] = useState<Calculator['category']>()
-  const searchTerm = query.trim()
-  const results = searchTerm || favoritesOnly || category
-    ? calculators.filter(item =>
-      (!favoritesOnly || favorites.has(item.id)) &&
-      (searchTerm
-        ? [item.name, item.category, item.description].some(value => value.includes(searchTerm))
-        : favoritesOnly || item.category === category),
-    )
-    : [...calculators].sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)))
-  const heading = searchTerm ? 'תוצאות חיפוש' : favoritesOnly ? 'מחשבונים מועדפים' : category ?? 'כל המחשבונים'
-
-  return (
-    <>
-      <h1>כלים</h1>
-      <div className="tool-shortcuts">
-        <a className="panel tool-feature" href="#mixes">
-          <span className="icon-tile mint"><Layers size={22} aria-hidden="true" /></span>
-          <span className="calculator-copy"><strong>בניית תמהיל</strong><small>מסלולים, החזר חודשי, תרחישים ולוח סילוקין</small></span>
-          <ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
-        </a>
-        <a className="panel tool-feature" href="#saved">
-          <span className="icon-tile blue"><Bookmark size={22} aria-hidden="true" /></span>
-          <span className="calculator-copy"><strong>חישובים שמורים</strong><small>חישובים ותמהילים ששמרת</small></span>
-          <ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
-        </a>
-      </div>
-      <div className="filters">
-        <label className="search"><Search size={19} aria-hidden="true" />
-          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש מחשבון" aria-label="חיפוש מחשבון" />
-        </label>
-        <button type="button" className="pill library-favorites" aria-pressed={favoritesOnly}
-          onClick={() => setFavoritesOnly(!favoritesOnly)}><Star size={17} aria-hidden="true" />מועדפים</button>
-      </div>
-      <div className="library-categories" role="group" aria-label="קטגוריות מחשבונים">
-        {libraryCategories.map(({ name, icon: Icon }) => (
-          <button type="button" className="pill" key={name} aria-pressed={!searchTerm && !favoritesOnly && category === name}
-            onClick={() => {
-              setCategory(!searchTerm && !favoritesOnly && category === name ? undefined : name)
-              setQuery('')
-              setFavoritesOnly(false)
-            }}><Icon size={17} aria-hidden="true" />{name}</button>
-        ))}
-      </div>
-      <section className="category" aria-labelledby="library-heading">
-        <h2 id="library-heading">{heading}</h2>
-        {results.length === 0 ? <p className="panel" role="status">{favoritesOnly && !searchTerm
-          ? 'לחץ על כוכב בכרטיס מחשבון כדי להוסיף אותו למועדפים.'
-          : 'לא נמצאו מחשבונים.'}</p> : (
-          <ul className="library-grid">
-            {results.map(item => (
-              <li className="panel library-tile" key={item.id}>
-                <a href={`#calculator/${item.id}`} className="library-tile-link">
-                  <span className={`icon-tile ${item.color}`}><item.icon size={20} aria-hidden="true" /></span>
-                  <strong>{item.name}</strong>
-                </a>
-                <button type="button" className="icon-button favorite" aria-pressed={favorites.has(item.id)}
-                  aria-label={`${item.name} · מועדף`} onClick={() => toggleFavorite(item.id)}>
-                  <Star size={17} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {recents.length > 0 && <section className="category">
-        <h2>חישובים אחרונים</h2>
-        <ul className="row-list panel">{recents.map(recent => {
-          const calculator = calculators.find(item => item.id === recent.calculator)
-          return calculator && <li key={recent.id}>
-            <button className="row-link row-button" onClick={() => onOpenRecent(recent)}>
-              <span className={`icon-tile ${calculator.color}`}><calculator.icon size={18} aria-hidden="true" /></span>
-              <span className="row-main"><strong>{calculator.name}</strong></span>
-              <ArrowLeft size={17} aria-hidden="true" />
-            </button>
-          </li>
-        })}</ul>
-      </section>}
-    </>
-  )
-}
 
 const compactLabels: Record<string, string> = {
   rateA: 'ריבית שנתית', rateB: 'ריבית שנתית',
@@ -459,15 +350,15 @@ export function CalculatorDetails({ item, initialInput, historical, vault, clien
         </button>}
       </> : <p className="panel quiet calc-pending" role="status">התוצאה תופיע כאן ברגע שכל שדות החובה ימולאו.</p>}
       {canTransfer && <section className="panel save-entry">
-        {!confirmMix ? <button className="pill mix-action" onClick={() => setConfirmMix(true)}>העברה לתמהיל חדש</button> :
+        {!confirmMix ? <button className="pill secondary-action" onClick={() => setConfirmMix(true)}>העברה לתמהיל חדש</button> :
           <>
             <p>החישוב יפתח תמהיל חדש ויחליף את הטיוטה הפתוחה בתמהילים.</p>
             <div className="entry-actions">
-              <button className="pill mix-action" onClick={() => onStartMix({
+              <button className="pill secondary-action" onClick={() => onStartMix({
                 amount: transferAmount, rate: input.annualRate, months: input.months,
                 repayment: item.id === 'equal-principal' ? 'equal' : 'annuity',
               })}>פתיחת תמהיל חדש</button>
-              <button className="pill mix-action" onClick={() => setConfirmMix(false)}>ביטול העברה</button>
+              <button className="pill secondary-action" onClick={() => setConfirmMix(false)}>ביטול העברה</button>
             </div>
           </>}
       </section>}

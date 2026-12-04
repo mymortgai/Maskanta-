@@ -32,7 +32,7 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
       </div>
       <p className="financing-hint" role="status">{status[bank.state]}</p>
       {stale !== undefined && <p className="calc-warning">הריבית לא אומתה מול בנק ישראל במשך {stale} ימים. בדוק את הריבית העדכנית באתר בנק ישראל.</p>}
-      {(native || /^https?:$/.test(location.protocol)) && <button className="pill mix-action settings-refresh" type="button" onClick={bank.refresh}
+      {(native || /^https?:$/.test(location.protocol)) && <button className="pill secondary-action settings-refresh" type="button" onClick={bank.refresh}
         disabled={bank.state === 'checking'}><RefreshCw size={16} aria-hidden="true" />בדיקה עכשיו</button>}
     </CalculatorCard>
     <CalculatorDisclosure title="מגבלות משכנתא" icon={Scale} color="blue" summary="הוראה 329">

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, ListChecks, LockKeyhole, LockKeyholeOpen, Settings as SettingsIcon, Sun, Users, Wrench } from 'lucide-react'
 import { calculators, type Calculator as CalculatorItem } from './catalog'
-import { caseCalculator, CalculatorDetails, CalculatorLibrary, type RecentCalculation } from './screens/Calculators'
+import { caseCalculator, CalculatorDetails } from './screens/Calculators'
+import { CalculatorLibrary, type RecentCalculation } from './screens/CalculatorLibrary'
 import { Settings } from './screens/Workspace'
 import { Saved } from './screens/Saved'
 import { useVault } from './storage/useVault'
@@ -195,7 +196,7 @@ export function App() {
       </header>
       {update && <div className="update-bar frame" role="status">
         <span>גרסה חדשה זמינה.</span>
-        <button className="pill mix-action" onClick={update}>עדכון עכשיו</button>
+        <button className="pill secondary-action" onClick={update}>עדכון עכשיו</button>
       </div>}
       <main className="frame main" ref={main} tabIndex={-1}>
         {(route === 'mixes' || route === 'saved') && <a className="back" href="#calculators"><ArrowRight size={17} /> לכלים</a>}

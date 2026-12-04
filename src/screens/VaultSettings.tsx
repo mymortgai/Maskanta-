@@ -37,7 +37,7 @@ export function PasscodeSettings({ vault }: { vault: Vault }) {
           onChange={event => { setDone(false); setPasscode(event.target.value) }} /></label>
         <label className="calc-field">אימות הקוד<input type="password" autoComplete="new-password" value={confirm} maxLength={128}
           onChange={event => setConfirm(event.target.value)} /></label>
-        <button className="pill mix-action" type="submit" disabled={vault.busy || !ready}>החלפת קוד</button>
+        <button className="pill secondary-action" type="submit" disabled={vault.busy || !ready}>החלפת קוד</button>
         {done && <p role="status" className="financing-hint">הקוד הוחלף.</p>}
       </form>
     </CalculatorCard>
@@ -108,9 +108,9 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
             onChange={event => setPassword(event.target.value)} disabled={disabled || Boolean(pending)} />
         </label>
         <div className="entry-actions">
-          <button className="pill mix-action" disabled={disabled || password.length < 12 || Boolean(pending)}
+          <button className="pill secondary-action" disabled={disabled || password.length < 12 || Boolean(pending)}
             onClick={makeBackup}>יצירת גיבוי מוצפן</button>
-          <button className="pill mix-action" disabled={disabled || !password || Boolean(pending)}
+          <button className="pill secondary-action" disabled={disabled || !password || Boolean(pending)}
             onClick={readBackup}>בחירת גיבוי לייבוא</button>
         </div>
         {!native && <input type="file" hidden ref={picker} accept=".json,application/json" onChange={event => {
@@ -125,13 +125,13 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
       {pending && <div className="saved-confirm">
         <p>בגיבוי נמצאו {pending.data.clients?.length ?? 0} לקוחות, {pending.data.entries.length} חישובים ו־{Object.keys(pending.files).length} קובצי הצעות. ייבוא יחליף את כל הנתונים הנוכחיים ({data.clients?.length ?? 0} לקוחות, {data.entries.length} חישובים).</p>
         <div className="entry-actions">
-          <button className="pill mix-action" disabled={disabled} onClick={() => void perform(async () => {
+          <button className="pill secondary-action" disabled={disabled} onClick={() => void perform(async () => {
             if (await vault.replace(pending.data, pending.files)) {
               setPending(undefined)
               setMessage('הגיבוי שוחזר.')
             }
           })}>אישור החלפת הנתונים</button>
-          <button className="pill mix-action" disabled={disabled} onClick={() => setPending(undefined)}>ביטול ייבוא</button>
+          <button className="pill secondary-action" disabled={disabled} onClick={() => setPending(undefined)}>ביטול ייבוא</button>
         </div>
       </div>}
       {message && <p role="status">{message}</p>}
@@ -168,15 +168,15 @@ export function DangerZone({ vault }: { vault: Vault }) {
     <section className="panel danger-zone" aria-labelledby="danger-heading">
       <h2 id="danger-heading">אזור סכנה</h2>
       <div className="entry-actions">
-        <button className="pill mix-action" disabled={disabled || empty} onClick={() => setConfirmation('export')}>ייצוא לקובץ גלוי</button>
-        <button className="pill mix-action mix-remove" disabled={disabled || empty} onClick={() => setConfirmation('erase')}>מחיקת כל הנתונים</button>
+        <button className="pill secondary-action" disabled={disabled || empty} onClick={() => setConfirmation('export')}>ייצוא לקובץ גלוי</button>
+        <button className="pill secondary-action mix-remove" disabled={disabled || empty} onClick={() => setConfirmation('erase')}>מחיקת כל הנתונים</button>
       </div>
       {confirmation && <div className="saved-confirm">
         <p>{confirmation === 'export' ? 'קובץ הנתונים יהיה גלוי לכל מי שיכול לפתוח אותו. לשמירה פרטית עדיף גיבוי מוצפן.'
           : confirmation === 'erase' ? 'למחוק את כל הלקוחות, היומן, המשימות, החישובים וההגדרות? אפשר ליצור גיבוי לפני המחיקה.'
             : 'אישור אחרון למחיקה מלאה של כל הנתונים מהמכשיר.'}</p>
         <div className="entry-actions">
-          <button className="pill mix-action" disabled={disabled} onClick={() => {
+          <button className="pill secondary-action" disabled={disabled} onClick={() => {
             if (confirmation === 'erase') {
               setConfirmation('erase-final')
               return
@@ -190,7 +190,7 @@ export function DangerZone({ vault }: { vault: Vault }) {
               setConfirmation(undefined)
             })
           }}>{confirmation === 'export' ? 'אישור ייצוא גלוי' : confirmation === 'erase' ? 'להמשיך למחיקה' : 'מחיקה מלאה'}</button>
-          <button className="pill mix-action" disabled={disabled} onClick={() => setConfirmation(undefined)}>ביטול</button>
+          <button className="pill secondary-action" disabled={disabled} onClick={() => setConfirmation(undefined)}>ביטול</button>
         </div>
       </div>}
       {message && <p role="status">{message}</p>}

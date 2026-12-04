@@ -18,7 +18,7 @@ export function Locked({ vault }: { vault: Vault }) {
       <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>
       <h2>הנתונים נעולים</h2>
       <p>הלקוחות, היומן והמשימות מוצפנים במכשיר.</p>
-      <button className="pill mix-action locked-open" disabled={vault.busy} onClick={() => void vault.unlock()}>
+      <button className="pill secondary-action locked-open" disabled={vault.busy} onClick={() => void vault.unlock()}>
         פתיחה באמצעות אימות המכשיר
       </button>
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
@@ -67,10 +67,10 @@ function PasscodeLock({ vault }: { vault: Vault }) {
       {!creating && (forgot ? <div className="saved-confirm">
         <p>בלי הקוד אי אפשר לפענח את הנתונים. אפשר למחוק אותם מהדפדפן הזה, ליצור קוד חדש ולשחזר מגיבוי בהגדרות.</p>
         <div className="entry-actions">
-          <button type="button" className="pill mix-action mix-remove" disabled={vault.busy} onClick={() => void vault.reset()}>מחיקת הנתונים מהדפדפן</button>
-          <button type="button" className="pill mix-action" onClick={() => setForgot(false)}>ביטול</button>
+          <button type="button" className="pill secondary-action mix-remove" disabled={vault.busy} onClick={() => void vault.reset()}>מחיקת הנתונים מהדפדפן</button>
+          <button type="button" className="pill secondary-action" onClick={() => setForgot(false)}>ביטול</button>
         </div>
-      </div> : <button type="button" className="pill mix-action quiet-link" onClick={() => setForgot(true)}>שכחתי את הקוד</button>)}
+      </div> : <button type="button" className="pill secondary-action quiet-link" onClick={() => setForgot(true)}>שכחתי את הקוד</button>)}
     </form>
   )
 }

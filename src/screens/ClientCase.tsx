@@ -44,7 +44,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
         <div className="case-stage">
           <StageChip stage={client.stage} />
           <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
-          {next && <button className="pill mix-action" disabled={vault.busy}
+          {next && <button className="pill secondary-action" disabled={vault.busy}
             onClick={() => void vault.crm(current => moveStage(current, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
             מעבר ל{stageLabels[next]} <ChevronLeft size={15} aria-hidden="true" />
           </button>}
@@ -133,7 +133,7 @@ function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: C
         <summary><strong>הערות לתיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
         <div className="calc-form">
           <label className="calc-field">הערות<textarea value={notes} maxLength={4000} rows={4} onChange={event => setNotes(event.target.value)} /></label>
-          <button className="pill mix-action" disabled={vault.busy || notes === client.notes}
+          <button className="pill secondary-action" disabled={vault.busy || notes === client.notes}
             onClick={() => void update(vault, client.id, item => ({ ...item, notes, updated: Date.now() }))}>שמירת הערות</button>
         </div>
       </details>
@@ -196,11 +196,11 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
             <label className="calc-field">הכנסה נטו לחודש (₪)<input inputMode="numeric" value={grouped(borrower.income)} onChange={event => setBorrower(index, { income: amount(event.target.value) })} /></label>
             <label className="calc-field">התחייבויות לחודש (₪)<input inputMode="numeric" value={grouped(borrower.commitments)} onChange={event => setBorrower(index, { commitments: amount(event.target.value) })} /></label>
           </div>
-          {form.borrowers.length > 1 && <button type="button" className="pill mix-action mix-remove"
+          {form.borrowers.length > 1 && <button type="button" className="pill secondary-action mix-remove"
             onClick={() => set({ borrowers: form.borrowers.filter((_, position) => position !== index) })}>הסרת לווה</button>}
         </fieldset>
       ))}
-      {form.borrowers.length < maxBorrowers && <button type="button" className="pill mix-action mix-add-track"
+      {form.borrowers.length < maxBorrowers && <button type="button" className="pill secondary-action mix-add-track"
         onClick={() => set({ borrowers: [...form.borrowers, emptyBorrower] })}><Plus size={17} aria-hidden="true" /> הוספת לווה</button>}
       <button className="calculate-button" type="submit" disabled={vault.busy || !form.name.trim()}>שמירת נתונים</button>
       {saved && <p role="status" className="financing-hint">הנתונים נשמרו.</p>}
@@ -209,10 +209,10 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
         {removing ? <>
           <p>למחוק את {client.name} עם הפגישות והמשימות שלו? אי אפשר לבטל.</p>
           <div className="entry-actions">
-            <button type="button" className="pill mix-action mix-remove" disabled={vault.busy} onClick={() => void remove()}>אישור מחיקה</button>
-            <button type="button" className="pill mix-action" onClick={() => setRemoving(false)}>ביטול</button>
+            <button type="button" className="pill secondary-action mix-remove" disabled={vault.busy} onClick={() => void remove()}>אישור מחיקה</button>
+            <button type="button" className="pill secondary-action" onClick={() => setRemoving(false)}>ביטול</button>
           </div>
-        </> : <button type="button" className="pill mix-action mix-remove" onClick={() => setRemoving(true)}><Trash2 size={16} aria-hidden="true" /> מחיקת התיק</button>}
+        </> : <button type="button" className="pill secondary-action mix-remove" onClick={() => setRemoving(true)}><Trash2 size={16} aria-hidden="true" /> מחיקת התיק</button>}
       </section>
     </form>
   )
@@ -281,7 +281,7 @@ function Log({ vault, client }: { vault: Vault; client: Client }) {
     <div className="case-section">
       <form className="panel calc-form" onSubmit={add}>
         <label className="calc-field">רישום ביומן<textarea rows={2} maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
-        <button className="pill mix-action" type="submit" disabled={vault.busy || !note.trim()}>הוספה</button>
+        <button className="pill secondary-action" type="submit" disabled={vault.busy || !note.trim()}>הוספה</button>
       </form>
       <ol className="activity panel">{client.log.map((item, index) => (
         <li key={`${item.at}-${index}`}>
@@ -316,7 +316,7 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
       <section className="panel">
         <h2>מסמכים מהלקוח</h2>
         <p className="quiet-text">רק סימון שהמסמך התקבל. הקבצים עצמם לא נשמרים באפליקציה.</p>
-        {!items ? <button type="button" className="pill mix-action" disabled={vault.busy} onClick={() => void save(documentChecklist(client), 'נפתחה רשימת מסמכים')}>
+        {!items ? <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => void save(documentChecklist(client), 'נפתחה רשימת מסמכים')}>
           יצירת רשימה לפי סוג התעסוקה</button> : <>
           <p className="doc-progress"><strong>התקבלו <bdi>{received}</bdi> מתוך <bdi>{items.length}</bdi></strong></p>
           <div className="stage-bar" role="img" aria-label={`התקבלו ${received} מתוך ${items.length} מסמכים`}>
@@ -335,7 +335,7 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
         </>}
         <form className="inline-add" onSubmit={add}>
           <label className="calc-field">מסמך נוסף<input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} /></label>
-          <button className="pill mix-action" type="submit" disabled={vault.busy || !title.trim()}><Plus size={16} aria-hidden="true" />הוספה</button>
+          <button className="pill secondary-action" type="submit" disabled={vault.busy || !title.trim()}><Plus size={16} aria-hidden="true" />הוספה</button>
         </form>
       </section>
     </div>

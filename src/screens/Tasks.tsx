@@ -148,7 +148,7 @@ export function Tasks({ vault }: { vault: Vault }) {
           </CalculatorDisclosure>)}
       </section>
       {crm.tasks.some(task => task.done) && <section className="section">
-        <button className="pill mix-action" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+        <button className="pill secondary-action" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
           {showDone ? 'הסתרת משימות שבוצעו' : 'הצגת משימות שבוצעו'}
         </button>
       </section>}

@@ -106,7 +106,7 @@ export function TrackFields({ draft, position, expanded, officialRate, checkedDa
         </div>
         {isPrime && <p className="financing-hint">{livePrime ? <>ריבית בנק ישראל · נבדקה ב־<bdi>{checkedDate}</bdi></>
           : <>ריבית מהתמהיל השמור{draft.primeChecked && <> · נבדקה ב־<bdi>{draft.primeChecked}</bdi></>}</>}</p>}
-        {isPrime && historicalPrime && <button type="button" className="pill mix-action" onClick={onUseOfficial}>שימוש בריבית העדכנית</button>}
+        {isPrime && historicalPrime && <button type="button" className="pill secondary-action" onClick={onUseOfficial}>שימוש בריבית העדכנית</button>}
         {isVariable(draft.type) && !isPrime && <label className="mix-check">
           <input type="checkbox" checked={draft.useAnchor} onChange={event => onChange({ useAnchor: event.target.checked })} />
           הזנת עוגן ומרווח

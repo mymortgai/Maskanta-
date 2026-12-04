@@ -35,14 +35,14 @@ export function CalculationExport({ filename, report, vault }: {
 
   return (
     <section className="panel save-entry">
-      {!confirm ? <button className="pill mix-action" onClick={() => {
+      {!confirm ? <button className="pill secondary-action" onClick={() => {
         setMessage('')
         setConfirm(true)
       }}>ייצוא חישוב לקובץ</button> : <>
         <p>הקובץ כולל את הנתונים והתוצאה והוא גלוי למי שיכול לפתוח אותו.</p>
         <div className="entry-actions">
-          <button className="pill mix-action" disabled={busy || vault.busy} onClick={() => void exportReport()}>אישור ייצוא חישוב גלוי</button>
-          <button className="pill mix-action" disabled={busy} onClick={() => {
+          <button className="pill secondary-action" disabled={busy || vault.busy} onClick={() => void exportReport()}>אישור ייצוא חישוב גלוי</button>
+          <button className="pill secondary-action" disabled={busy} onClick={() => {
             setConfirm(false)
             setError('')
           }}>ביטול ייצוא</button>

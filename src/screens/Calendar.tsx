@@ -64,7 +64,7 @@ export function Calendar({ vault, adding, clientId }: { vault: Vault; adding: bo
             </button>
           )
         })}</div>
-        {selected !== today && <button className="pill mix-action" onClick={() => setSelected(today)}>חזרה להיום</button>}
+        {selected !== today && <button className="pill secondary-action" onClick={() => setSelected(today)}>חזרה להיום</button>}
       </section>
       <section className="section">
         <h2>{dayLabel(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
@@ -118,7 +118,7 @@ function MeetingForm({ vault, clients, clientId, date: initialDate }: { vault: V
       <label className="calc-field">הערות<textarea rows={2} maxLength={2000} value={form.notes} onChange={event => set({ notes: event.target.value })} /></label>
       <div className="entry-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy || !valid}>שמירת פגישה</button>
-        <a className="pill mix-action cancel-link" href={clientId ? `#client/${clientId}` : '#calendar'}>ביטול</a>
+        <a className="pill secondary-action cancel-link" href={clientId ? `#client/${clientId}` : '#calendar'}>ביטול</a>
       </div>
     </form>
   )
@@ -179,10 +179,10 @@ function MeetingCard({ vault, crm, meeting }: { vault: Vault; crm: Crm; meeting:
         {next && <label className="mix-check"><input type="checkbox" checked={advance} onChange={event => setAdvance(event.target.checked)} />
           מעבר לשלב {stageLabels[next]}</label>}
         <div className="entry-actions">
-          <button className="pill mix-action" type="submit" disabled={vault.busy}>שמירת סיכום</button>
-          <button className="pill mix-action" type="button" onClick={() => setSummarizing(false)}>ביטול</button>
+          <button className="pill secondary-action" type="submit" disabled={vault.busy}>שמירת סיכום</button>
+          <button className="pill secondary-action" type="button" onClick={() => setSummarizing(false)}>ביטול</button>
         </div>
-      </form> : <button className="pill mix-action" onClick={() => setSummarizing(true)}>{meeting.summary ? 'עריכת סיכום' : 'סיכום פגישה'}</button>}
+      </form> : <button className="pill secondary-action" onClick={() => setSummarizing(true)}>{meeting.summary ? 'עריכת סיכום' : 'סיכום פגישה'}</button>}
     </article>
   )
 }

@@ -39,10 +39,10 @@ export function BankSettings({ vault }: { vault: Vault }) {
       </li>)}</ul>
       <form className="inline-add" onSubmit={add}>
         <label className="calc-field">בנק נוסף<input value={name} maxLength={60} onChange={event => setName(event.target.value)} /></label>
-        <button className="pill mix-action" type="submit" disabled={vault.busy || !name.trim() || current.includes(name.trim())}>
+        <button className="pill secondary-action" type="submit" disabled={vault.busy || !name.trim() || current.includes(name.trim())}>
           <Plus size={16} aria-hidden="true" />הוספה</button>
       </form>
-      {custom && <button type="button" className="pill mix-action quiet-link" disabled={vault.busy}
+      {custom && <button type="button" className="pill secondary-action quiet-link" disabled={vault.busy}
         onClick={() => void save(undefined, `הרשימה חזרה לברירת המחדל: ${defaultBanks.join(', ')}.`)}>חזרה לרשימת ברירת המחדל</button>}
       <Status vault={vault} saved={saved} />
     </CalculatorCard>
@@ -80,9 +80,9 @@ function StageEditor({ vault, stage, tasks }: { vault: Vault; stage: Stage; task
           onClick={() => { setSaved(''); setDraft(draft.filter((_, position) => position !== index)) }}><Trash2 size={18} aria-hidden="true" /></button>
       </div>)}
       <div className="entry-actions">
-        <button type="button" className="pill mix-action" disabled={draft.length >= 12}
+        <button type="button" className="pill secondary-action" disabled={draft.length >= 12}
           onClick={() => { setSaved(''); setDraft([...draft, { title: '', days: '3' }]) }}><Plus size={16} aria-hidden="true" />משימה</button>
-        <button type="submit" className="pill mix-action" disabled={vault.busy || !valid}>שמירה</button>
+        <button type="submit" className="pill secondary-action" disabled={vault.busy || !valid}>שמירה</button>
       </div>
       <Status vault={vault} saved={saved} />
     </form>
@@ -103,7 +103,7 @@ export function StageTaskSettings({ vault }: { vault: Vault }) {
           <StageEditor vault={vault} stage={stage} tasks={tasks} />
         </CalculatorDisclosure>
       })}
-      {custom && <button type="button" className="pill mix-action quiet-link" disabled={vault.busy}
+      {custom && <button type="button" className="pill secondary-action quiet-link" disabled={vault.busy}
         onClick={() => void vault.workspace(workspace => ({ ...workspace, stageTasks: undefined })).then(() => setVersion(version + 1))}>
         חזרה למשימות ברירת המחדל</button>}
     </CalculatorCard>
@@ -148,17 +148,17 @@ export function ProfileSettings({ vault }: { vault: Vault }) {
         <label className="calc-field">דוא״ל<input value={profile.email} maxLength={120} type="email" dir="ltr" autoComplete="email" onChange={event => set({ email: event.target.value })} /></label>
         <div className="logo-field">
           {profile.logo ? <img src={profile.logo} alt="הלוגו הנוכחי" /> : <span className="logo-empty" aria-hidden="true">לוגו</span>}
-          <label className="pill mix-action file-pick">{profile.logo ? 'החלפת לוגו' : 'בחירת לוגו'}
+          <label className="pill secondary-action file-pick">{profile.logo ? 'החלפת לוגו' : 'בחירת לוגו'}
             <input type="file" accept="image/png,image/jpeg,image/webp" className="visually-hidden" onChange={event => {
               const file = event.target.files?.[0]
               event.target.value = ''
               if (file) readLogo(file).then(logo => set({ logo }), error => setProblem(error instanceof Error ? error.message : 'לא ניתן לקרוא את התמונה.'))
             }} />
           </label>
-          {profile.logo && <button type="button" className="pill mix-action quiet-link" onClick={() => set({ logo: undefined })}>הסרה</button>}
+          {profile.logo && <button type="button" className="pill secondary-action quiet-link" onClick={() => set({ logo: undefined })}>הסרה</button>}
         </div>
         {problem && <p className="form-error" role="alert">{problem}</p>}
-        <button className="pill mix-action" type="submit" disabled={vault.busy}>שמירת הפרופיל</button>
+        <button className="pill secondary-action" type="submit" disabled={vault.busy}>שמירת הפרופיל</button>
         <Status vault={vault} saved={saved} />
       </form>
     </CalculatorCard>
@@ -169,7 +169,7 @@ export function LockSettings({ vault }: { vault: Vault }) {
   return (
     <CalculatorCard title="אבטחה ונעילה" icon={LockKeyhole} color="mint">
       <p className="financing-hint">כל הנתונים מוצפנים בדפדפן הזה בלבד, ושום דבר לא נשלח לשרת. לא שומרים מספר תעודת זהות, כרטיס אשראי, חשבון בנק או מסמכים רגישים.</p>
-      <button type="button" className="pill mix-action" disabled={vault.busy || !vault.data} onClick={vault.lock}>נעילה עכשיו</button>
+      <button type="button" className="pill secondary-action" disabled={vault.busy || !vault.data} onClick={vault.lock}>נעילה עכשיו</button>
     </CalculatorCard>
   )
 }

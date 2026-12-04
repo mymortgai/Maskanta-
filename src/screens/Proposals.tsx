@@ -32,7 +32,7 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
       {offers.map(offer => <OfferCard key={offer.id} vault={vault} client={client} offer={offer} />)}
       <Comparison requested={requested} offers={offers} />
       {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
-        ? <a className="pill mix-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
+        ? <a className="pill secondary-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
     </div>
   )
 }
@@ -62,7 +62,7 @@ function Submit({ vault, client, offers }: { vault: Vault; client: Client; offer
     }
   }
 
-  if (!open) return <button className="pill mix-action quick-action" onClick={() => setOpen(true)}>
+  if (!open) return <button className="pill secondary-action quick-action" onClick={() => setOpen(true)}>
     <Send size={16} aria-hidden="true" /> {offers.length ? 'הגשה לבנק נוסף' : 'הגשה לבנקים'}
   </button>
   return (
@@ -80,7 +80,7 @@ function Submit({ vault, client, offers }: { vault: Vault; client: Client; offer
       <p className="financing-hint">לכל בנק נפתחת הצעה עם עותק של התמהיל המבוקש, ומשימת מעקב בעוד 5 ימים.</p>
       <div className="entry-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy || !names.length}>הגשה ל־{names.length || '…'} בנקים</button>
-        <button className="pill mix-action" type="button" onClick={() => setOpen(false)}>ביטול</button>
+        <button className="pill secondary-action" type="button" onClick={() => setOpen(false)}>ביטול</button>
       </div>
     </form>
   )
@@ -120,26 +120,26 @@ function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; off
         <label className="calc-field">בתוקף עד<input type="date" min={localDate()} value={validUntil} onChange={event => setValidUntil(event.target.value)} /></label>
         <p className="financing-hint">אחרי השמירה ייפתח התמהיל לעדכון הריביות והמסלולים של הבנק.</p>
         <div className="entry-actions">
-          <button className="pill mix-action" type="submit" disabled={vault.busy}>שמירה והזנת ריביות</button>
-          <button className="pill mix-action" type="button" onClick={() => setReceiving(false)}>ביטול</button>
+          <button className="pill secondary-action" type="submit" disabled={vault.busy}>שמירה והזנת ריביות</button>
+          <button className="pill secondary-action" type="button" onClick={() => setReceiving(false)}>ביטול</button>
         </div>
       </form> : <div className="entry-actions">
-        {offer.status === 'waiting' && <button className="pill mix-action" onClick={() => setReceiving(true)}>התקבלה הצעה</button>}
-        {offer.status !== 'waiting' && <a className="pill mix-action cancel-link" href={editor(client, offer.id)}><Pencil size={15} aria-hidden="true" />&nbsp;ריביות ומסלולים</a>}
-        {offer.status === 'received' && <button className="pill mix-action" disabled={vault.busy}
+        {offer.status === 'waiting' && <button className="pill secondary-action" onClick={() => setReceiving(true)}>התקבלה הצעה</button>}
+        {offer.status !== 'waiting' && <a className="pill secondary-action cancel-link" href={editor(client, offer.id)}><Pencil size={15} aria-hidden="true" />&nbsp;ריביות ומסלולים</a>}
+        {offer.status === 'received' && <button className="pill secondary-action" disabled={vault.busy}
           onClick={() => void vault.crm(crm => chooseOffer(crm, offer.id))}><Check size={15} aria-hidden="true" /> בחירה</button>}
-        {(offer.status === 'received' || offer.status === 'waiting') && <button className="pill mix-action" disabled={vault.busy}
+        {(offer.status === 'received' || offer.status === 'waiting') && <button className="pill secondary-action" disabled={vault.busy}
           onClick={() => void change(item => ({ ...item, status: 'declined' }), `הצעת ${offer.bank} נדחתה`)}>דחייה</button>}
-        {offer.status === 'declined' && <button className="pill mix-action" disabled={vault.busy}
+        {offer.status === 'declined' && <button className="pill secondary-action" disabled={vault.busy}
           onClick={() => void change(item => ({ ...item, status: item.received ? 'received' : 'waiting' }))}>החזרה</button>}
         <button className="icon-button quiet-button" aria-label={`מחיקת ההצעה של ${offer.bank}`} onClick={() => setRemoving(true)}><Trash2 size={17} aria-hidden="true" /></button>
       </div>}
       {removing && <div className="saved-confirm">
         <p>למחוק את ההצעה של {offer.bank}?</p>
         <div className="entry-actions">
-          <button className="pill mix-action mix-remove" disabled={vault.busy} onClick={() => void vault.crm(crm =>
+          <button className="pill secondary-action mix-remove" disabled={vault.busy} onClick={() => void vault.crm(crm =>
             ({ ...crm, proposals: crm.proposals.filter(item => item.id !== offer.id) }))}>אישור מחיקה</button>
-          <button className="pill mix-action" onClick={() => setRemoving(false)}>ביטול</button>
+          <button className="pill secondary-action" onClick={() => setRemoving(false)}>ביטול</button>
         </div>
       </div>}
     </article>
@@ -213,7 +213,7 @@ const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(
 // The bank's offer document: attached as PDF, stored encrypted in this browser, opened on demand.
 function OfferFile({ vault, offer }: { vault: Vault; offer: Proposal }) {
   const [problem, setProblem] = useState('')
-  const picker = (label: string) => <label className="pill mix-action file-pick">
+  const picker = (label: string) => <label className="pill secondary-action file-pick">
     <Paperclip size={15} aria-hidden="true" />{label}
     <input type="file" accept="application/pdf,.pdf" className="visually-hidden" disabled={vault.busy} onChange={event => {
       const file = event.target.files?.[0]

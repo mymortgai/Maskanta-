@@ -53,10 +53,10 @@ export function SaveEntry({ vault, data, client }: { vault: Vault; data: EntryDa
             <input value={clientName} maxLength={80} onChange={event => setClientName(event.target.value)} required /></label>}
         </> : <p>כדי לשייך לתיק לקוח, יש לפתוח את הנתונים בשמירה.</p>}
         <div className="entry-actions">
-          <button className="pill mix-action" type="submit" disabled={vault.busy || !ready}>שמירה</button>
-          <button className="pill mix-action" type="button" disabled={vault.busy} onClick={() => setEditing(false)}>ביטול</button>
+          <button className="pill secondary-action" type="submit" disabled={vault.busy || !ready}>שמירה</button>
+          <button className="pill secondary-action" type="button" disabled={vault.busy} onClick={() => setEditing(false)}>ביטול</button>
         </div>
-      </form> : <button className="pill mix-action" type="button" onClick={() => { setSaved(undefined); setEditing(true) }}>
+      </form> : <button className="pill secondary-action" type="button" onClick={() => { setSaved(undefined); setEditing(true) }}>
         {client ? 'שמירה בתיק הלקוח' : 'שמירה לתיק…'}
       </button>}
       {saved !== undefined && <p role="status">החישוב נשמר. <a href={saved ? `#client/${saved}/mixes` : '#saved'}>{saved ? 'לתיק הלקוח' : 'לחישובים השמורים'}</a></p>}
