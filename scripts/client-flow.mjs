@@ -28,6 +28,11 @@ try {
   assert.equal(await page.getByLabel('מה עושים').isVisible(), false)
   await button('מעבר לבדיקת היתכנות').click()
   await page.getByText('לבדוק הכנסות, התחייבויות ויחס החזר', { exact: true }).waitFor()
+  const downloading = page.waitForEvent('download')
+  await button('ייצוא ליומן: לבדוק הכנסות, התחייבויות ויחס החזר').click()
+  const download = await downloading
+  assert.match(download.suggestedFilename(), /^task-\d{4}-\d{2}-\d{2}\.ics$/)
+
 
   await button('נתונים').click()
   await page.getByLabel('מחיר הרכישה (₪)', { exact: true }).fill('2000000')

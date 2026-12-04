@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { ListChecks, Plus, Trash2 } from 'lucide-react'
+import { CalendarPlus, ListChecks, Plus, Trash2 } from 'lucide-react'
 import { CalculatorDisclosure } from './CalculatorSections'
+import { taskIcs } from '../storage/ics'
+import { writeFile } from '../storage/exportFile'
 import { stageTemplates } from '../storage/workspace'
 import type { Vault } from '../storage/useVault'
 import { localDate, newId, stageLabels, stages, taskGroup, taskStage, taskStatus, taskStatusLabels, withStatus,
@@ -13,6 +15,17 @@ export function TaskRow({ task, vault, clients, today, showClient = true }: {
   const client = showClient ? clientName(clients, task.clientId) : undefined
   const late = !task.done && task.due !== undefined && task.due < today
   const status = taskStatus(task)
+  const due = task.due
+  const [calendarError, setCalendarError] = useState(false)
+
+  async function exportTask(due: string) {
+    setCalendarError(false)
+    try {
+      await writeFile(`task-${due}.ics`, taskIcs({ id: task.id, title: task.title, due }), 'text/calendar')
+    } catch {
+      setCalendarError(true)
+    }
+  }
   return (
     <li className={`task-row${task.done ? ' done' : ''}`}>
       <span className="row-main">
@@ -29,10 +42,16 @@ export function TaskRow({ task, vault, clients, today, showClient = true }: {
         }}>
         {(Object.keys(taskStatusLabels) as TaskStatus[]).map(key => <option key={key} value={key}>{taskStatusLabels[key]}</option>)}
       </select>
+      {!task.done && due && <button type="button" className="icon-button quiet-button"
+        aria-label={`ייצוא ליומן: ${task.title}`} title="ייצוא ליומן · 09:00 בתאריך היעד"
+        onClick={() => void exportTask(due)}>
+        <CalendarPlus size={17} aria-hidden="true" />
+      </button>}
       <button className="icon-button quiet-button" disabled={vault.busy} aria-label={`מחיקת המשימה ${task.title}`}
         onClick={() => void vault.crm(crm => ({ ...crm, tasks: crm.tasks.filter(item => item.id !== task.id) }))}>
         <Trash2 size={17} aria-hidden="true" />
       </button>
+      {calendarError && <small className="form-error task-export-error" role="alert">ייצוא המשימה ליומן נכשל.</small>}
     </li>
   )
 }

@@ -204,6 +204,16 @@ test('the report and financing calculator use the same deal values, including ol
   assert.equal(caseReport({ ...client, price: '' }, crm).ltv, undefined)
 })
 
+test('a task exports a local calendar reminder with a stable separate UID', async () => {
+  const { taskIcs } = await import('../src/storage/ics.ts')
+  const task = { id: 'abc', title: 'לבדוק הצעה, לעדכן\rלקוח', due: '2026-12-04' }
+  const file = taskIcs(task, new Date('2026-12-04T08:00:00Z'))
+  assert.match(file, /UID:task-abc@mashkanta-pro\r\n/)
+  assert.match(file, /DTSTART:20261204T090000\r\nDTEND:20261204T091500\r\n/)
+  assert.match(file, /TRIGGER:PT0M\r\n/)
+  assert.ok(file.includes('SUMMARY:לבדוק הצעה\\, לעדכן\\nלקוח'))
+})
+
 test('a meeting exports as a calendar event at its local time, escaped and folded', async () => {
   const { meetingIcs, monthGrid } = await import('../src/storage/ics.ts')
   const meeting = { id: 'm1', date: '2026-12-31', time: '23:30', minutes: 60, location: 'רחוב הרצל 1, תל אביב', notes: 'להביא תלושים;\nולבדוק' }
