@@ -2,7 +2,7 @@ import { registerPlugin } from '@capacitor/core'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { native } from './device'
 import { validDate, type Limits } from './preferences'
-import { pdfPath, PageStructureError, readDirectiveDetails, readRateText } from './bankParse.ts'
+import { isBankRate, rateSelector, pdfPath, PageStructureError, readDirectiveDetails, readRateText } from './bankParse.ts'
 
 export const bankSource = 'בנק ישראל'
 export const rateUrl = 'https://www.boi.org.il/'
@@ -44,7 +44,7 @@ function parsePage(html: string) {
 
 async function fetchRate(): Promise<Rate> {
   const { html } = await bridge.ratePage()
-  const nodes = parsePage(html).querySelectorAll('.interestAndInflation .interest .interestAndInflationValue')
+  const nodes = parsePage(html).querySelectorAll(rateSelector)
   return { value: readRateText([...nodes].map(node => node.textContent ?? '')), checkedAt: new Date().toISOString() }
 }
 
@@ -69,26 +69,40 @@ async function fetchDirective(previous: Directive, force: boolean): Promise<Dire
 
 function readSaved(data: string): Snapshot {
   const { rate, directive } = JSON.parse(data) as Snapshot
-  if (!Number.isFinite(rate.value) || rate.value < 0 || rate.value >= 100 ||
-    !Number.isFinite(Date.parse(rate.checkedAt)) || !Number.isFinite(Date.parse(directive.checkedAt)) ||
+  if (!isBankRate(rate) || !Number.isFinite(Date.parse(directive.checkedAt)) ||
     !pdfPath.test(directive.path) || !validDate(directive.published) ||
     (directive.sha256 !== undefined && !hashPattern.test(directive.sha256))) throw new Error('Invalid bank data cache')
   return { rate, directive }
 }
 
-type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'changed' | 'manual'
-type BankData = Snapshot & { limits?: Limits; state: CheckState; refresh: () => void; setRate: (value: number) => void }
-const BankContext = createContext<BankData>({ ...bundled, limits: limitsFor(bundled.directive), state: 'bundled', refresh: () => {}, setRate: () => {} })
+type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'changed'
+type BankData = Snapshot & { limits?: Limits; state: CheckState; refresh: () => void }
+const BankContext = createContext<BankData>({ ...bundled, limits: limitsFor(bundled.directive), state: 'bundled', refresh: () => {} })
 
-// In the web app the Bank of Israel pages cannot be read from the browser, so the advisor enters
-// the rate by hand. It is a public figure, kept in local storage outside the encrypted vault.
-const manualKey = 'mashkanta.bank-rate'
-function readManual(): Rate | undefined {
+const webRateKey = 'mashkanta.official-bank-rate'
+
+function readWebRate(): Rate | undefined {
   try {
-    const rate = JSON.parse(localStorage.getItem(manualKey) ?? 'null') as Rate | null
-    if (rate && Number.isFinite(rate.value) && rate.value >= 0 && rate.value < 100 && Number.isFinite(Date.parse(rate.checkedAt))) return rate
+    const rate: unknown = JSON.parse(localStorage.getItem(webRateKey) ?? 'null')
+    if (isBankRate(rate) && Date.parse(rate.checkedAt) > Date.parse(bundled.rate.checkedAt)) return rate
   } catch {
-    // Fall back to the bundled rate.
+    // Fall back to the bundled official rate.
+  }
+}
+
+async function fetchWebRate(): Promise<Rate> {
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 8000)
+  try {
+    const response = await fetch(new URL('./api/bank-rate', location.href), {
+      credentials: 'omit', signal: controller.signal, referrerPolicy: 'no-referrer',
+    })
+    if (!response.ok) throw new Error('Official rate unavailable')
+    const rate: unknown = await response.json()
+    if (!isBankRate(rate)) throw new Error('Invalid official rate')
+    return rate
+  } finally {
+    window.clearTimeout(timeout)
   }
 }
 
@@ -98,18 +112,31 @@ export function useBankData() {
 
 export function BankDataProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(() => {
-    const manual = native ? undefined : readManual()
-    return manual && Date.parse(manual.checkedAt) > Date.parse(bundled.rate.checkedAt) ? { ...bundled, rate: manual } : bundled
+    const rate = native ? undefined : readWebRate()
+    return rate ? { ...bundled, rate } : bundled
   })
-  const [state, setState] = useState<CheckState>(() => snapshot.rate === bundled.rate ? 'bundled' : 'manual')
-  const latest = useRef(bundled)
+  const [state, setState] = useState<CheckState>(() => snapshot.rate === bundled.rate ? 'bundled' : 'cached')
+  const latest = useRef(snapshot)
   const initialized = useRef(false)
   const running = useRef(false)
   const check = useCallback(async (force: boolean) => {
-    if (!native || running.current) return
+    if (running.current || (!native && !/^https?:$/.test(location.protocol))) return
     running.current = true
     setState('checking')
     try {
+      if (!native) {
+        const rate = await fetchWebRate()
+        if (Date.parse(rate.checkedAt) < Date.parse(latest.current.rate.checkedAt)) {
+          setState('cached')
+          return
+        }
+        const next = { ...latest.current, rate }
+        latest.current = next
+        setSnapshot(next)
+        try { localStorage.setItem(webRateKey, JSON.stringify(rate)) } catch { /* use the in-memory rate */ }
+        setState('checked')
+        return
+      }
       if (!initialized.current) {
         try {
           const { data } = await bridge.readCache()
@@ -142,7 +169,6 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
     }
   }, [])
   useEffect(() => {
-    if (!native) return
     const whenVisible = () => {
       if (document.visibilityState === 'visible') void check(false)
     }
@@ -157,13 +183,7 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
     }
   }, [check])
 
-  return <BankContext.Provider value={{ ...snapshot, state, limits: limitsFor(snapshot.directive), refresh: () => void check(true),
-    setRate: value => {
-      const rate = { value, checkedAt: new Date().toISOString() }
-      try { localStorage.setItem(manualKey, JSON.stringify(rate)) } catch { /* kept for this session */ }
-      setSnapshot(previous => ({ ...previous, rate }))
-      setState('manual')
-    } }}>
+  return <BankContext.Provider value={{ ...snapshot, state, limits: limitsFor(snapshot.directive), refresh: () => void check(true) }}>
     {children}
   </BankContext.Provider>
 }

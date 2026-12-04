@@ -3,6 +3,7 @@
 /** Thrown when the page was downloaded but its structure no longer matches what the app expects. */
 export class PageStructureError extends Error {}
 
+export const rateSelector = '.interestAndInflation .interest .interestAndInflationValue'
 export const pdfPath = /^\/media\/[a-zA-Z0-9_-]{1,40}\/[a-zA-Z0-9_-]{1,100}\.pdf$/
 export const staleRateDays = 45
 
@@ -27,4 +28,11 @@ export function readDirectiveDetails(path: string, details: string) {
 export function staleDays(checkedAt: string, now = Date.now()) {
   const days = Math.floor((now - Date.parse(checkedAt)) / 86_400_000)
   return days >= staleRateDays ? days : undefined
+}
+
+export function isBankRate(input: unknown): input is { value: number; checkedAt: string } {
+  if (!input || typeof input !== 'object') return false
+  const { value, checkedAt } = input as Record<string, unknown>
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 100 &&
+    typeof checkedAt === 'string' && Number.isFinite(Date.parse(checkedAt))
 }

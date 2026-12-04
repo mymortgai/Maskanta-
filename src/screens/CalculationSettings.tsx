@@ -10,7 +10,6 @@ import type { Vault } from '../storage/useVault'
 const limitKeys = Object.keys(limitFields) as LimitKey[]
 const status = {
   bundled: 'מוצגים הנתונים הרשמיים שנכללו בגרסה זו.',
-  manual: 'הריבית עודכנה ידנית.',
   checking: 'בודק מול בנק ישראל…',
   checked: 'הבדיקה מול בנק ישראל הושלמה.',
   cached: 'הבדיקה לא הושלמה. ייתכן שחלק מהנתונים המוצגים הם מהבדיקה האחרונה.',
@@ -33,9 +32,8 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
       </div>
       <p className="financing-hint" role="status">{status[bank.state]}</p>
       {stale !== undefined && <p className="calc-warning">הריבית לא אומתה מול בנק ישראל במשך {stale} ימים. בדוק את הריבית העדכנית באתר בנק ישראל.</p>}
-      {native ? <button className="pill mix-action settings-refresh" type="button" onClick={bank.refresh}
-        disabled={bank.state === 'checking'}><RefreshCw size={16} aria-hidden="true" />בדיקה עכשיו</button>
-        : <ManualRate current={bank.rate.value} onSave={bank.setRate} />}
+      {(native || /^https?:$/.test(location.protocol)) && <button className="pill mix-action settings-refresh" type="button" onClick={bank.refresh}
+        disabled={bank.state === 'checking'}><RefreshCw size={16} aria-hidden="true" />בדיקה עכשיו</button>}
     </CalculatorCard>
     <CalculatorDisclosure title="מגבלות משכנתא" icon={Scale} color="blue" summary="הוראה 329">
       <div className="settings-source">
@@ -44,6 +42,7 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
       </div>
       {bank.limits && <dl className="bank-values">{limitKeys.map(key =>
         <div key={key}><dt>{limitFields[key]}</dt><dd><bdi>{bank.limits?.[key]}</bdi></dd></div>)}</dl>}
+      {!native && <p className="financing-hint">בגרסת הווב מוצג נוסח ההוראה שאומת בזמן הכנת הגרסה.</p>}
       <p className="financing-hint">הבדיקות מכסות את המגבלות המפורטות כאן. תנאים וחריגים מופיעים בהוראה הרשמית.</p>
     </CalculatorDisclosure>
     {!bank.limits && <p className="panel settings-warning" role="status">הנוסח שזוהה ממתין לאימות. בדיקות המגבלות מושעות עד לאימותו.</p>}
@@ -93,19 +92,4 @@ function PreferenceForm({ preferences, vault }: { preferences?: Preferences; vau
     {message && <p role="status">{message}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
   </form>
-}
-
-function ManualRate({ current, onSave }: { current: number; onSave: (value: number) => void }) {
-  const [value, setValue] = useState(String(current))
-  const parsed = Number(value)
-  const valid = value.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 && parsed < 20
-  return (
-    <form className="calc-form" onSubmit={event => { event.preventDefault(); if (valid) onSave(parsed) }}>
-      <label className="calc-field">עדכון ריבית בנק ישראל (%)
-        <input inputMode="decimal" value={value} onChange={event => setValue(event.target.value.replace(/[^\d.]/g, ''))} />
-      </label>
-      <p className="financing-hint">אחרי החלטת ריבית, בדוק באתר בנק ישראל ועדכן כאן. הפריים מחושב אוטומטית (+1.5%).</p>
-      <button className="pill mix-action" type="submit" disabled={!valid || parsed === current}>שמירת ריבית</button>
-    </form>
-  )
 }

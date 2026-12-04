@@ -1,9 +1,11 @@
-// Cloudflare Workers static assets: serves the built web app from dist (no server code).
 {
   "name": "maskanta",
+  "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/bank-rate"]
   }
 }
