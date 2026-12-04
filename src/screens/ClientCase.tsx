@@ -9,12 +9,13 @@ import {
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
 import { AddTask, TaskRow } from './Tasks'
+import { Proposals } from './Proposals'
 
-const sections = { overview: 'סקירה', data: 'נתונים', work: 'חישובים ותמהילים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
+const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
 type Section = keyof typeof sections
 
-export function ClientCase({ vault, id, openEntry }: { vault: Vault; id: string; openEntry: (entry: Entry) => void }) {
-  const [section, setSection] = useState<Section>('overview')
+export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }: { vault: Vault; id: string; openEntry: (entry: Entry) => void; initialSection?: Section }) {
+  const [section, setSection] = useState<Section>(initialSection)
   const crm = crmOf(vault)
   const back = <a className="back" href="#clients"><ArrowRight size={17} aria-hidden="true" /> ללקוחות</a>
   if (!crm) return <>{back}<h1>תיק לקוח</h1><Locked vault={vault} /></>
@@ -55,7 +56,7 @@ export function ClientCase({ vault, id, openEntry }: { vault: Vault; id: string;
       </div>
       {section === 'overview' && <Overview vault={vault} client={client} crm={crm} />}
       {section === 'data' && <Details key={client.updated} vault={vault} client={client} />}
-      {section === 'work' && <Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} />}
+      {section === 'work' && <><Proposals vault={vault} client={client} crm={crm} /><Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} /></>}
       {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
       {section === 'log' && <Log vault={vault} client={client} />}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
@@ -143,6 +144,7 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
       clients: crm.clients.filter(item => item.id !== client.id),
       meetings: crm.meetings.filter(item => item.clientId !== client.id),
       tasks: crm.tasks.filter(item => item.clientId !== client.id),
+      proposals: crm.proposals.filter(item => item.clientId !== client.id),
     }))) window.location.hash = 'clients'
   }
 
@@ -197,8 +199,8 @@ function Work({ client, entries, openEntry }: { client: Client; entries: Entry[]
   return (
     <div className="case-section">
       <section className="panel">
-        <h2>חישובים ותמהילים שמורים</h2>
-        {linked.length === 0 ? <p className="quiet-text">עדיין לא נשמרו חישובים לתיק. בשמירת חישוב או תמהיל אפשר לבחור את הלקוח.</p> :
+        <h2>חישובים ששויכו לתיק</h2>
+        {linked.length === 0 ? <p className="quiet-text">בשמירת חישוב ממסך הכלים אפשר לשייך אותו ללקוח.</p> :
           <ul className="row-list">{linked.map(entry => (
             <li key={entry.id}>
               <button className="row-link row-button" onClick={() => openEntry(entry)}>
@@ -210,11 +212,9 @@ function Work({ client, entries, openEntry }: { client: Client; entries: Entry[]
             </li>
           ))}</ul>}
         <div className="entry-actions">
-          <a className="pill mix-action quick-action" href="#mixes"><Plus size={16} aria-hidden="true" />בניית תמהיל</a>
           <a className="pill mix-action quick-action" href="#calculators"><Calculator size={16} aria-hidden="true" />מחשבונים</a>
         </div>
       </section>
-      <p className="financing-hint">הצעות בנקים, השוואה וקבצי PDF יתווספו לכאן בשלב הבא.</p>
     </div>
   )
 }

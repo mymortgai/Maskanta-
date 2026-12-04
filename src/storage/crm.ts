@@ -1,4 +1,5 @@
 import { validDate } from './preferences.ts'
+import type { DraftTrack } from '../types.ts'
 
 // Client cases, meetings and tasks. Personal identifiers (ID numbers, card and bank
 // account numbers) are deliberately not part of the model.
@@ -56,7 +57,29 @@ export type Meeting = {
   summary?: string
 }
 export type Task = { id: string; clientId?: string; title: string; due?: string; done: boolean; created: number }
-export type Crm = { clients: Client[]; meetings: Meeting[]; tasks: Task[] }
+export const banks = ['בנק הפועלים', 'מזרחי טפחות', 'בנק לאומי', 'בנק דיסקונט', 'בנק ירושלים'] as const
+
+export const proposalStatuses = { waiting: 'ממתינה לתשובה', received: 'התקבלה', chosen: 'נבחרה', declined: 'נדחתה' } as const
+export type ProposalStatus = keyof typeof proposalStatuses
+
+// The requested mix (bank is empty) and each bank's offer. `mix` keeps the mix builder's own fields.
+export type ProposalMix = {
+  total: string; index: string; tracks: DraftTrack[]; scenarios: boolean; changeMonth: string
+  rateIncrease: string; indexIncrease: string; custom: boolean; customIndex: string; customRate: string
+}
+export type Proposal = {
+  id: string
+  clientId: string
+  bank: string
+  status: ProposalStatus
+  sent?: string
+  received?: string
+  validUntil?: string
+  notes: string
+  mix?: ProposalMix
+  updated: number
+}
+export type Crm = { clients: Client[]; meetings: Meeting[]; tasks: Task[]; proposals: Proposal[] }
 
 export const maxBorrowers = 4
 const maxLog = 200
@@ -113,6 +136,71 @@ export function moveStage(crm: Crm, clientId: string, stage: Stage, today = loca
     clients: crm.clients.map(item => item.id === clientId ? logged({ ...item, stage }, `מעבר לשלב: ${stageLabels[stage]}`, now) : item),
     tasks: [...tasks, ...crm.tasks],
   }
+}
+
+export function requestedMix(crm: Crm, clientId: string) {
+  return crm.proposals.find(item => item.clientId === clientId && !item.bank)
+}
+
+// Submits the requested mix to banks: one waiting offer and one follow-up task per bank.
+export function submitToBanks(crm: Crm, clientId: string, names: string[], today = localDate(), now = Date.now()): Crm {
+  const requested = requestedMix(crm, clientId)
+  const existing = new Set(crm.proposals.filter(item => item.clientId === clientId).map(item => item.bank))
+  const fresh = names.map(name => name.trim()).filter(name => name && !existing.has(name))
+  if (!fresh.length) return crm
+  const proposals: Proposal[] = fresh.map(bank => ({
+    id: newId(), clientId, bank, status: 'waiting', sent: today, notes: '', updated: now,
+    ...requested?.mix && { mix: structuredClone(requested.mix) },
+  }))
+  const tasks: Task[] = fresh.map(bank => ({
+    id: newId(), clientId, title: `מעקב הצעה · ${bank}`, due: addDays(today, 5), done: false, created: now,
+  }))
+  let next: Crm = { ...crm, proposals: [...crm.proposals, ...proposals], tasks: [...tasks, ...crm.tasks] }
+  next = { ...next, clients: next.clients.map(item => item.id === clientId ? logged(item, `הוגש ל: ${fresh.join(', ')}`, now) : item) }
+  const client = next.clients.find(item => item.id === clientId)
+  if (client && stages.indexOf(client.stage) < stages.indexOf('submitted')) next = moveStage(next, clientId, 'submitted', today, now)
+  return next
+}
+
+// Records a bank's answer, closes its follow-up task and reminds two days before the offer expires.
+export function receiveOffer(crm: Crm, proposalId: string, validUntil: string | undefined, today = localDate(), now = Date.now()): Crm {
+  const offer = crm.proposals.find(item => item.id === proposalId)
+  if (!offer || !offer.bank) return crm
+  const followUp = `מעקב הצעה · ${offer.bank}`
+  const tasks = crm.tasks.map(task => task.clientId === offer.clientId && task.title === followUp ? { ...task, done: true } : task)
+  if (validUntil) {
+    const remind = addDays(validUntil, -2)
+    tasks.unshift({ id: newId(), clientId: offer.clientId, title: `תוקף הצעת ${offer.bank} מסתיים`,
+      due: remind < today ? today : remind, done: false, created: now })
+  }
+  let next: Crm = {
+    ...crm, tasks,
+    proposals: crm.proposals.map(item => item.id === proposalId
+      ? { ...item, status: 'received', received: today, ...validUntil && { validUntil }, updated: now } : item),
+    clients: crm.clients.map(item => item.id === offer.clientId ? logged(item, `התקבלה הצעה מ${offer.bank}`, now) : item),
+  }
+  const client = next.clients.find(item => item.id === offer.clientId)
+  if (client && stages.indexOf(client.stage) < stages.indexOf('offers')) next = moveStage(next, offer.clientId, 'offers', today, now)
+  return next
+}
+
+export function chooseOffer(crm: Crm, proposalId: string, today = localDate(), now = Date.now()): Crm {
+  const offer = crm.proposals.find(item => item.id === proposalId)
+  if (!offer || !offer.bank) return crm
+  let next: Crm = {
+    ...crm,
+    proposals: crm.proposals.map(item => item.clientId !== offer.clientId || !item.bank ? item
+      : item.id === proposalId ? { ...item, status: 'chosen', updated: now }
+        : item.status === 'chosen' ? { ...item, status: 'received', updated: now } : item),
+    clients: crm.clients.map(item => item.id === offer.clientId ? logged(item, `נבחרה הצעת ${offer.bank}`, now) : item),
+  }
+  const client = next.clients.find(item => item.id === offer.clientId)
+  if (client && stages.indexOf(client.stage) < stages.indexOf('negotiation')) next = moveStage(next, offer.clientId, 'negotiation', today, now)
+  return next
+}
+
+export function daysLeft(validUntil: string, today = localDate()) {
+  return Math.round((Date.parse(validUntil + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 864e5)
 }
 
 export type TaskGroup = 'overdue' | 'today' | 'week' | 'later' | 'none'
@@ -197,10 +285,17 @@ function unique(items: { id: string }[]) {
   return new Set(items.map(item => item.id)).size === items.length
 }
 
-export function validCrm(value: Record<string, unknown>) {
-  const { clients = [], meetings = [], tasks = [] } = value
-  if (!Array.isArray(clients) || !Array.isArray(meetings) || !Array.isArray(tasks)) return false
-  if (clients.length > 1000 || meetings.length > 5000 || tasks.length > 5000) return false
-  if (!clients.every(isClient) || !meetings.every(isMeeting) || !tasks.every(isTask)) return false
-  return unique(clients) && unique(meetings) && unique(tasks)
+function isProposal(value: unknown, validMix: (mix: unknown) => boolean) {
+  return record(value) && id(value.id) && id(value.clientId) && text(value.bank, 60) &&
+    Object.hasOwn(proposalStatuses, String(value.status)) && optional(value.sent, date) && optional(value.received, date) &&
+    optional(value.validUntil, date) && text(value.notes, 2000) && time(value.updated) && optional(value.mix, validMix)
+}
+
+export function validCrm(value: Record<string, unknown>, validMix: (mix: unknown) => boolean = () => false) {
+  const { clients = [], meetings = [], tasks = [], proposals = [] } = value
+  if (![clients, meetings, tasks, proposals].every(Array.isArray)) return false
+  const [c, m, t, p] = [clients, meetings, tasks, proposals] as unknown[][]
+  if (c.length > 1000 || m.length > 5000 || t.length > 5000 || p.length > 3000) return false
+  if (!c.every(isClient) || !m.every(isMeeting) || !t.every(isTask) || !p.every(item => isProposal(item, validMix))) return false
+  return [c, m, t, p].every(items => unique(items as { id: string }[]))
 }

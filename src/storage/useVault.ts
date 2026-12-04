@@ -105,7 +105,7 @@ export function useVault() {
     // Applies a change to clients, meetings and tasks as one encrypted write.
     crm: (change: (crm: Crm) => Crm) => run(async version => {
       const current = await open(version)
-      const next = change({ clients: current.clients ?? [], meetings: current.meetings ?? [], tasks: current.tasks ?? [] })
+      const next = change({ clients: current.clients ?? [], meetings: current.meetings ?? [], tasks: current.tasks ?? [], proposals: current.proposals ?? [] })
       await commit({ ...current, ...next }, version)
       return true
     }),
@@ -122,7 +122,7 @@ export function useVault() {
     replace: (next: VaultData) => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני הייבוא.')
       // A restore replaces clients, meetings and tasks too, even when the backup predates them.
-      await commit({ ...active.current, clients: [], meetings: [], tasks: [], ...next }, version)
+      await commit({ ...active.current, clients: [], meetings: [], tasks: [], proposals: [], ...next }, version)
       return true
     }),
     erase: () => run(async version => {

@@ -1,6 +1,6 @@
 import { ChevronDown, Layers } from 'lucide-react'
 import { formatMoney } from '../calculations/display'
-import type { Grace, Repayment, Track, TrackType } from '../calculations/schedule'
+import type { Grace, Repayment, TrackType } from '../calculations/schedule'
 import { isVariable, trackTypes } from '../calculations/schedule'
 import type { DraftTrack } from '../types'
 
@@ -11,27 +11,8 @@ export const defaultTrack = (id: number): DraftTrack => ({
   useAnchor: false, anchor: '', margin: '0', reset: '60', repayment: 'annuity', grace: 'none', graceMonths: '0',
 })
 
-export function readNumber(text: string) {
-  const value = text.trim()
-  if (!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(value)) return NaN
-  const number = Number(value.replace(/,/g, ''))
-  return Number.isFinite(number) && Math.abs(number) <= Number.MAX_SAFE_INTEGER ? number : NaN
-}
-
-export function readTrack(draft: DraftTrack, total: number): Track {
-  const share = readNumber(draft.share)
-  if (!(share > 0) || (draft.allocation === 'percent' && share > 100)) throw new RangeError('יש להזין סכום חיובי או אחוז בין 0 ל־100.')
-  const annualRate = isVariable(draft.type) && draft.useAnchor
-    ? readNumber(draft.anchor) + readNumber(draft.margin) + (draft.type === 'prime' ? 1.5 : 0)
-    : readNumber(draft.rate)
-  return {
-    type: draft.type,
-    amount: draft.allocation === 'percent' ? total * (share / 100) : share,
-    months: readNumber(draft.months), annualRate, repayment: draft.repayment,
-    resetMonths: readNumber(draft.reset), grace: draft.grace,
-    graceMonths: draft.grace === 'none' ? 0 : readNumber(draft.graceMonths),
-  }
-}
+export { readNumber, readTrack } from '../calculations/mixInput'
+import { readNumber } from '../calculations/mixInput'
 
 export function NumericField({ label, value, onChange, mode = 'decimal', unit, placeholder }: {
   label: string

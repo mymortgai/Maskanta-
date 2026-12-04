@@ -72,3 +72,49 @@ test('the vault accepts client data and rejects malformed or unknown values', ()
   assert.throws(() => readVault({ ...vault, tasks: [task, task] }))
   assert.throws(() => readVault({ ...vault, tasks: [{ ...task, due: '2026-02-30' }] }))
 })
+
+const mix = {
+  total: '600000', index: '0', scenarios: false, changeMonth: '13', rateIncrease: '2', indexIncrease: '2',
+  custom: false, customIndex: '0', customRate: '0',
+  tracks: [{ id: 1, type: 'fixed', allocation: 'amount', share: '600000', months: '240', rate: '4.5', useAnchor: false,
+    anchor: '', margin: '0', reset: '60', repayment: 'annuity', grace: 'none', graceMonths: '0' }],
+}
+
+test('submitting to banks copies the requested mix, opens follow-ups and moves the stage once', async () => {
+  const { submitToBanks, receiveOffer, chooseOffer } = await import('../src/storage/crm.ts')
+  const client = blankClient('נועה', now)
+  const requested = { id: 'r', clientId: client.id, bank: '', status: 'received', notes: '', mix, updated: now }
+  let crm = { clients: [client], meetings: [], tasks: [], proposals: [requested] }
+  crm = submitToBanks(crm, client.id, ['בנק לאומי', 'מזרחי טפחות'], today, now)
+  const offers = crm.proposals.filter(item => item.bank)
+  assert.equal(offers.length, 2)
+  assert.ok(offers.every(item => item.status === 'waiting' && item.mix.tracks[0].rate === '4.5' && item.mix !== mix))
+  assert.equal(crm.clients[0].stage, 'submitted')
+  assert.equal(crm.tasks.filter(task => task.title.startsWith('מעקב הצעה')).length, 2)
+  assert.equal(submitToBanks(crm, client.id, ['בנק לאומי'], today, now), crm)
+
+  const leumi = offers.find(item => item.bank === 'בנק לאומי')
+  crm = receiveOffer(crm, leumi.id, '2026-12-20', today, now)
+  assert.equal(crm.proposals.find(item => item.id === leumi.id).status, 'received')
+  assert.ok(crm.tasks.find(task => task.title === 'מעקב הצעה · בנק לאומי').done)
+  assert.equal(crm.tasks.find(task => task.title.startsWith('תוקף הצעת')).due, '2026-12-18')
+  assert.equal(crm.clients[0].stage, 'offers')
+
+  crm = chooseOffer(crm, leumi.id, today, now)
+  assert.equal(crm.proposals.find(item => item.id === leumi.id).status, 'chosen')
+  assert.equal(crm.clients[0].stage, 'negotiation')
+  assert.deepEqual(readVault({ version: 1, entries: [], ...crm }).proposals, crm.proposals)
+  assert.throws(() => readVault({ version: 1, entries: [], ...crm, proposals: [{ ...requested, status: 'maybe' }] }))
+  assert.throws(() => readVault({ version: 1, entries: [], ...crm, proposals: [{ ...requested, mix: { ...mix, tracks: [] } }] }))
+})
+
+test('a stored mix summary matches its schedule and rejects incomplete mixes', async () => {
+  const { summarizeMix } = await import('../src/calculations/mixInput.ts')
+  const summary = summarizeMix(mix)
+  assert.equal(summary.months, 240)
+  assert.ok(Math.abs(summary.first - 3795.9) < 1)
+  assert.ok(Math.abs(summary.total - summary.first * 240) < 1)
+  assert.ok(summary.perShekel > 1.5 && summary.perShekel < 1.6)
+  assert.equal(summarizeMix({ ...mix, tracks: [{ ...mix.tracks[0], rate: '' }] }), undefined)
+  assert.equal(summarizeMix({ ...mix, total: '700000' }), undefined)
+})

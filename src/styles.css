@@ -413,3 +413,21 @@ button:disabled { cursor: default; opacity: .65; }
 .tool-feature { display: flex; align-items: center; gap: 12px; padding: 14px; }
 .tool-feature:hover { border-color: #71c4bc; }
 @media (min-width: 620px) { .tool-shortcuts { grid-template-columns: 1fr 1fr; } }
+
+/* Mixes and bank offers in a case */
+.page-header { margin-bottom: 14px; }
+.page-header p { color: var(--muted); margin-top: 5px; line-height: 1.5; }
+.bank-picks { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.bank-picks small { color: var(--muted); }
+.offer { display: grid; gap: 10px; }
+.offer .section-heading h2 { margin: 0; }
+.offer-declined { opacity: .7; }
+.status-waiting { color: #285aae; background: #e9f1ff; }
+.status-chosen { color: #fff; background: var(--teal); }
+.status-declined { color: #40536c; background: #edf1f6; }
+.calc-warning { color: #704500; background: #fff1d7; border-radius: 8px; padding: 8px 10px; }
+.compare-scroll { max-height: none; }
+.compare-table th[scope="row"] { color: var(--muted); font-weight: 400; }
+.compare-table td.best { color: var(--teal); font-weight: 700; }
+.target-save { width: 100%; }
+.case-section > * { min-width: 0; }

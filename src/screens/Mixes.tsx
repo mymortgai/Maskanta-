@@ -1,5 +1,5 @@
 import { useBankData } from '../storage/BankData'
-import { Banknote, ChartNoAxesCombined, ChevronDown, Layers, Plus } from 'lucide-react'
+import { Banknote, ChartNoAxesCombined, ChevronDown, Plus } from 'lucide-react'
 import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { formatMoney } from '../calculations/display'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -14,7 +14,10 @@ type Calculation = { output: MixOutput; alternatives: Alternative[]; tracks: Tra
 
 type SavedMix = Extract<EntryData, { kind: 'mix' }>
 
-export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) {
+export type MixTarget = { title: string; subtitle: string; save: (mix: Omit<SavedMix, 'kind'>) => Promise<boolean | undefined> }
+
+export function Mixes({ initial, vault, target }: { initial?: SavedMix; vault: Vault; target?: MixTarget }) {
+  const [stored, setStored] = useState(false)
   const { limits, rate } = useBankData()
   const nextId = useRef((initial?.tracks.length ?? 1) + 1)
   const [total, setTotal] = useState(initial?.total ?? '')
@@ -53,6 +56,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
 
   function edit(update: () => void) {
     update()
+    setStored(false)
     setResult(undefined)
     setError('')
   }
@@ -126,17 +130,17 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
 
   return (
     <>
-      <header className="calculator-banner">
-        <span className="calculator-banner-icon"><Layers size={27} aria-hidden="true" /></span>
-        <div><h1>תמהילים</h1><p>חלק את ההלוואה למסלולים ובדוק את ההחזר לאורך התקופה.</p></div>
+      <header className="page-header">
+        <h1>{target?.title ?? 'בניית תמהיל'}</h1>
+        <p>{target?.subtitle ?? 'חלק את ההלוואה למסלולים ובדוק את ההחזר לאורך התקופה.'}</p>
       </header>
       <form className="mix-form redesigned-calculator" onSubmit={calculate} noValidate>
         <CalculatorCard title="נתוני הבסיס" icon={Banknote} color="mint">
           <NumericField label="סכום הלוואה כולל (₪)" unit="₪" placeholder="600,000" value={total} onChange={value => edit(() => setTotal(value))} />
           <NumericField label="מדד שנתי בבסיס (%)" unit="%" value={index} mode="text" onChange={value => edit(() => setIndex(value))} />
-          <div className="calculator-wide-field">
+          {!target && <div className="calculator-wide-field">
             <button type="button" className="pill mix-action" onClick={loadExample}>טעינת תמהיל לדוגמה</button>
-          </div>
+          </div>}
         </CalculatorCard>
         {requestedAmount > 0 && Number.isFinite(allocatedAmount) && <div className="panel mix-allocation">
           <div>
@@ -198,10 +202,17 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           ...result.alternatives,
           ...(reference ? [{ label: 'תמהיל להשוואה', mix: reference }] : []),
         ]} />
-        <SaveEntry vault={vault} data={{
+        {target ? <section className="panel save-entry">
+          <button className="calculate-button target-save" disabled={vault.busy} onClick={async () => {
+            setStored(Boolean(await target.save({ total, index, tracks: result.savedTracks, scenarios, changeMonth,
+              rateIncrease, indexIncrease, custom, customIndex, customRate })))
+          }}>שמירה בתיק הלקוח</button>
+          {stored && <p role="status">נשמר בתיק.</p>}
+          {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
+        </section> : <SaveEntry vault={vault} data={{
           kind: 'mix', total, index, tracks: result.savedTracks, scenarios, changeMonth, rateIncrease, indexIncrease,
           custom, customIndex, customRate,
-        }} />
+        }} />}
       </>}
       <details className="panel calculator-disclosure mix-notes">
         <summary>הנחות וסדר החישוב<ChevronDown className="calculator-chevron" size={18} aria-hidden="true" /></summary>

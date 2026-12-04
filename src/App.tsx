@@ -13,6 +13,8 @@ import { Clients } from './screens/Clients'
 import { ClientCase } from './screens/ClientCase'
 import { Calendar } from './screens/Calendar'
 import { Tasks } from './screens/Tasks'
+import { proposalTarget } from './screens/Proposals'
+import { crmOf, Locked } from './screens/crmShared'
 import { stages, type Stage } from './storage/crm'
 
 type CalculatorDraft = Extract<EntryData, { kind: 'calculator' }>
@@ -36,6 +38,16 @@ function tabFor(route: string) {
 
 function readRoute() {
   return window.location.hash.slice(1) || 'home'
+}
+
+function ProposalScreen({ vault, clientId, id }: { vault: ReturnType<typeof useVault>; clientId: string; id: string }) {
+  const crm = crmOf(vault)
+  const back = <a className="back" href={`#client/${clientId}/mixes`}><ArrowRight size={17} aria-hidden="true" /> לתיק הלקוח</a>
+  if (!crm) return <>{back}<h1>תמהיל</h1><Locked vault={vault} /></>
+  const client = crm.clients.find(item => item.id === clientId)
+  const editing = client && proposalTarget(vault, client, crm, id)
+  if (!editing) return <>{back}<h1>תמהיל</h1><p className="panel quiet">התמהיל לא נמצא.</p></>
+  return <>{back}<Mixes key={`${vault.lockedVersion}:${clientId}:${id}`} vault={vault} initial={editing.initial} target={editing.target} /></>
 }
 
 const favoritesKey = 'mashkanta.calculator-favorites'
@@ -133,7 +145,9 @@ export function App() {
   let screen: ReactNode = <Today vault={vault} />
   if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
     stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
-  else if (section === 'client' && param) screen = <ClientCase key={param} vault={vault} id={param} openEntry={openEntry} />
+  else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
+  else if (section === 'client' && param) screen = <ClientCase key={route} vault={vault} id={param} openEntry={openEntry}
+    initialSection={extra === 'mixes' ? 'work' : undefined} />
   else if (section === 'calendar') screen = <Calendar key={route} vault={vault} adding={param === 'new'} clientId={extra} />
   else if (route === 'tasks') screen = <Tasks vault={vault} />
   else if (route === 'calculators') screen = null

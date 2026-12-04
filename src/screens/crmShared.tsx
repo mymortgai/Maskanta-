@@ -6,7 +6,7 @@ import { stageLabels, stages, type Client, type Crm, type Stage } from '../stora
 export function crmOf(vault: Vault): Crm | undefined {
   const data = vault.data
   if (!data) return
-  return { clients: data.clients ?? [], meetings: data.meetings ?? [], tasks: data.tasks ?? [] }
+  return { clients: data.clients ?? [], meetings: data.meetings ?? [], tasks: data.tasks ?? [], proposals: data.proposals ?? [] }
 }
 
 export function Locked({ vault }: { vault: Vault }) {

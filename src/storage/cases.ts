@@ -1,7 +1,7 @@
 import { validDate, validPreferences, type Preferences } from './preferences.ts'
 import { calculatorIds } from '../catalog.ts'
 import type { DraftTrack } from '../types.ts'
-import { validCrm, type Client, type Meeting, type Task } from './crm.ts'
+import { validCrm, type Client, type Meeting, type Proposal, type Task } from './crm.ts'
 
 export type EntryData =
   | { kind: 'calculator'; calculator: string; input: Record<string, string> }
@@ -11,7 +11,7 @@ export type EntryData =
 export type Entry = { id: string; title: string; updated: number; data: EntryData; clientId?: string }
 export type VaultData = {
   version: 1; entries: Entry[]; preferences?: Preferences
-  clients?: Client[]; meetings?: Meeting[]; tasks?: Task[]
+  clients?: Client[]; meetings?: Meeting[]; tasks?: Task[]; proposals?: Proposal[]
 }
 
 export const blankVault: VaultData = { version: 1, entries: [] }
@@ -57,7 +57,7 @@ export function readVault(value: unknown): VaultData {
     !value.entries.every(entry => record(entry) && text(entry.id, 80) && Boolean(entry.id) &&
       text(entry.title, 80) && Boolean(entry.title.trim()) && typeof entry.updated === 'number' &&
       Number.isSafeInteger(entry.updated) && entry.updated >= 0 && isEntryData(entry.data) &&
-      (entry.clientId === undefined || text(entry.clientId, 80))) || !validCrm(value) ||
+      (entry.clientId === undefined || text(entry.clientId, 80))) || !validCrm(value, mix => record(mix) && isEntryData({ ...mix, kind: 'mix' }) && !('kind' in mix)) ||
     new Set(value.entries.map(entry => entry.id)).size !== value.entries.length) {
     throw new Error('מבנה הנתונים או גרסת הגיבוי אינם נתמכים.')
   }
