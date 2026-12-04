@@ -38,6 +38,7 @@ export type Client = {
   stage: Stage
   loan: string
   price: string
+  recognizedValue?: string
   nextStep: string
   nextDate?: string
   notes: string
@@ -314,7 +315,7 @@ function isBorrower(value: unknown) {
 function isClient(value: unknown) {
   return record(value) && id(value.id) && text(value.name, 80) && Boolean(value.name.trim()) && text(value.phone, 30) &&
     stages.includes(value.stage as Stage) && text(value.loan, 30) && text(value.price, 30) && text(value.nextStep, 160) &&
-    optional(value.nextDate, date) && text(value.notes, 4000) && time(value.created) && time(value.updated) &&
+    optional(value.recognizedValue, item => text(item, 12) && /^(?:[1-9]\d{0,11})?$/.test(item)) && optional(value.nextDate, date) && text(value.notes, 4000) && time(value.created) && time(value.updated) &&
     Array.isArray(value.borrowers) && value.borrowers.length >= 1 && value.borrowers.length <= maxBorrowers &&
     value.borrowers.every(isBorrower) && Array.isArray(value.log) && value.log.length <= maxLog &&
     value.log.every(item => record(item) && time(item.at) && text(item.text, 500)) &&

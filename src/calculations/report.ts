@@ -1,5 +1,7 @@
 // Data for the client report: the requested mix track by track, and the received offers side by side.
 import { readNumber, readTrack, summarizeMix } from './mixInput.ts'
+import { financingValue } from './clientInput.ts'
+import { financing } from './mortgage.ts'
 import { trackTypes } from './schedule.ts'
 import { requestedMix, type Client, type Crm, type Proposal } from '../storage/crm.ts'
 
@@ -28,9 +30,12 @@ export function caseReport(client: Client, crm: Crm) {
     })
   const price = Number(client.price)
   const loan = Number(client.loan)
+  const recognized = Number(financingValue(client))
   return {
     requested: requested?.mix && summary ? { tracks: reportTracks(requested.mix), summary, index: readNumber(requested.mix.index) || 0 } : undefined,
     offers,
-    ltv: price > 0 && loan > 0 ? loan / price * 100 : undefined,
+    ltv: [price, recognized, loan].every(Number.isFinite) && price >= 0 && recognized > 0 && loan > 0
+      ? financing(price, recognized, loan, 0).ltv
+      : undefined,
   }
 }

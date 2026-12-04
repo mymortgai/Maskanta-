@@ -98,7 +98,7 @@ function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: C
       </form>
       <dl className="panel case-facts">
         <div><dt>סכום הלוואה</dt><dd><bdi>{money(client.loan) || '—'}</bdi></dd></div>
-        <div><dt>שווי הנכס</dt><dd><bdi>{money(client.price) || '—'}</bdi></dd></div>
+        <div><dt>מחיר הרכישה</dt><dd><bdi>{money(client.price) || '—'}</bdi></dd></div>
         <div><dt>לווים</dt><dd>{client.borrowers.map(item => item.name || 'ללא שם').join(', ')}</dd></div>
       </dl>
       <section className="panel">
@@ -157,7 +157,11 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
         <div className="mix-fields">
           <label className="calc-field">שם<input value={form.name} maxLength={80} required onChange={event => set({ name: event.target.value })} /></label>
           <label className="calc-field">טלפון<input type="tel" value={form.phone} maxLength={30} onChange={event => set({ phone: event.target.value })} /></label>
-          <label className="calc-field">שווי הנכס (₪)<input inputMode="numeric" value={grouped(form.price)} onChange={event => set({ price: amount(event.target.value) })} /></label>
+          <label className="calc-field">מחיר הרכישה (₪)<input inputMode="numeric" value={grouped(form.price)} onChange={event => set({ price: amount(event.target.value) })} /></label>
+          <label className="calc-field">שווי מוכר לבנק (₪, אופציונלי)
+            <input inputMode="numeric" value={grouped(form.recognizedValue ?? '')}
+              onChange={event => set({ recognizedValue: amount(event.target.value).replace(/^0$/, '') })} />
+          </label>
           <label className="calc-field">סכום הלוואה (₪)<input inputMode="numeric" value={grouped(form.loan)} onChange={event => set({ loan: amount(event.target.value) })} /></label>
         </div>
       </section>

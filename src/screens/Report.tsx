@@ -72,12 +72,13 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
           </div>
         </header>
 
-        {(client.price || client.loan) && <section>
+        {(client.price || client.recognizedValue || client.loan) && <section>
           <h3>נתוני העסקה</h3>
           <dl className="report-facts">
-            {client.price && <div><dt>שווי הנכס</dt><dd><bdi>{money(Number(client.price))}</bdi></dd></div>}
+            {client.price && <div><dt>מחיר הרכישה</dt><dd><bdi>{money(Number(client.price))}</bdi></dd></div>}
+            {client.recognizedValue && <div><dt>שווי מוכר לבנק</dt><dd><bdi>{money(Number(client.recognizedValue))}</bdi></dd></div>}
             {client.loan && <div><dt>סכום ההלוואה</dt><dd><bdi>{money(Number(client.loan))}</bdi></dd></div>}
-            {report.ltv !== undefined && <div><dt>שיעור מימון</dt><dd><bdi>{percent(report.ltv)}</bdi></dd></div>}
+            {report.ltv !== undefined && <div><dt>{client.recognizedValue ? 'שיעור מימון' : 'שיעור מימון משוער לפי מחיר הרכישה'}</dt><dd><bdi>{percent(report.ltv)}</bdi></dd></div>}
           </dl>
         </section>}
 

@@ -186,6 +186,24 @@ test('the client report lists the requested tracks and only offers that were rec
   assert.equal(caseReport({ ...client, id: 'other' }, crm).requested, undefined)
 })
 
+test('the report and financing calculator use the same deal values, including older cases', async () => {
+  const { clientInput } = await import('../src/calculations/clientInput.ts')
+  const { caseReport } = await import('../src/calculations/report.ts')
+  const { forms, validate } = await import('../src/calculations/forms/index.ts')
+  const client = { ...blankClient('נועה', now), price: '2000000', loan: '1500000' }
+  const crm = { clients: [client], meetings: [], tasks: [], proposals: [] }
+  for (const [recognizedValue, expected] of [[undefined, '75.00'], ['1900000', '78.95'], ['2100000', '75.00']]) {
+    const deal = { ...client, recognizedValue }
+    const form = forms.financing
+    const { values, errors } = validate(form, clientInput(deal, form.fields.map(field => field.key)))
+    assert.deepEqual(errors, {})
+    const report = caseReport(deal, crm)
+    assert.equal(report.ltv.toFixed(2), expected)
+    assert.equal(report.ltv, form.calculate(values).results[0].value)
+  }
+  assert.equal(caseReport({ ...client, price: '' }, crm).ltv, undefined)
+})
+
 test('a meeting exports as a calendar event at its local time, escaped and folded', async () => {
   const { meetingIcs, monthGrid } = await import('../src/storage/ics.ts')
   const meeting = { id: 'm1', date: '2026-12-31', time: '23:30', minutes: 60, location: 'רחוב הרצל 1, תל אביב', notes: 'להביא תלושים;\nולבדוק' }
