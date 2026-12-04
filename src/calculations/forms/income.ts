@@ -9,10 +9,11 @@ export const incomeForms = {
       { ...amount('familyIncome', 'הכנסה משפחתית חודשית בפועל'), optional: true, group: 'תזרים משפחתי בפועל' },
       { ...amount('familyExpenses', 'כל הוצאות המשפחה לפני ההחזר החדש'), optional: true, group: 'תזרים משפחתי בפועל' },
     ],
-    assumption: 'הכנסה פנויה מוכרת = הכנסה מוכרת פחות התחייבויות. יחס החזר = החזר חודשי ÷ הכנסה פנויה מוכרת. התזרים המשפחתי מחושב בנפרד לפי הכנסה בפועל פחות כלל ההוצאות וההחזר החדש. הזן בהוצאות גם התחייבויות שממשיכות לאחר קבלת המשכנתא.',
+    assumption: 'הכנסה פנויה מוכרת = הכנסה מוכרת פחות התחייבויות. יחס החזר = החזר חודשי ÷ הכנסה פנויה מוכרת. יחס החזר כולל = (החזר המשכנתא + ההתחייבויות) ÷ ההכנסה המוכרת, כפי שבנקים רבים בודקים. בתוספת למשכנתא קיימת יש לכלול בהחזר החודשי גם את החזר המשכנתא הקיימת (הוראה 329, מ־1.10.2026). הוראה 329 מגבילה את יחס ההחזר ל־50%, ומעל 40% בנקים רבים מחמירים. התזרים המשפחתי מחושב בנפרד לפי הכנסה בפועל פחות כלל ההוצאות וההחזר החדש. הזן בהוצאות גם התחייבויות שממשיכות לאחר קבלת המשכנתא.',
     calculate({ income, commitments, payment, target, familyIncome, familyExpenses }) {
       const result = repaymentCapacity(income, commitments, payment)
       const results = [percentResult('יחס החזר (PTI)', result.pti), moneyResult('הכנסה פנויה מוכרת', result.disposable)]
+      if (commitments > 0) results.push(percentResult('יחס החזר כולל התחייבויות', (payment + commitments) / income * 100))
       if (target !== undefined) results.push(moneyResult('החזר חודשי לפי היעד', result.disposable * (target / 100)))
       if ((familyIncome === undefined) !== (familyExpenses === undefined)) throw new RangeError('לתזרים משפחתי יש להזין גם הכנסה בפועל וגם הוצאות.')
       if (familyIncome !== undefined && familyExpenses !== undefined) {
@@ -20,7 +21,8 @@ export const incomeForms = {
         results.push(moneyResult('תזרים משפחתי לפני ההחזר החדש', cashFlow.before))
         results.push(moneyResult('תזרים משפחתי אחרי ההחזר החדש', cashFlow.after))
       }
-      return { results, repaymentRatio: result.pti, warning: target !== undefined && result.pti > target ? 'יחס ההחזר גבוה מהיעד שהזנת.' : undefined }
+      return { results, repaymentRatio: result.pti, warning: target !== undefined && result.pti > target ? 'יחס ההחזר גבוה מהיעד שהזנת.'
+        : result.pti > 40 && result.pti <= 50 ? 'יחס ההחזר מעל 40%. בנקים רבים מחמירים בתנאים או מבקשים הון עצמי נוסף ברמה הזו.' : undefined }
     },
   },
   'rate-stress': {
