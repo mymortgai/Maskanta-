@@ -118,3 +118,25 @@ test('a stored mix summary matches its schedule and rejects incomplete mixes', a
   assert.equal(summarizeMix({ ...mix, tracks: [{ ...mix.tracks[0], rate: '' }] }), undefined)
   assert.equal(summarizeMix({ ...mix, total: '700000' }), undefined)
 })
+
+test('money fields group thousands while typing and keep two decimals', async () => {
+  const { groupDigits } = await import('../src/calculations/display.ts')
+  assert.equal(groupDigits('1200000'), '1,200,000')
+  assert.equal(groupDigits('1,2000'), '12,000')
+  assert.equal(groupDigits('0012'), '12')
+  assert.equal(groupDigits('1234.567'), '1,234.56')
+  assert.equal(groupDigits('.5'), '0.5')
+  assert.equal(groupDigits('abc'), '')
+})
+
+test('a calculator opened from a case starts from its amounts and combined income', async () => {
+  const { clientInput } = await import('../src/calculations/clientInput.ts')
+  const client = { ...blankClient('אבי', now), price: '1500000', loan: '900000', borrowers: [
+    { name: 'אבי', income: '12000', employment: 'salaried', commitments: '1000' },
+    { name: 'רונית', income: '9000', employment: 'self-employed', commitments: '' },
+  ] }
+  assert.deepEqual(clientInput(client, ['price', 'recognized', 'loan', 'legal']),
+    { price: '1,500,000', recognized: '1,500,000', loan: '900,000' })
+  assert.deepEqual(clientInput(client, ['income', 'commitments', 'payment']), { income: '21,000', commitments: '1,000' })
+  assert.deepEqual(clientInput(blankClient('ריק', now), ['principal', 'income']), {})
+})

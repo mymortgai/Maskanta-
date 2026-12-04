@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Calculator, CalendarPlus, ChevronLeft, MessageCircle, Phone, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarPlus, ChevronLeft, MessageCircle, Phone, Plus, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
@@ -211,9 +211,15 @@ function Work({ client, entries, openEntry }: { client: Client; entries: Entry[]
               </button>
             </li>
           ))}</ul>}
-        <div className="entry-actions">
-          <a className="pill mix-action quick-action" href="#calculators"><Calculator size={16} aria-hidden="true" />מחשבונים</a>
-        </div>
+      </section>
+      <section className="panel">
+        <h2>פתיחת מחשבון לתיק</h2>
+        <p className="quiet-text">הסכומים וההכנסות מהתיק ימולאו מראש, והשמירה תיכנס לתיק.</p>
+        <ul className="case-tools">{calculators.map(item => (
+          <li key={item.id}><a href={`#client/${client.id}/calculator/${item.id}`}>
+            <span className={`icon-tile ${item.color}`}><item.icon size={17} aria-hidden="true" /></span>{item.name}
+          </a></li>
+        ))}</ul>
       </section>
     </div>
   )

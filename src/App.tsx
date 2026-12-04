@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, ListChecks, LockKeyhole, LockKeyholeOpen, Settings as SettingsIcon, Sun, Users, Wrench } from 'lucide-react'
 import { calculators, type Calculator as CalculatorItem } from './catalog'
-import { CalculatorDetails, CalculatorLibrary, type RecentCalculation } from './screens/Calculators'
+import { caseCalculator, CalculatorDetails, CalculatorLibrary, type RecentCalculation } from './screens/Calculators'
 import { Settings } from './screens/Workspace'
 import { Saved } from './screens/Saved'
 import { useVault } from './storage/useVault'
@@ -20,7 +20,7 @@ import { stages, type Stage } from './storage/crm'
 
 type CalculatorDraft = Extract<EntryData, { kind: 'calculator' }>
 type MixDraft = Extract<EntryData, { kind: 'mix' }>
-type Opened<T> = { data: T; sequence: number; version: number }
+type Opened<T> = { data: T; sequence: number; version: number; clientId?: string }
 
 const tabs = [
   { id: 'home', label: 'היום', icon: Sun },
@@ -76,7 +76,9 @@ export function App() {
   const main = useRef<HTMLElement>(null)
   const historical = route.startsWith('history/')
   const example = route === 'example/financing'
-  const item = calculators.find(calculator => route === `${historical ? 'history' : example ? 'example' : 'calculator'}/${calculator.id}`)
+  const caseRoute = /^client\/([^/]+)\/calculator\/([^/]+)$/.exec(route)
+  const item = calculators.find(calculator => caseRoute ? caseRoute[2] === calculator.id
+    : route === `${historical ? 'history' : example ? 'example' : 'calculator'}/${calculator.id}`)
 
   const [update, setUpdate] = useState<() => void>()
   useEffect(() => {
@@ -123,8 +125,8 @@ export function App() {
     }
   }, [vault.lockedVersion])
 
-  function openCalculator(data: CalculatorDraft, historical = true) {
-    setOpenedCalculator({ data, sequence: ++sequence.current, version: vault.lockedVersion })
+  function openCalculator(data: CalculatorDraft, historical = true, clientId?: string) {
+    setOpenedCalculator({ data, sequence: ++sequence.current, version: vault.lockedVersion, clientId })
     window.location.hash = `${historical ? 'history' : 'example'}/${data.calculator}`
   }
 
@@ -135,7 +137,7 @@ export function App() {
 
   function openEntry(entry: Entry) {
     if (entry.data.kind === 'mix') openMix(entry.data)
-    else openCalculator(entry.data)
+    else openCalculator(entry.data, true, entry.clientId)
   }
 
   function startMix(track: { amount: string; rate?: string; months?: string; repayment?: 'annuity' | 'equal' }) {
@@ -162,8 +164,11 @@ export function App() {
   else if (route === 'saved') screen = <Saved vault={vault} openEntry={openEntry} />
   else if (route === 'settings') screen = <Settings vault={vault} />
   const initialCalculator = (historical || example) && activeCalculator?.data.calculator === item?.id ? activeCalculator : undefined
-  if (item) screen = <CalculatorDetails key={`${item.id}:${vault.lockedVersion}:${initialCalculator?.sequence ?? ''}`}
+  const caseClientId = caseRoute?.[1] ?? initialCalculator?.clientId
+  const caseClient = caseClientId ? vault.data?.clients?.find(client => client.id === caseClientId) : undefined
+  if (item) screen = <CalculatorDetails key={`${route}:${vault.lockedVersion}:${initialCalculator?.sequence ?? ''}:${caseClient ? 'case' : ''}`}
     item={item} historical={historical && Boolean(initialCalculator)} initialInput={initialCalculator?.data.input} vault={vault}
+    client={caseClient && caseCalculator(item, caseClient)} favorite={favorites.has(item.id)} toggleFavorite={() => toggleFavorite(item.id)}
     onCalculated={input => setRecents(previous => [{ id: ++sequence.current, calculator: item.id, input },
       ...previous.filter(recent => recent.calculator !== item.id)].slice(0, 5))} onStartMix={startMix} />
 
@@ -191,7 +196,7 @@ export function App() {
         <button className="pill mix-action" onClick={update}>עדכון עכשיו</button>
       </div>}
       <main className="frame main" ref={main} tabIndex={-1}>
-        {(item || route === 'mixes' || route === 'saved') && <a className="back" href="#calculators"><ArrowRight size={17} /> לכלים</a>}
+        {(route === 'mixes' || route === 'saved') && <a className="back" href="#calculators"><ArrowRight size={17} /> לכלים</a>}
         {route === 'settings' && <a className="back" href="#home"><ArrowRight size={17} /> להיום</a>}
         {route !== 'mixes' && screen}
         <div hidden={route !== 'calculators'}><CalculatorLibrary favorites={favorites} toggleFavorite={toggleFavorite}

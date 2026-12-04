@@ -1,6 +1,6 @@
 // Accessibility audit: builds nothing itself. Run `npm run build` first, then `npm run a11y`.
-// It serves dist/, opens every screen and calculator (also after an empty submit, to cover
-// error states) and fails on any axe-core WCAG 2.1 A/AA violation.
+// It serves dist/, opens every screen and calculator (with an invalid value and the formula
+// panel open, or with a live result) and fails on any axe-core WCAG 2.1 A/AA violation.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -43,14 +43,22 @@ try {
   await page.fill('form input[maxlength="160"]', 'משימת בדיקה')
   await page.click('form button[type=submit]')
   await page.waitForSelector('.task-row')
-  const unlocked = [client, `${client}/mixes`, `${client}/proposal/requested`, 'home', 'clients', 'calendar', 'tasks']
+  const unlocked = [client, `${client}/mixes`, `${client}/proposal/requested`, `${client}/calculator/annuity`, 'home', 'clients', 'calendar', 'tasks']
   for (const [index, route] of [...unlocked, ...routes].entries()) {
     if (index === unlocked.length) await page.click('[aria-label="נעילת הנתונים"]')
     await go(route)
     await page.waitForSelector('h1', { state: 'attached' })
     await page.waitForTimeout(200)
     await page.evaluate(() => document.querySelectorAll('details').forEach(item => { item.open = true }))
-    if (route.startsWith('calculator/')) await page.click('button[type=submit]')
+    if (route.endsWith('calculator/annuity')) {
+      await page.fill('#principal', '800000')
+      await page.fill('#annualRate', '5')
+      await page.fill('#months', '360')
+      await page.waitForSelector('.result-dock')
+    } else if (route.startsWith('calculator/')) {
+      await page.fill('.calc-input input:not([readonly]) >> nth=0', 'x')
+      await page.click('[aria-controls="calculator-info"]')
+    }
     await page.addScriptTag({ content: axeSource })
     const violations = await page.evaluate(async () => (await window.axe.run(document, {
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],

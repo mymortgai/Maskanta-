@@ -16,7 +16,7 @@ export function Settings({ vault }: { vault: Vault }) {
         <VaultSettings vault={vault} />
         <PasscodeSettings vault={vault} />
         <CalculatorCard title="גרסת האפליקציה" icon={Smartphone} color="blue">
-          <p className="financing-hint"><bdi>0.24.0</bdi></p>
+          <p className="financing-hint"><bdi>0.25.0</bdi></p>
         </CalculatorCard>
       </div>
     </>
