@@ -97,6 +97,26 @@
 
 ## בנייה וחתימה
 
+### בנייה אוטומטית ב־GitHub (מומלץ)
+
+כל דחיפה בונה APK חתום כשמפתח החתימה שמור בסודות המאגר. המפתח לא נכנס לקוד.
+
+1. ב־GitHub: **Settings → Secrets and variables → Actions → New repository secret**, ומוסיפים:
+   - `ANDROID_KEYSTORE_BASE64`: קובץ המפתח בקידוד base64. בלינוקס: `base64 -w0 release.p12`. ב־Mac: `base64 -i release.p12`.
+   - `ANDROID_KEYSTORE_PASSWORD`: סיסמת המפתח.
+   - `ANDROID_KEY_ALIAS`: שם המפתח בקובץ (ברירת המחדל: `mashkanta-release`).
+2. לפרסום גרסה להורדה בטלפון: **Actions → CI → Run workflow**. בסיום נוצרת ב־**Releases** גרסה `v<מספר גרסה>` עם קובץ ה־APK. גם דחיפת תג `v0.22.0` מפרסמת אותה.
+3. עדכון מעל האפליקציה המותקנת ששומר את הנתונים דורש את **אותו מפתח** שבו נחתמה הגרסה הקודמת, ומספר `versionCode` גבוה יותר. מפתח חדש מחייב להסיר את האפליקציה הישנה, ולכן קודם יוצרים גיבוי מוצפן.
+
+אין מפתח עדיין? יוצרים אחד פעם אחת במחשב שבו מותקן JDK, ושומרים את הקובץ והסיסמה במקום בטוח:
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore release.p12 -alias mashkanta-release \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mashkanta PRO"
+```
+
+### בנייה מקומית
+
 נדרשים Node.js 22.18 ומעלה, JDK 21, Android SDK 35 ו־Build-Tools 35.0.0. יש להגדיר `ANDROID_HOME` ואת `MASHKANTA_SIGNING_DIR` כתיקייה פרטית שמכילה את מפתח החתימה הקיים `release.p12` ואת קובץ הסיסמה `store-password`.
 
 ```sh
