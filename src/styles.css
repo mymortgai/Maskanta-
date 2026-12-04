@@ -522,3 +522,8 @@ button:disabled { cursor: default; opacity: .65; }
   .report-table thead th, .report-facts div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .report-sheet section { break-inside: avoid; }
 }
+
+/* Month view */
+.month-head { text-align: center; font-size: .74rem; color: var(--muted); }
+.month-days button { min-height: 46px; padding-block: 4px; }
+.month-days button.outside strong { color: #66768c; font-weight: 400; }

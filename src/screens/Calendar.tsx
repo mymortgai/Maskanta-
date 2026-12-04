@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronLeft, ChevronRight, MapPin, Navigation, Plus, Trash2 } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, ChevronRight, MapPin, Navigation, Plus, Trash2 } from 'lucide-react'
+import { meetingIcs, monthGrid } from '../storage/ics'
+import { writeFile } from '../storage/exportFile'
 import type { Vault } from '../storage/useVault'
 import {
   addDays, localDate, logged, meetingTypes, moveStage, newId, stageLabels, stages,
@@ -15,10 +17,16 @@ function weekStart(date: string) {
 export function Calendar({ vault, adding, clientId }: { vault: Vault; adding: boolean; clientId?: string }) {
   const today = localDate()
   const [selected, setSelected] = useState(today)
+  const [view, setView] = useState<'week' | 'month'>('week')
   const crm = crmOf(vault)
   if (!crm) return <><h1>יומן</h1><Locked vault={vault} /></>
-  const start = weekStart(selected)
-  const days = Array.from({ length: 7 }, (_, index) => addDays(start, index))
+  const month = selected.slice(0, 7)
+  const days = view === 'week' ? Array.from({ length: 7 }, (_, index) => addDays(weekStart(selected), index)) : monthGrid(month)
+  const shiftMonth = (step: number) => {
+    const date = new Date(`${month}-01T12:00:00`)
+    date.setMonth(date.getMonth() + step)
+    setSelected(localDate(date))
+  }
   const meetings = crm.meetings.filter(item => item.date === selected).sort((a, b) => a.time.localeCompare(b.time))
 
   return (
@@ -29,17 +37,27 @@ export function Calendar({ vault, adding, clientId }: { vault: Vault; adding: bo
       </div>
       {adding && <MeetingForm vault={vault} clients={crm.clients} clientId={clientId} date={selected < today ? today : selected} />}
       <section className="panel week">
-        <div className="week-nav">
-          <button className="icon-button" aria-label="השבוע הקודם" onClick={() => setSelected(addDays(selected, -7))}><ChevronRight size={20} /></button>
-          <strong>{dayLabel(selected, { month: 'long', year: 'numeric' })}</strong>
-          <button className="icon-button" aria-label="השבוע הבא" onClick={() => setSelected(addDays(selected, 7))}><ChevronLeft size={20} /></button>
+        <div className="rate-mode" role="group" aria-label="תצוגת היומן">
+          <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>שבוע</button>
+          <button type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>חודש</button>
         </div>
-        <div className="week-days">{days.map(day => {
+        <div className="week-nav">
+          <button className="icon-button" aria-label={view === 'week' ? 'השבוע הקודם' : 'החודש הקודם'}
+            onClick={() => view === 'week' ? setSelected(addDays(selected, -7)) : shiftMonth(-1)}><ChevronRight size={20} /></button>
+          <strong>{dayLabel(selected, { month: 'long', year: 'numeric' })}</strong>
+          <button className="icon-button" aria-label={view === 'week' ? 'השבוע הבא' : 'החודש הבא'}
+            onClick={() => view === 'week' ? setSelected(addDays(selected, 7)) : shiftMonth(1)}><ChevronLeft size={20} /></button>
+        </div>
+        {view === 'month' && <div className="week-days month-head" aria-hidden="true">
+          {days.slice(0, 7).map(day => <span key={day}>{dayLabel(day, { weekday: 'narrow' })}</span>)}
+        </div>}
+        <div className={view === 'week' ? 'week-days' : 'week-days month-days'}>{days.map(day => {
           const count = crm.meetings.filter(item => item.date === day).length
           return (
-            <button key={day} aria-pressed={day === selected} className={day === today ? 'today' : undefined}
+            <button key={day} aria-pressed={day === selected}
+              className={[day === today && 'today', view === 'month' && !day.startsWith(month) && 'outside'].filter(Boolean).join(' ') || undefined}
               onClick={() => setSelected(day)}>
-              <span aria-hidden="true">{dayLabel(day, { weekday: 'narrow' })}</span>
+              {view === 'week' && <span aria-hidden="true">{dayLabel(day, { weekday: 'narrow' })}</span>}
               <strong aria-hidden="true">{dayLabel(day, { day: 'numeric' })}</strong>
               <span className="visually-hidden">{dayLabel(day, { weekday: 'long', day: 'numeric', month: 'long' })}, {count} פגישות</span>
               <i className={count ? 'has-meetings' : undefined} aria-hidden="true" />
@@ -144,6 +162,10 @@ function MeetingCard({ vault, crm, meeting }: { vault: Vault; crm: Crm; meeting:
         </div>
         {meeting.location && <a className="icon-button" href={`https://waze.com/ul?q=${encodeURIComponent(meeting.location)}&navigate=yes`}
           target="_blank" rel="noreferrer" aria-label={`ניווט ב־Waze אל ${meeting.location}`}><Navigation size={19} /></a>}
+        <button className="icon-button" aria-label="הוספה ליומן בטלפון" onClick={() => {
+          const title = `${meetingTypes[meeting.type]}${client ? ` · ${client.name}` : ''}`
+          void writeFile(`meeting-${meeting.date}.ics`, meetingIcs(meeting, title), 'text/calendar')
+        }}><CalendarPlus size={19} aria-hidden="true" /></button>
         <button className="icon-button quiet-button" disabled={vault.busy} aria-label="מחיקת הפגישה"
           onClick={() => void vault.crm(current => ({ ...current, meetings: current.meetings.filter(item => item.id !== meeting.id) }))}>
           <Trash2 size={17} aria-hidden="true" />

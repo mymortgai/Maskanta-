@@ -185,3 +185,23 @@ test('the client report lists the requested tracks and only offers that were rec
   assert.deepEqual(report.offers.map(offer => [offer.bank, offer.chosen, offer.validUntil]), [['בנק לאומי', true, '2026-12-20']])
   assert.equal(caseReport({ ...client, id: 'other' }, crm).requested, undefined)
 })
+
+test('a meeting exports as a calendar event at its local time, escaped and folded', async () => {
+  const { meetingIcs, monthGrid } = await import('../src/storage/ics.ts')
+  const meeting = { id: 'm1', date: '2026-12-31', time: '23:30', minutes: 60, location: 'רחוב הרצל 1, תל אביב', notes: 'להביא תלושים;\nולבדוק' }
+  const ics = meetingIcs(meeting, 'פגישה בבנק · משפחת כהן', new Date('2026-12-04T08:00:00Z'))
+  assert.match(ics, /DTSTART:20261231T233000\r\n/)
+  assert.match(ics, /DTEND:20270101T003000\r\n/)
+  assert.match(ics, /DTSTAMP:20261204T080000Z/)
+  assert.match(ics, /LOCATION:רחוב הרצל 1\\, תל אביב/)
+  assert.ok(ics.replace(/\r\n /g, '').includes('DESCRIPTION:להביא תלושים\\;\\nולבדוק\r\n'))
+  assert.ok(ics.split('\r\n').every(line => new TextEncoder().encode(line).length <= 75))
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'))
+
+  const december = monthGrid('2026-12')
+  assert.equal(december.length % 7, 0)
+  assert.equal(december[0], '2026-11-29')
+  assert.ok(december.includes('2026-12-01') && december.includes('2026-12-31'))
+  assert.equal(monthGrid('2026-02').length, 28)
+  assert.equal(monthGrid('2026-08').length, 42)
+})
