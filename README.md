@@ -27,7 +27,7 @@
    - Build output directory: `dist`
 4. **Save and Deploy.** בסיום מתקבלת כתובת בסגנון `https://<שם>.pages.dev`.
 
-כש־Cloudflare מציע הגדרה כ־**Worker** (Build command: `npm run build`, Deploy command: `npx wrangler deploy`), הקובץ `wrangler.jsonc` מגיש את `dist` כקבצים סטטיים, בלי קוד שרת. כל דחיפה ל־`main` מפרסמת גרסה חדשה, וכל ענף אחר מקבל כתובת תצוגה נפרדת. גרסת Node נקבעת ב־`.node-version`, וכותרות האבטחה (CSP, חסימת הטמעה במסגרת) ב־`public/_headers`. נתוני הלקוחות לא נמצאים בשרת, רק קוד האפליקציה. חלופה: Netlify עם אותן הגדרות. `.github/workflows/pages.yml` מיועד ל־GitHub Pages, למקרה שהמאגר יהפוך ציבורי.
+כש־Cloudflare מציע הגדרה כ־**Worker** (Build command: `npm run build`, Deploy command: `npx wrangler deploy`), הקובץ `wrangler.jsonc` מגיש את `dist` כקבצים סטטיים, בלי קוד שרת. כל דחיפה לענף שהוגדר כ־Production branch (בהגדרות **Settings → Builds**) מפרסמת גרסה חדשה, וכל ענף אחר מקבל כתובת תצוגה נפרדת. אם מופיעה שגיאה על קריאת פרטי הארגון ב־GitHub, מאשרים לאפליקציית Cloudflare Workers and Pages גישה לארגון (Settings → GitHub Apps) ומחברים את המאגר מחדש. גרסת Node נקבעת ב־`.node-version`, וכותרות האבטחה (CSP, חסימת הטמעה במסגרת) ב־`public/_headers`. נתוני הלקוחות לא נמצאים בשרת, רק קוד האפליקציה. חלופה: Netlify עם אותן הגדרות. `.github/workflows/pages.yml` מיועד ל־GitHub Pages, למקרה שהמאגר יהפוך ציבורי.
 
 ## כלי עבודה ליועץ (0.24.0)
 
