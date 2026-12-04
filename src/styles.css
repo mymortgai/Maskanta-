@@ -527,3 +527,10 @@ button:disabled { cursor: default; opacity: .65; }
 .month-head { text-align: center; font-size: .74rem; color: var(--muted); }
 .month-days button { min-height: 46px; padding-block: 4px; }
 .month-days button.outside strong { color: #66768c; font-weight: 400; }
+
+/* Document checklist */
+.doc-progress { margin: 4px 0 6px; }
+.doc-list { list-style: none; margin: 10px 0; padding: 0; display: grid; }
+.doc-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
+.doc-list .mix-check { flex: 1; min-height: 48px; }
+.doc-list small { color: var(--muted); }

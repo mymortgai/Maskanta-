@@ -30,6 +30,7 @@ export type MeetingType = keyof typeof meetingTypes
 
 export type Borrower = { name: string; income: string; employment: Employment; commitments: string }
 export type LogItem = { at: number; text: string }
+export type DocumentItem = { id: string; title: string; received: boolean; at?: number }
 export type Client = {
   id: string
   name: string
@@ -42,6 +43,8 @@ export type Client = {
   notes: string
   borrowers: Borrower[]
   log: LogItem[]
+  // Which documents arrived, without the files themselves (sensitive documents are not stored).
+  documents?: DocumentItem[]
   created: number
   updated: number
 }
@@ -109,6 +112,23 @@ export function blankClient(name: string, now = Date.now()): Client {
 
 export function logged(client: Client, text: string, now = Date.now()): Client {
   return { ...client, updated: now, log: [{ at: now, text }, ...client.log].slice(0, maxLog) }
+}
+
+// A starting checklist of documents for the case, by the borrowers' employment.
+export function documentChecklist(client: Client): DocumentItem[] {
+  const kinds = new Set(client.borrowers.map(borrower => borrower.employment))
+  const titles = [
+    'צילום תעודות זהות וספח',
+    ...kinds.has('salaried') ? ['3 תלושי שכר אחרונים', 'טופס 106 אחרון'] : [],
+    ...kinds.has('self') ? ['שומות מס לשנתיים האחרונות', 'אישור רו״ח על הכנסה שוטפת'] : [],
+    ...kinds.has('other') ? ['אישור על מקור ההכנסה'] : [],
+    'דפי עו״ש ל־3 חודשים אחרונים',
+    ...client.borrowers.some(borrower => Number(borrower.commitments) > 0) ? ['דוח יתרות הלוואות קיימות'] : [],
+    'אישור על הון עצמי ומקורותיו',
+    'חוזה רכישה או זיכרון דברים',
+    'נסח טאבו או אישור זכויות',
+  ]
+  return titles.map(title => ({ id: newId(), title, received: false }))
 }
 
 // Tasks opened automatically when a case enters a stage.
@@ -267,7 +287,9 @@ function isClient(value: unknown) {
     optional(value.nextDate, date) && text(value.notes, 4000) && time(value.created) && time(value.updated) &&
     Array.isArray(value.borrowers) && value.borrowers.length >= 1 && value.borrowers.length <= maxBorrowers &&
     value.borrowers.every(isBorrower) && Array.isArray(value.log) && value.log.length <= maxLog &&
-    value.log.every(item => record(item) && time(item.at) && text(item.text, 500))
+    value.log.every(item => record(item) && time(item.at) && text(item.text, 500)) &&
+    optional(value.documents, items => Array.isArray(items) && items.length <= 60 && items.every(item => record(item) && id(item.id) &&
+      text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time)))
 }
 
 function isMeeting(value: unknown) {

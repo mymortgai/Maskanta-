@@ -4,15 +4,15 @@ import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
 import {
-  employmentLabels, localDate, logged, maxBorrowers, meetingTypes, moveStage, stageLabels, stages, whatsappLink,
-  type Borrower, type Client, type Crm, type Employment,
+  documentChecklist, employmentLabels, localDate, logged, maxBorrowers, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
+  type Borrower, type Client, type DocumentItem, type Crm, type Employment,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { Proposals } from './Proposals'
 
-const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
+const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
 type Section = keyof typeof sections
 
 export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }: { vault: Vault; id: string; openEntry: (entry: Entry) => void; initialSection?: Section }) {
@@ -58,6 +58,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
       {section === 'overview' && <Overview vault={vault} client={client} crm={crm} />}
       {section === 'data' && <Details key={client.updated} vault={vault} client={client} />}
       {section === 'work' && <><Proposals vault={vault} client={client} crm={crm} /><Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} /></>}
+      {section === 'documents' && <Documents vault={vault} client={client} />}
       {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
       {section === 'log' && <Log vault={vault} client={client} />}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
@@ -272,3 +273,49 @@ function Log({ vault, client }: { vault: Vault; client: Client }) {
   )
 }
 
+
+function Documents({ vault, client }: { vault: Vault; client: Client }) {
+  const [title, setTitle] = useState('')
+  const items = client.documents
+  const received = items?.filter(item => item.received).length ?? 0
+  const save = (documents: DocumentItem[], note?: string) => update(vault, client.id, item => {
+    const next = { ...item, documents, updated: Date.now() }
+    return note ? logged(next, note) : next
+  })
+
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!title.trim() || (items?.length ?? 0) >= 60) return
+    void save([...items ?? [], { id: newId(), title: title.trim(), received: false }]).then(done => done && setTitle(''))
+  }
+
+  return (
+    <div className="case-section">
+      <section className="panel">
+        <h2>מסמכים מהלקוח</h2>
+        <p className="quiet-text">רק סימון שהמסמך התקבל. הקבצים עצמם לא נשמרים באפליקציה.</p>
+        {!items ? <button type="button" className="pill mix-action" disabled={vault.busy} onClick={() => void save(documentChecklist(client), 'נפתחה רשימת מסמכים')}>
+          יצירת רשימה לפי סוג התעסוקה</button> : <>
+          <p className="doc-progress"><strong>התקבלו <bdi>{received}</bdi> מתוך <bdi>{items.length}</bdi></strong></p>
+          <div className="stage-bar" role="img" aria-label={`התקבלו ${received} מתוך ${items.length} מסמכים`}>
+            {items.map(item => <span key={item.id} className={item.received ? 'done' : undefined} />)}
+          </div>
+          <ul className="doc-list">{items.map(item => <li key={item.id}>
+            <label className="mix-check">
+              <input type="checkbox" checked={item.received} disabled={vault.busy} onChange={event => void save(
+                items.map(doc => doc.id === item.id ? { ...doc, received: event.target.checked, at: event.target.checked ? Date.now() : undefined } : doc),
+                event.target.checked ? `התקבל מסמך: ${item.title}` : undefined)} />
+              <span>{item.title}{item.received && item.at && <small> · {new Date(item.at).toLocaleDateString('he-IL')}</small>}</span>
+            </label>
+            <button type="button" className="icon-button quiet-button" aria-label={`הסרת ${item.title}`} disabled={vault.busy}
+              onClick={() => void save(items.filter(doc => doc.id !== item.id))}><Trash2 size={16} aria-hidden="true" /></button>
+          </li>)}</ul>
+        </>}
+        <form className="inline-add" onSubmit={add}>
+          <label className="calc-field">מסמך נוסף<input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} /></label>
+          <button className="pill mix-action" type="submit" disabled={vault.busy || !title.trim()}><Plus size={16} aria-hidden="true" />הוספה</button>
+        </form>
+      </section>
+    </div>
+  )
+}

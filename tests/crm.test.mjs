@@ -205,3 +205,19 @@ test('a meeting exports as a calendar event at its local time, escaped and folde
   assert.equal(monthGrid('2026-02').length, 28)
   assert.equal(monthGrid('2026-08').length, 42)
 })
+
+test('the document checklist follows the borrowers and is stored as checkmarks only', async () => {
+  const { documentChecklist } = await import('../src/storage/crm.ts')
+  const client = { ...blankClient('דוד', now), borrowers: [
+    { name: 'דוד', income: '15000', employment: 'salaried', commitments: '1200' },
+    { name: 'מיכל', income: '9000', employment: 'self', commitments: '' },
+  ] }
+  const titles = documentChecklist(client).map(item => item.title)
+  assert.ok(titles.includes('3 תלושי שכר אחרונים') && titles.includes('שומות מס לשנתיים האחרונות') && titles.includes('דוח יתרות הלוואות קיימות'))
+  assert.ok(!documentChecklist(blankClient('א', now)).some(item => item.title.includes('שומות')))
+  const documents = documentChecklist(client).map((item, index) => index ? item : { ...item, received: true, at: now })
+  const vault = { version: 1, entries: [], clients: [{ ...client, documents }] }
+  assert.deepEqual(readVault(vault).clients[0].documents, documents)
+  assert.throws(() => readVault({ ...vault, clients: [{ ...client, documents: [{ id: 'd', title: 'x', received: 'yes' }] }] }))
+  assert.throws(() => readVault({ ...vault, clients: [{ ...client, documents: [{ id: 'd', title: ' ', received: true }] }] }))
+})
