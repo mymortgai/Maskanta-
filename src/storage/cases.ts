@@ -2,6 +2,7 @@ import { validDate, validPreferences, type Preferences } from './preferences.ts'
 import { calculatorIds } from '../catalog.ts'
 import type { DraftTrack } from '../types.ts'
 import { validCrm, type Client, type Meeting, type Proposal, type Task } from './crm.ts'
+import { validWorkspace, type Workspace } from './workspace.ts'
 
 export type EntryData =
   | { kind: 'calculator'; calculator: string; input: Record<string, string> }
@@ -11,7 +12,7 @@ export type EntryData =
 export type Entry = { id: string; title: string; updated: number; data: EntryData; clientId?: string }
 export type VaultData = {
   version: 1; entries: Entry[]; preferences?: Preferences
-  clients?: Client[]; meetings?: Meeting[]; tasks?: Task[]; proposals?: Proposal[]
+  clients?: Client[]; meetings?: Meeting[]; tasks?: Task[]; proposals?: Proposal[]; workspace?: Workspace
 }
 
 export const blankVault: VaultData = { version: 1, entries: [] }
@@ -53,7 +54,8 @@ function isEntryData(value: unknown): value is EntryData {
 }
 
 export function readVault(value: unknown): VaultData {
-  if (!record(value) || value.version !== 1 || (value.preferences !== undefined && !validPreferences(value.preferences)) || !Array.isArray(value.entries) || value.entries.length > 500 ||
+  if (!record(value) || value.version !== 1 || (value.preferences !== undefined && !validPreferences(value.preferences)) ||
+    (value.workspace !== undefined && !validWorkspace(value.workspace)) || !Array.isArray(value.entries) || value.entries.length > 500 ||
     !value.entries.every(entry => record(entry) && text(entry.id, 80) && Boolean(entry.id) &&
       text(entry.title, 80) && Boolean(entry.title.trim()) && typeof entry.updated === 'number' &&
       Number.isSafeInteger(entry.updated) && entry.updated >= 0 && isEntryData(entry.data) &&

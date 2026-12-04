@@ -125,10 +125,11 @@ export const stageTasks: Partial<Record<Stage, { title: string; days: number }[]
   ],
 }
 
-export function moveStage(crm: Crm, clientId: string, stage: Stage, today = localDate(), now = Date.now()): Crm {
+export function moveStage(crm: Crm, clientId: string, stage: Stage, today = localDate(), now = Date.now(),
+  templates: Partial<Record<Stage, { title: string; days: number }[]>> = stageTasks): Crm {
   const client = crm.clients.find(item => item.id === clientId)
   if (!client || client.stage === stage) return crm
-  const tasks = (stageTasks[stage] ?? []).map(item => ({
+  const tasks = (templates[stage] ?? []).map(item => ({
     id: newId(), clientId, title: item.title, due: addDays(today, item.days), done: false, created: now,
   }))
   return {

@@ -3,6 +3,7 @@ import { blankVault, readVault, type Entry, type EntryData, type VaultData } fro
 import type { Preferences } from './preferences'
 import { deviceVault, native } from './device'
 import { newId, type Crm } from './crm.ts'
+import type { Workspace } from './workspace.ts'
 import { createKey, eraseVault, openVault, persistStorage, vaultExists, writeVault, type WebKey } from './webVault.ts'
 
 const autoLockMinutes = 5
@@ -127,6 +128,12 @@ export function useVault() {
       await commit({ ...current, ...next }, version)
       return true
     }),
+    // Advisor settings: banks, stage tasks, profile and the last backup time.
+    workspace: (change: (workspace: Workspace) => Workspace) => run(async version => {
+      const current = await open(version)
+      await commit({ ...current, workspace: change(current.workspace ?? {}) }, version)
+      return true
+    }),
     savePreferences: (preferences: Preferences) => run(async version => {
       const current = await open(version)
       await commit({ ...current, preferences }, version)
@@ -175,7 +182,7 @@ export function useVault() {
     replace: (next: VaultData) => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני הייבוא.')
       // A restore replaces clients, meetings and tasks too, even when the backup predates them.
-      await commit({ ...active.current, clients: [], meetings: [], tasks: [], proposals: [], ...next }, version)
+      await commit({ ...active.current, clients: [], meetings: [], tasks: [], proposals: [], workspace: undefined, ...next }, version)
       return true
     }),
     erase: () => run(async version => {

@@ -1,4 +1,5 @@
-import { CalendarPlus, ChevronLeft, MapPin, UserPlus } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, MapPin, ShieldAlert, UserPlus } from 'lucide-react'
+import { backupAge, backupDue } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import type { Vault } from '../storage/useVault'
 import { attention, localDate, meetingTypes, pipeline, stageLabels, taskGroup } from '../storage/crm'
@@ -48,8 +49,16 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
   const open = counts.reduce((sum, item) => sum + item.count, 0)
   const most = Math.max(1, ...counts.map(item => item.count))
 
+  const workspace = vault.data?.workspace
+  const age = backupAge(workspace)
   return (
     <>
+      {backupDue(workspace, crm.clients.length > 0) && <a className="panel backup-reminder" href="#settings">
+        <ShieldAlert size={20} aria-hidden="true" />
+        <span><strong>{age === undefined ? 'עדיין לא נוצר גיבוי' : `הגיבוי האחרון לפני ${age} ימים`}</strong>
+          <small>גיבוי מוצפן שבועי שומר על הלקוחות אם הטלפון מתקלקל או הולך לאיבוד.</small></span>
+        <ChevronLeft size={17} aria-hidden="true" />
+      </a>}
       <section className="section">
         <div className="section-heading"><h2>פגישות היום</h2><a href="#calendar">ליומן <ChevronLeft size={15} aria-hidden="true" /></a></div>
         {meetings.length === 0 ? <p className="panel quiet">אין פגישות היום.</p> :

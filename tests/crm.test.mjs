@@ -140,3 +140,32 @@ test('a calculator opened from a case starts from its amounts and combined incom
   assert.deepEqual(clientInput(client, ['income', 'commitments', 'payment']), { income: '21,000', commitments: '1,000' })
   assert.deepEqual(clientInput(blankClient('ריק', now), ['principal', 'income']), {})
 })
+
+test('advisor settings are validated in the vault and drive banks, stage tasks and the backup reminder', async () => {
+  const { bankList, stageTemplates, backupDue, backupAge, validWorkspace } = await import('../src/storage/workspace.ts')
+  const workspace = {
+    banks: ['בנק לאומי', 'בנק אחר'],
+    stageTasks: { mix: [{ title: 'לשלוח תמהיל ללקוח', days: 1 }] },
+    profile: { name: 'יועץ', phone: '050-0000000', email: 'a@b.co', logo: 'data:image/png;base64,iVBORw0KGgo=' },
+    lastBackup: now - 3 * 864e5,
+  }
+  assert.ok(validWorkspace(workspace))
+  assert.deepEqual(readVault({ version: 1, entries: [], workspace }).workspace, workspace)
+  assert.throws(() => readVault({ version: 1, entries: [], workspace: { banks: ['א', 'א'] } }))
+  assert.throws(() => readVault({ version: 1, entries: [], workspace: { stageTasks: { unknown: [] } } }))
+  assert.throws(() => readVault({ version: 1, entries: [], workspace: { stageTasks: { mix: [{ title: 'x', days: 400 }] } } }))
+  assert.throws(() => readVault({ version: 1, entries: [], workspace: { profile: { ...workspace.profile, logo: 'javascript:alert(1)' } } }))
+
+  assert.deepEqual(bankList(workspace), workspace.banks)
+  assert.equal(bankList({}).length, 5)
+  const client = blankClient('שרה', now)
+  const moved = moveStage({ clients: [client], meetings: [], tasks: [] }, client.id, 'mix', today, now, stageTemplates(workspace))
+  assert.deepEqual(moved.tasks.map(task => [task.title, task.due]), [['לשלוח תמהיל ללקוח', '2026-12-05']])
+  assert.equal(stageTemplates({}), stageTasks)
+
+  assert.equal(backupAge(workspace, now), 3)
+  assert.equal(backupDue(workspace, true, now), false)
+  assert.equal(backupDue({ lastBackup: now - 8 * 864e5 }, true, now), true)
+  assert.equal(backupDue({}, true, now), true)
+  assert.equal(backupDue({}, false, now), false)
+})

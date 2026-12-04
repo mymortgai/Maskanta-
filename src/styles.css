@@ -466,3 +466,25 @@ button:disabled { cursor: default; opacity: .65; }
 .case-tools { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .case-tools a { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; font-size: .88rem; font-weight: 700; color: inherit; }
 .case-tools .icon-tile { width: 32px; height: 32px; flex: none; }
+
+/* Settings */
+.settings-group { margin: 10px 4px -2px; font-size: .95rem; color: var(--muted); }
+.chip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-list li { display: inline-flex; align-items: center; gap: 2px; padding-inline: 12px 2px; min-height: 40px; border: 1px solid var(--line); border-radius: 99px; background: #f6f8fc; font-weight: 700; font-size: .9rem; }
+.chip-remove { display: grid; place-items: center; width: 36px; height: 36px; border: none; border-radius: 50%; background: transparent; color: var(--muted); }
+.chip-remove:hover:not(:disabled) { background: #fde8e8; color: #aa252d; }
+.inline-add { display: flex; align-items: end; gap: 8px; }
+.inline-add .calc-field { flex: 1; }
+.inline-add .pill { min-height: 46px; }
+.stage-editor { display: grid; gap: 10px; }
+.stage-task { display: grid; grid-template-columns: minmax(0, 1fr) 84px 44px; align-items: end; gap: 8px; }
+.logo-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.logo-field img, .logo-empty { width: 64px; height: 64px; border-radius: 12px; border: 1px solid var(--line); object-fit: contain; background: #fff; }
+.logo-empty { display: grid; place-items: center; color: var(--muted); font-size: .8rem; }
+.file-pick { cursor: pointer; }
+.file-pick:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; }
+.danger-zone { border-color: #f1c4c6; }
+.danger-zone h2 { color: #aa252d; margin-bottom: 8px; }
+.backup-reminder { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #704500; background: #fff7e6; border-color: #f3d9a4; }
+.backup-reminder span { flex: 1; display: grid; gap: 2px; }
+.backup-reminder small { color: #5c4510; }

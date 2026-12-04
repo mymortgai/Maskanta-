@@ -6,6 +6,7 @@ import {
   type Client, type Crm, type Meeting, type MeetingType,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked } from './crmShared'
+import { stageTemplates } from '../storage/workspace'
 
 function weekStart(date: string) {
   return addDays(date, -new Date(date + 'T12:00:00').getDay())
@@ -123,7 +124,7 @@ function MeetingCard({ vault, crm, meeting }: { vault: Vault; crm: Crm; meeting:
         ? logged(item, `סיכום ${meetingTypes[meeting.type]}: ${summary.trim()}`.slice(0, 500)) : item) }
       if (task.trim()) result = { ...result, tasks: [{ id: newId(), title: task.trim(), done: false, created: Date.now(),
         due: addDays(localDate(), 2), ...client && { clientId: client.id } }, ...result.tasks] }
-      if (client && advance && next) result = moveStage(result, client.id, next)
+      if (client && advance && next) result = moveStage(result, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace))
       return result
     })
     if (done) {

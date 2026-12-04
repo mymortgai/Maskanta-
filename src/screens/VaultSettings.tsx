@@ -1,5 +1,5 @@
 import { KeyRound, ShieldCheck } from 'lucide-react'
-import { Locked } from './crmShared'
+import { backupAge, backupDue } from '../storage/workspace'
 import { minPasscode } from '../storage/webVault'
 import { CalculatorCard } from './CalculatorSections'
 import { useRef, useState } from 'react'
@@ -10,12 +10,14 @@ import { writeFile } from '../storage/exportFile'
 import type { Vault } from '../storage/useVault'
 
 export function VaultSettings({ vault }: { vault: Vault }) {
-  return vault.data
-    ? <BackupActions vault={vault} data={vault.data} />
-    : <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
-        <p className="financing-hint">פתח את הנתונים כדי לנהל גיבוי ושחזור.</p>
-        <Locked vault={vault} />
-      </CalculatorCard>
+  return vault.data ? <BackupActions vault={vault} data={vault.data} /> : null
+}
+
+function lastBackupText(data: VaultData) {
+  const age = backupAge(data.workspace)
+  if (age === undefined) return 'עדיין לא נוצר גיבוי מוצפן.'
+  const when = new Date(data.workspace!.lastBackup!).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' })
+  return `גיבוי אחרון: ${when}${age === 0 ? ' (היום)' : ` (לפני ${age} ימים)`}`
 }
 
 export function PasscodeSettings({ vault }: { vault: Vault }) {
@@ -46,7 +48,6 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   const picker = useRef<HTMLInputElement>(null)
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState<VaultData>()
-  const [confirmation, setConfirmation] = useState<'export' | 'erase' | 'erase-final'>()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -69,7 +70,8 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   function makeBackup() {
     void perform(async () => {
       const encrypted = await encryptBackup(data, password)
-      if (await writeFile('Mashkanta-PRO-backup.json', encrypted)) {
+      if (await writeFile(`Mashkanta-PRO-backup-${new Date().toISOString().slice(0, 10)}.json`, encrypted)) {
+        await vault.workspace(workspace => ({ ...workspace, lastBackup: Date.now() }))
         setMessage('הגיבוי המוצפן נוצר.')
         setPassword('')
       }
@@ -94,7 +96,8 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   }
 
   return (
-    <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
+    <CalculatorCard title="גיבוי ושחזור" icon={ShieldCheck} color="mint" id="backup">
+      <p className={backupDue(data.workspace, true) ? 'calc-warning' : 'financing-hint'}><strong>{lastBackupText(data)}</strong></p>
       <p className="financing-hint">ללא גיבוי חיצוני, הלקוחות והנתונים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד.</p>
       {!cryptoAvailable && <p>גיבוי מוצפן זמין רק בדפדפן מעודכן ובחיבור מאובטח (https).</p>}
       {cryptoAvailable && <>
@@ -129,16 +132,46 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
           <button className="pill mix-action" disabled={disabled} onClick={() => setPending(undefined)}>ביטול ייבוא</button>
         </div>
       </div>}
+      {message && <p role="status">{message}</p>}
+      {(error || vault.error) && <p className="form-error" role="alert">{error || vault.error}</p>}
+    </CalculatorCard>
+  )
+}
+
+// Plain export and full erase, kept apart from the everyday backup.
+export function DangerZone({ vault }: { vault: Vault }) {
+  const data = vault.data
+  const [confirmation, setConfirmation] = useState<'export' | 'erase' | 'erase-final'>()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  if (!data) return null
+  const disabled = busy || vault.busy
+  const empty = !data.entries.length && !data.preferences && !data.clients?.length && !data.tasks?.length && !data.meetings?.length && !data.workspace
+
+  async function perform(operation: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await operation()
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'הפעולה לא הושלמה.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel danger-zone" aria-labelledby="danger-heading">
+      <h2 id="danger-heading">אזור סכנה</h2>
       <div className="entry-actions">
-        <button className="pill mix-action" disabled={disabled || (!data.entries.length && !data.preferences && !data.clients?.length && !data.tasks?.length && !data.meetings?.length) || Boolean(pending)}
-          onClick={() => setConfirmation('export')}>ייצוא לקובץ נתונים</button>
-        <button className="pill mix-action mix-remove" disabled={disabled || (!data.entries.length && !data.preferences && !data.clients?.length && !data.tasks?.length && !data.meetings?.length) || Boolean(pending)}
-          onClick={() => setConfirmation('erase')}>מחיקת כל הנתונים</button>
-        <button className="pill mix-action" disabled={disabled} onClick={vault.lock}>נעילת הנתונים</button>
+        <button className="pill mix-action" disabled={disabled || empty} onClick={() => setConfirmation('export')}>ייצוא לקובץ גלוי</button>
+        <button className="pill mix-action mix-remove" disabled={disabled || empty} onClick={() => setConfirmation('erase')}>מחיקת כל הנתונים</button>
       </div>
       {confirmation && <div className="saved-confirm">
-        <p>{confirmation === 'export' ? 'קובץ הנתונים יהיה גלוי לכל מי שיכול לפתוח אותו. אפשר לבחור גיבוי מוצפן לצורך שמירה פרטית.'
-          : confirmation === 'erase' ? 'למחוק את כל הלקוחות, היומן, המשימות, החישובים והגדרות החישוב? אפשר ליצור גיבוי לפני המחיקה.'
+        <p>{confirmation === 'export' ? 'קובץ הנתונים יהיה גלוי לכל מי שיכול לפתוח אותו. לשמירה פרטית עדיף גיבוי מוצפן.'
+          : confirmation === 'erase' ? 'למחוק את כל הלקוחות, היומן, המשימות, החישובים וההגדרות? אפשר ליצור גיבוי לפני המחיקה.'
             : 'אישור אחרון למחיקה מלאה של כל הנתונים מהמכשיר.'}</p>
         <div className="entry-actions">
           <button className="pill mix-action" disabled={disabled} onClick={() => {
@@ -159,7 +192,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
         </div>
       </div>}
       {message && <p role="status">{message}</p>}
-      {(error || vault.error) && <p className="form-error" role="alert">{error || vault.error}</p>}
-    </CalculatorCard>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </section>
   )
 }

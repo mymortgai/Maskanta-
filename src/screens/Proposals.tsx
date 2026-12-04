@@ -1,10 +1,11 @@
+import { bankList } from '../storage/workspace'
 import { useState, type FormEvent } from 'react'
 import { Check, Layers, Pencil, Send, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import { formatMoney } from '../calculations/display'
 import { summarizeMix } from '../calculations/mixInput'
 import {
-  banks, chooseOffer, daysLeft, localDate, logged, newId, proposalStatuses, receiveOffer, requestedMix, submitToBanks,
+  chooseOffer, daysLeft, localDate, logged, newId, proposalStatuses, receiveOffer, requestedMix, submitToBanks,
   type Client, type Crm, type Proposal,
 } from '../storage/crm'
 import { dayLabel } from './crmShared'
@@ -65,7 +66,7 @@ function Submit({ vault, client, offers }: { vault: Vault; client: Client; offer
       <h2>הגשה לבנקים</h2>
       <fieldset className="bank-picks">
         <legend className="visually-hidden">בנקים</legend>
-        {banks.map(bank => <label key={bank} className="mix-check">
+        {bankList(vault.data?.workspace).map(bank => <label key={bank} className="mix-check">
           <input type="checkbox" disabled={used.has(bank)} checked={used.has(bank) || picked.includes(bank)}
             onChange={event => setPicked(event.target.checked ? [...picked, bank] : picked.filter(item => item !== bank))} />
           {bank}{used.has(bank) && <small> · כבר הוגש</small>}

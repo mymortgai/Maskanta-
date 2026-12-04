@@ -43,7 +43,7 @@ try {
   await page.fill('form input[maxlength="160"]', 'משימת בדיקה')
   await page.click('form button[type=submit]')
   await page.waitForSelector('.task-row')
-  const unlocked = [client, `${client}/mixes`, `${client}/proposal/requested`, `${client}/calculator/annuity`, 'home', 'clients', 'calendar', 'tasks']
+  const unlocked = [client, `${client}/mixes`, `${client}/proposal/requested`, `${client}/calculator/annuity`, 'settings', 'home', 'clients', 'calendar', 'tasks']
   for (const [index, route] of [...unlocked, ...routes].entries()) {
     if (index === unlocked.length) await page.click('[aria-label="נעילת הנתונים"]')
     await go(route)

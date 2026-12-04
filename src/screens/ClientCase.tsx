@@ -8,6 +8,7 @@ import {
   type Borrower, type Client, type Crm, type Employment,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
+import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { Proposals } from './Proposals'
 
@@ -44,7 +45,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
           <StageChip stage={client.stage} />
           <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
           {next && <button className="pill mix-action" disabled={vault.busy}
-            onClick={() => void vault.crm(current => moveStage(current, client.id, next))}>
+            onClick={() => void vault.crm(current => moveStage(current, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
             מעבר ל{stageLabels[next]} <ChevronLeft size={15} aria-hidden="true" />
           </button>}
         </div>
