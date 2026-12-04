@@ -76,17 +76,32 @@ function readSaved(data: string): Snapshot {
   return { rate, directive }
 }
 
-type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'changed'
-type BankData = Snapshot & { limits?: Limits; state: CheckState; refresh: () => void }
-const BankContext = createContext<BankData>({ ...bundled, limits: limitsFor(bundled.directive), state: 'bundled', refresh: () => {} })
+type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'changed' | 'manual'
+type BankData = Snapshot & { limits?: Limits; state: CheckState; refresh: () => void; setRate: (value: number) => void }
+const BankContext = createContext<BankData>({ ...bundled, limits: limitsFor(bundled.directive), state: 'bundled', refresh: () => {}, setRate: () => {} })
+
+// In the web app the Bank of Israel pages cannot be read from the browser, so the advisor enters
+// the rate by hand. It is a public figure, kept in local storage outside the encrypted vault.
+const manualKey = 'mashkanta.bank-rate'
+function readManual(): Rate | undefined {
+  try {
+    const rate = JSON.parse(localStorage.getItem(manualKey) ?? 'null') as Rate | null
+    if (rate && Number.isFinite(rate.value) && rate.value >= 0 && rate.value < 100 && Number.isFinite(Date.parse(rate.checkedAt))) return rate
+  } catch {
+    // Fall back to the bundled rate.
+  }
+}
 
 export function useBankData() {
   return useContext(BankContext)
 }
 
 export function BankDataProvider({ children }: { children: ReactNode }) {
-  const [snapshot, setSnapshot] = useState(bundled)
-  const [state, setState] = useState<CheckState>('bundled')
+  const [snapshot, setSnapshot] = useState<Snapshot>(() => {
+    const manual = native ? undefined : readManual()
+    return manual && Date.parse(manual.checkedAt) > Date.parse(bundled.rate.checkedAt) ? { ...bundled, rate: manual } : bundled
+  })
+  const [state, setState] = useState<CheckState>(() => snapshot.rate === bundled.rate ? 'bundled' : 'manual')
   const latest = useRef(bundled)
   const initialized = useRef(false)
   const running = useRef(false)
@@ -142,7 +157,13 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
     }
   }, [check])
 
-  return <BankContext.Provider value={{ ...snapshot, state, limits: limitsFor(snapshot.directive), refresh: () => void check(true) }}>
+  return <BankContext.Provider value={{ ...snapshot, state, limits: limitsFor(snapshot.directive), refresh: () => void check(true),
+    setRate: value => {
+      const rate = { value, checkedAt: new Date().toISOString() }
+      try { localStorage.setItem(manualKey, JSON.stringify(rate)) } catch { /* kept for this session */ }
+      setSnapshot(previous => ({ ...previous, rate }))
+      setState('manual')
+    } }}>
     {children}
   </BankContext.Provider>
 }

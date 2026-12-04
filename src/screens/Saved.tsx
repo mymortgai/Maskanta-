@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Bookmark, LockKeyhole } from 'lucide-react'
+import { Bookmark } from 'lucide-react'
 import { calculators } from '../catalog'
 import type { Entry } from '../storage/cases'
 import type { Vault } from '../storage/useVault'
-import { native } from '../storage/device'
+import { Locked } from './crmShared'
 
 function entryLabel(data: Entry['data']) {
   if (data.kind === 'mix') return 'תמהיל'
@@ -14,17 +14,11 @@ export function Saved({ vault, openEntry }: { vault: Vault; openEntry: (entry: E
   return (
     <>
       <h1>חישובים שמורים</h1>
-      <p className="intro">{native ? 'חישובים ותמהילים מוצפנים במכשיר.' : 'בתצוגת HTML החישובים נשמרים עד סגירת הדף.'}</p>
+      <p className="intro">חישובים ותמהילים מוצפנים במכשיר.</p>
       {vault.data
         ? <OpenVault vault={vault} entries={vault.data.entries} openEntry={openEntry} />
-        : <section className="panel empty">
-            <span className="icon-tile blue"><LockKeyhole size={24} /></span>
-            <h2>{native ? 'הנתונים נעולים' : 'חישובים שמורים'}</h2>
-            <button className="pill mix-action" disabled={vault.busy} onClick={() => void vault.unlock()}>
-              {native ? 'פתיחה באמצעות אימות המכשיר' : 'פתיחה'}
-            </button>
-          </section>}
-      {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
+        : <Locked vault={vault} />}
+      {vault.data && vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </>
   )
 }

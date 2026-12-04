@@ -3,13 +3,18 @@ import { blankVault, readVault, type Entry, type EntryData, type VaultData } fro
 import type { Preferences } from './preferences'
 import { deviceVault, native } from './device'
 import { newId, type Crm } from './crm.ts'
+import { createKey, eraseVault, openVault, persistStorage, vaultExists, writeVault, type WebKey } from './webVault.ts'
+
+const autoLockMinutes = 5
 
 export function useVault() {
   const [data, setData] = useState<VaultData>()
   const [lockedVersion, setLockedVersion] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const memory = useRef(blankVault)
+  const webKey = useRef<WebKey | undefined>(undefined)
+  // Web app: whether this browser already holds an encrypted vault (undefined while checking).
+  const [exists, setExists] = useState<boolean>()
   const active = useRef<VaultData | undefined>(undefined)
   const lockVersion = useRef(0)
   const inFlight = useRef(false)
@@ -20,10 +25,24 @@ export function useVault() {
   }, [])
 
   const close = useCallback(() => {
+    webKey.current = undefined
     lockVersion.current++
     update(undefined)
     setLockedVersion(lockVersion.current)
   }, [update])
+
+  useEffect(() => {
+    if (native) return
+    void vaultExists().then(setExists, () => setExists(false))
+    // Locks the web vault when the app has been in the background for a few minutes.
+    let hiddenAt = 0
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt > autoLockMinutes * 60_000 && active.current) close()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [close])
 
   useEffect(() => {
     if (!native) return
@@ -54,12 +73,10 @@ export function useVault() {
 
   async function open(version: number) {
     if (active.current) return active.current
-    let next = memory.current
-    if (native) {
-      await deviceVault.unlock()
-      const result = await deviceVault.read()
-      next = result.data ? readVault(JSON.parse(result.data)) : blankVault
-    }
+    if (!native) throw new Error('יש להזין את קוד הנעילה.')
+    await deviceVault.unlock()
+    const result = await deviceVault.read()
+    const next = result.data ? readVault(JSON.parse(result.data)) : blankVault
     checkVersion(version)
     update(next)
     return next
@@ -69,7 +86,8 @@ export function useVault() {
     checkVersion(version)
     readVault(next)
     if (native) await deviceVault.write({ data: JSON.stringify(next) })
-    else memory.current = next
+    else if (webKey.current) await writeVault(webKey.current, next)
+    else throw new Error('יש להזין את קוד הנעילה.')
     checkVersion(version)
     update(next)
   }
@@ -115,6 +133,41 @@ export function useVault() {
       return true
     }),
     unlock: () => run(open),
+    // Web app only: whether a vault exists here, and opening or creating it with the passcode.
+    exists,
+    unlockWith: (passcode: string) => run(async version => {
+      const { key, value } = await openVault(passcode)
+      const next = readVault(value)
+      checkVersion(version)
+      webKey.current = key
+      update(next)
+      return true
+    }),
+    create: (passcode: string) => run(async version => {
+      const key = await createKey(passcode)
+      await writeVault(key, blankVault)
+      checkVersion(version)
+      webKey.current = key
+      setExists(true)
+      update(blankVault)
+      void persistStorage()
+      return true
+    }),
+    changePasscode: (passcode: string) => run(async version => {
+      if (!active.current) throw new Error('יש לפתוח את הנתונים לפני החלפת הקוד.')
+      const key = await createKey(passcode)
+      await writeVault(key, active.current)
+      checkVersion(version)
+      webKey.current = key
+      return true
+    }),
+    // Forgotten passcode: removes the encrypted data from this browser so a new vault can be created.
+    reset: () => run(async () => {
+      await eraseVault()
+      close()
+      setExists(false)
+      return true
+    }),
     lock: () => {
       close()
       if (native) void deviceVault.lock().catch(() => setError('לא ניתן לנעול את מסד הנתונים.'))
@@ -128,7 +181,7 @@ export function useVault() {
     erase: () => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני המחיקה.')
       if (native) await deviceVault.clear()
-      else memory.current = blankVault
+      else if (webKey.current) await writeVault(webKey.current, blankVault)
       checkVersion(version)
       update(blankVault)
       return true

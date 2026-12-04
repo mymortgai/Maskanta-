@@ -26,6 +26,7 @@ export function SaveEntry({ vault, data }: { vault: Vault; data: EntryData }) {
       {editing ? <form className="calc-form" onSubmit={save}>
         <label className="calc-field">שם החישוב<input value={title} maxLength={80}
           onChange={event => setTitle(event.target.value)} required /></label>
+        {!native && !vault.data && <p>כדי לשמור יש לפתוח קודם את הנתונים עם קוד הנעילה (במסך „היום”).</p>}
         {vault.data ? <label className="calc-field">שיוך לתיק לקוח
           <select value={clientId} onChange={event => setClientId(event.target.value)}>
             <option value="">ללא לקוח</option>
@@ -38,7 +39,6 @@ export function SaveEntry({ vault, data }: { vault: Vault; data: EntryData }) {
         </div>
       </form> : <button className="pill mix-action" type="button" onClick={() => { setSaved(false); setEditing(true) }}>שמירה</button>}
       {saved && <p role="status">החישוב נשמר. <a href={clientId ? `#client/${clientId}` : '#saved'}>{clientId ? 'לתיק הלקוח' : 'לחישובים השמורים'}</a></p>}
-      {!native && <p>בתצוגת HTML נשמרים תרגולים בזיכרון עד סגירת הדף.</p>}
       {editing && vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </section>
   )

@@ -1,0 +1,40 @@
+import { readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { defineConfig, type Plugin } from 'vite'
+
+// Writes dist/sw.js with every built file precached, so the installed app opens offline.
+// The cache name changes with each build, which lets the app offer the new version.
+function serviceWorker(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'mashkanta-service-worker',
+    apply: 'build',
+    configResolved(config) { outDir = config.build.outDir },
+    closeBundle() {
+      const files: string[] = []
+      const walk = (folder: string) => readdirSync(folder).forEach(name => {
+        const path = join(folder, name)
+        if (statSync(path).isDirectory()) walk(path)
+        else if (!/\.(map|html)$/.test(name) && name !== 'sw.js' && name !== 'LICENSE') files.push(relative(outDir, path).replaceAll('\\', '/'))
+      })
+      walk(outDir)
+      const version = `mashkanta-${Date.now().toString(36)}`
+      writeFileSync(join(outDir, 'sw.js'), `const cache = ${JSON.stringify(version)}
+const files = ${JSON.stringify(['./', ...files.map(file => './' + file)])}
+self.addEventListener('install', event => event.waitUntil(caches.open(cache).then(store => store.addAll(files))))
+self.addEventListener('activate', event => event.waitUntil(caches.keys()
+  .then(keys => Promise.all(keys.filter(key => key !== cache).map(key => caches.delete(key)))).then(() => self.clients.claim())))
+self.addEventListener('message', event => { if (event.data === 'update') self.skipWaiting() })
+self.addEventListener('fetch', event => {
+  const request = event.request
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
+  const page = request.mode === 'navigate'
+  event.respondWith(caches.open(cache).then(store => store.match(page ? './' : request, { ignoreVary: true })
+    .then(found => found ?? fetch(request))))
+})
+`)
+    },
+  }
+}
+
+export default defineConfig({ base: './', build: { target: ['chrome83', 'safari15'] }, plugins: [serviceWorker()] })

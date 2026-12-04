@@ -5,6 +5,7 @@ import { CalculatorDetails, CalculatorLibrary, type RecentCalculation } from './
 import { Settings } from './screens/Workspace'
 import { Saved } from './screens/Saved'
 import { useVault } from './storage/useVault'
+import { native } from './storage/device'
 import type { Entry, EntryData } from './storage/cases'
 import { Mixes } from './screens/Mixes'
 import { defaultTrack } from './screens/MixTracks'
@@ -76,6 +77,13 @@ export function App() {
   const historical = route.startsWith('history/')
   const example = route === 'example/financing'
   const item = calculators.find(calculator => route === `${historical ? 'history' : example ? 'example' : 'calculator'}/${calculator.id}`)
+
+  const [update, setUpdate] = useState<() => void>()
+  useEffect(() => {
+    const listener = (event: Event) => setUpdate(() => (event as CustomEvent<() => void>).detail)
+    window.addEventListener('app-update', listener)
+    return () => window.removeEventListener('app-update', listener)
+  }, [])
 
   useEffect(() => {
     function navigate() {
@@ -170,12 +178,18 @@ export function App() {
           </a>
           <div className="header-actions">
             {vault.data && <button className="icon-button" onClick={vault.lock} aria-label="נעילת הנתונים"><LockKeyholeOpen size={21} /></button>}
-            {!vault.data && <button className="icon-button" onClick={() => void vault.unlock()} disabled={vault.busy} aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></button>}
+            {!vault.data && (native
+              ? <button className="icon-button" onClick={() => void vault.unlock()} disabled={vault.busy} aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></button>
+              : <a className="icon-button" href="#home" aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></a>)}
             <a href="#settings" className="icon-button" aria-label="הגדרות"
               aria-current={route === 'settings' ? 'page' : undefined}><SettingsIcon size={22} /></a>
           </div>
         </div>
       </header>
+      {update && <div className="update-bar frame" role="status">
+        <span>גרסה חדשה זמינה.</span>
+        <button className="pill mix-action" onClick={update}>עדכון עכשיו</button>
+      </div>}
       <main className="frame main" ref={main} tabIndex={-1}>
         {(item || route === 'mixes' || route === 'saved') && <a className="back" href="#calculators"><ArrowRight size={17} /> לכלים</a>}
         {route === 'settings' && <a className="back" href="#home"><ArrowRight size={17} /> להיום</a>}

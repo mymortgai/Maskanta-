@@ -1,4 +1,6 @@
+import { useState, type FormEvent } from 'react'
 import { LockKeyhole } from 'lucide-react'
+import { minPasscode } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { native } from '../storage/device'
 import { stageLabels, stages, type Client, type Crm, type Stage } from '../storage/crm'
@@ -10,16 +12,66 @@ export function crmOf(vault: Vault): Crm | undefined {
 }
 
 export function Locked({ vault }: { vault: Vault }) {
+  if (!native) return <PasscodeLock vault={vault} />
   return (
     <section className="panel empty">
       <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>
       <h2>הנתונים נעולים</h2>
-      <p>{native ? 'הלקוחות, היומן והמשימות מוצפנים במכשיר.' : 'בתצוגת HTML הנתונים נשמרים עד סגירת הדף.'}</p>
+      <p>הלקוחות, היומן והמשימות מוצפנים במכשיר.</p>
       <button className="pill mix-action locked-open" disabled={vault.busy} onClick={() => void vault.unlock()}>
-        {native ? 'פתיחה באמצעות אימות המכשיר' : 'פתיחה'}
+        פתיחה באמצעות אימות המכשיר
       </button>
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </section>
+  )
+}
+
+function PasscodeLock({ vault }: { vault: Vault }) {
+  const [passcode, setPasscode] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [forgot, setForgot] = useState(false)
+  const creating = vault.exists === false
+  const mismatch = creating && confirm.length > 0 && confirm !== passcode
+  const ready = passcode.length >= minPasscode && (!creating || confirm === passcode)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!ready) return
+    if (await (creating ? vault.create(passcode) : vault.unlockWith(passcode))) {
+      setPasscode('')
+      setConfirm('')
+    }
+  }
+
+  if (vault.exists === undefined) return <p className="panel quiet" role="status">טוען…</p>
+  return (
+    <form className="panel lock-form" onSubmit={submit}>
+      <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>
+      <h2>{creating ? 'יצירת קוד נעילה' : 'הנתונים נעולים'}</h2>
+      <p>{creating
+        ? `הלקוחות, היומן והמשימות יישמרו מוצפנים בדפדפן הזה בלבד. בחר קוד של ${minPasscode} תווים לפחות. בלי הקוד אי אפשר לשחזר את הנתונים, אלא מגיבוי.`
+        : 'הזן את קוד הנעילה כדי לפתוח את הנתונים.'}</p>
+      <label className="calc-field">קוד נעילה
+        <input type="password" inputMode={/^\d*$/.test(passcode) ? 'numeric' : 'text'} autoComplete={creating ? 'new-password' : 'current-password'}
+          value={passcode} maxLength={128} onChange={event => setPasscode(event.target.value)} />
+      </label>
+      {creating && <label className="calc-field">אימות הקוד
+        <input type="password" inputMode={/^\d*$/.test(passcode) ? 'numeric' : 'text'} autoComplete="new-password"
+          value={confirm} maxLength={128} aria-invalid={mismatch} onChange={event => setConfirm(event.target.value)} />
+      </label>}
+      {mismatch && <p className="form-error">הקודים אינם זהים.</p>}
+      <button className="calculate-button" type="submit" disabled={vault.busy || !ready}>
+        {vault.busy ? 'פותח…' : creating ? 'יצירה ופתיחה' : 'פתיחה'}
+      </button>
+      {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
+      {!creating && (forgot ? <div className="saved-confirm">
+        <p>בלי הקוד אי אפשר לפענח את הנתונים. אפשר למחוק אותם מהדפדפן הזה, ליצור קוד חדש ולשחזר מגיבוי בהגדרות.</p>
+        <div className="entry-actions">
+          <button type="button" className="pill mix-action mix-remove" disabled={vault.busy} onClick={() => void vault.reset()}>מחיקת הנתונים מהדפדפן</button>
+          <button type="button" className="pill mix-action" onClick={() => setForgot(false)}>ביטול</button>
+        </div>
+      </div> : <button type="button" className="pill mix-action quiet-link" onClick={() => setForgot(true)}>שכחתי את הקוד</button>)}
+    </form>
   )
 }
 

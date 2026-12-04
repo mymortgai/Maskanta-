@@ -18,8 +18,18 @@ let failures = 0
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   // Unlocked screens: open the in-memory vault and add a client with a meeting and a task.
-  await page.goto('http://localhost:4174/#clients/new')
-  await page.click('[aria-label="פתיחת הנתונים"]')
+  // A fresh browser: the lock screen asks to create a passcode, which opens the encrypted vault.
+  await page.goto('http://localhost:4174/#home')
+  await page.addScriptTag({ content: axeSource })
+  const lockScreen = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })).violations.map(item => item.id))
+  failures += lockScreen.length
+  console.log(lockScreen.length ? `✗ lock screen ${lockScreen.join(', ')}` : '✓ lock screen')
+  await page.fill('.lock-form input[autocomplete="new-password"] >> nth=0', '123456')
+  await page.fill('.lock-form input[autocomplete="new-password"] >> nth=1', '123456')
+  await page.click('.lock-form button[type=submit]')
+  await page.waitForSelector('.quick-actions + .section')
+  await page.evaluate(() => { window.location.hash = 'clients/new' })
+  await page.waitForSelector('.new-client')
   await page.fill('input[maxlength="80"]', 'לקוח בדיקה')
   await page.click('button[type=submit]')
   await page.waitForURL(/#client\//)

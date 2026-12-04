@@ -431,3 +431,10 @@ button:disabled { cursor: default; opacity: .65; }
 .compare-table td.best { color: var(--teal); font-weight: 700; }
 .target-save { width: 100%; }
 .case-section > * { min-width: 0; }
+
+/* Web app: passcode lock and update notice */
+.lock-form { display: grid; gap: 12px; text-align: start; }
+.lock-form .icon-tile { margin-bottom: 2px; }
+.lock-form p { line-height: 1.55; }
+.quiet-link { justify-self: start; border-color: transparent; color: var(--teal); min-height: 44px; }
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 14px; background: #e2f6f2; border-radius: 13px; color: #185d57; font-weight: 700; }

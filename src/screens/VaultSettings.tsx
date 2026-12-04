@@ -1,4 +1,6 @@
-import { ShieldCheck } from 'lucide-react'
+import { KeyRound, ShieldCheck } from 'lucide-react'
+import { Locked } from './crmShared'
+import { minPasscode } from '../storage/webVault'
 import { CalculatorCard } from './CalculatorSections'
 import { useRef, useState } from 'react'
 import { decryptBackup, encryptBackup } from '../storage/backup'
@@ -11,11 +13,33 @@ export function VaultSettings({ vault }: { vault: Vault }) {
   return vault.data
     ? <BackupActions vault={vault} data={vault.data} />
     : <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
-        <p className="financing-hint">{native ? 'פתח את הנתונים באמצעות אימות המכשיר לניהול גיבוי.' : 'פתח את הנתונים לניהול גיבוי.'}</p>
-        <button className="pill mix-action" disabled={vault.busy}
-          onClick={() => void vault.unlock()}>{native ? 'פתיחה באמצעות אימות המכשיר' : 'פתיחת תיקי תרגול'}</button>
-        {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
+        <p className="financing-hint">פתח את הנתונים כדי לנהל גיבוי ושחזור.</p>
+        <Locked vault={vault} />
       </CalculatorCard>
+}
+
+export function PasscodeSettings({ vault }: { vault: Vault }) {
+  const [passcode, setPasscode] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [done, setDone] = useState(false)
+  if (native || !vault.data) return null
+  const ready = passcode.length >= minPasscode && passcode === confirm
+  return (
+    <CalculatorCard title="קוד נעילה" icon={KeyRound} color="blue">
+      <p className="financing-hint">הנתונים ננעלים אחרי 5 דקות שהאפליקציה ברקע, ובלחיצה על המנעול בכותרת.</p>
+      <form className="calc-form" onSubmit={async event => {
+        event.preventDefault()
+        if (ready && await vault.changePasscode(passcode)) { setPasscode(''); setConfirm(''); setDone(true) }
+      }}>
+        <label className="calc-field">קוד חדש<input type="password" autoComplete="new-password" value={passcode} maxLength={128}
+          onChange={event => { setDone(false); setPasscode(event.target.value) }} /></label>
+        <label className="calc-field">אימות הקוד<input type="password" autoComplete="new-password" value={confirm} maxLength={128}
+          onChange={event => setConfirm(event.target.value)} /></label>
+        <button className="pill mix-action" type="submit" disabled={vault.busy || !ready}>החלפת קוד</button>
+        {done && <p role="status" className="financing-hint">הקוד הוחלף.</p>}
+      </form>
+    </CalculatorCard>
+  )
 }
 
 function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
@@ -72,7 +96,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   return (
     <CalculatorCard title="פרטיות וגיבוי" icon={ShieldCheck} color="mint">
       <p className="financing-hint">ללא גיבוי חיצוני, הלקוחות והנתונים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד.</p>
-      {!cryptoAvailable && <p>גיבוי מוצפן זמין באפליקציית Android או בדפדפן שתומך בהצפנה בתצוגה זו.</p>}
+      {!cryptoAvailable && <p>גיבוי מוצפן זמין רק בדפדפן מעודכן ובחיבור מאובטח (https).</p>}
       {cryptoAvailable && <>
         <label className="calc-field">סיסמת גיבוי
           <input type="password" autoComplete="off" maxLength={256} value={password} dir="ltr"

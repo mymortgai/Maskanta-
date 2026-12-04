@@ -17,7 +17,7 @@ function decode(value: string) {
 }
 
 function getCrypto() {
-  if (!globalThis.crypto?.subtle) throw new Error('הצפנת גיבוי זמינה באפליקציית Android או בסביבת דפדפן מאובטחת.')
+  if (!globalThis.crypto?.subtle) throw new Error('הצפנה זמינה רק בדפדפן מעודכן ובחיבור מאובטח (https).')
   return globalThis.crypto
 }
 
