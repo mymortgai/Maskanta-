@@ -20,8 +20,8 @@ const encode = (bytes: Uint8Array) => {
 }
 const decode = (text: string) => Uint8Array.from(atob(text), character => character.charCodeAt(0))
 
-function request<T>(operation: (store: IDBObjectStore) => IDBRequest<T>, mode: IDBTransactionMode, name = store) {
-  return new Promise<T>((resolve, reject) => {
+function openDatabase() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
     const opening = indexedDB.open(database, 2)
     opening.onupgradeneeded = () => {
       const db = opening.result
@@ -29,13 +29,33 @@ function request<T>(operation: (store: IDBObjectStore) => IDBRequest<T>, mode: I
       if (!db.objectStoreNames.contains(fileStore)) db.createObjectStore(fileStore)
     }
     opening.onerror = () => reject(new Error('אחסון הדפדפן אינו זמין. ייתכן שמצב גלישה פרטית פעיל.'))
-    opening.onsuccess = () => {
-      const db = opening.result
-      const transaction = db.transaction(name, mode)
-      const pending = operation(transaction.objectStore(name))
-      transaction.oncomplete = () => { db.close(); resolve(pending.result) }
-      transaction.onerror = transaction.onabort = () => { db.close(); reject(new Error('שמירת הנתונים בדפדפן נכשלה.')) }
-    }
+    opening.onsuccess = () => resolve(opening.result)
+  })
+}
+
+async function transact<T>(names: string | string[], mode: IDBTransactionMode, queue: (tx: IDBTransaction) => () => T) {
+  const db = await openDatabase()
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(names, mode)
+      tx.onabort = () => reject(tx.error ?? new Error('שמירת הנתונים בדפדפן נכשלה.'))
+      try {
+        const result = queue(tx)
+        tx.oncomplete = () => resolve(result())
+      } catch (error) {
+        tx.abort()
+        reject(error)
+      }
+    })
+  } finally {
+    db.close()
+  }
+}
+
+function request<T>(operation: (store: IDBObjectStore) => IDBRequest<T>, mode: IDBTransactionMode, name = store) {
+  return transact(name, mode, tx => {
+    const pending = operation(tx.objectStore(name))
+    return () => pending.result
   })
 }
 
@@ -60,10 +80,14 @@ export async function createKey(passcode: string): Promise<WebKey> {
   return { key: await derive(passcode, salt, passcodeIterations), salt: encode(salt), iterations: passcodeIterations }
 }
 
-export async function writeVault(key: WebKey, value: unknown) {
+async function encryptVault(key: WebKey, value: unknown): Promise<Stored> {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key.key, encoder.encode(JSON.stringify(value)))
-  await writeStored({ format: 'mashkanta-web-vault-v1', salt: key.salt, iv: encode(iv), data: encode(new Uint8Array(data)), iterations: key.iterations })
+  return { format: 'mashkanta-web-vault-v1', salt: key.salt, iv: encode(iv), data: encode(new Uint8Array(data)), iterations: key.iterations }
+}
+
+export async function writeVault(key: WebKey, value: unknown) {
+  await writeStored(await encryptVault(key, value))
 }
 
 export async function openVault(passcode: string): Promise<{ key: WebKey; value: unknown }> {
@@ -81,19 +105,44 @@ export async function openVault(passcode: string): Promise<{ key: WebKey; value:
 }
 
 export async function eraseVault() {
-  await request(items => items.delete(recordKey), 'readwrite')
-  await eraseFiles()
+  await transact([store, fileStore], 'readwrite', tx => {
+    tx.objectStore(store).delete(recordKey)
+    tx.objectStore(fileStore).clear()
+    return () => undefined
+  })
 }
 
 // Attached files (bank offer PDFs), each encrypted on its own under the vault key.
 type StoredFile = { iv: ArrayBuffer; data: ArrayBuffer }
 export const maxAttachment = 10 * 1024 * 1024
 
-export async function writeAttachment(key: WebKey, id: string, bytes: Uint8Array<ArrayBuffer>) {
+async function encryptAttachment(key: WebKey, id: string, bytes: Uint8Array<ArrayBuffer>): Promise<StoredFile> {
   if (bytes.length > maxAttachment) throw new RangeError('הקובץ גדול מ־10MB.')
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(id) }, key.key, bytes)
-  await request(items => items.put({ iv: iv.buffer, data } satisfies StoredFile, id), 'readwrite', fileStore)
+  return { iv: iv.buffer, data }
+}
+
+export async function writeAttachment(key: WebKey, id: string, bytes: Uint8Array<ArrayBuffer>) {
+  const encrypted = await encryptAttachment(key, id, bytes)
+  await request(items => items.put(encrypted, id), 'readwrite', fileStore)
+}
+
+// Prepare ciphertext before starting the transaction, since IndexedDB may close it while awaiting crypto.
+export async function replaceWebVault(
+  key: WebKey, value: unknown, files: Iterable<readonly [string, Uint8Array<ArrayBuffer>]>, checkSession: () => void,
+) {
+  const encryptedVault = await encryptVault(key, value)
+  const encryptedFiles = new Map<string, StoredFile>()
+  for (const [id, bytes] of files) encryptedFiles.set(id, await encryptAttachment(key, id, bytes))
+  await transact([store, fileStore], 'readwrite', tx => {
+    checkSession()
+    const attachments = tx.objectStore(fileStore)
+    attachments.clear()
+    for (const [id, encrypted] of encryptedFiles) attachments.put(encrypted, id)
+    tx.objectStore(store).put(encryptedVault, recordKey)
+    return () => undefined
+  })
 }
 
 export async function readAttachment(key: WebKey, id: string) {
@@ -108,10 +157,6 @@ export async function deleteAttachment(id: string) {
 
 export async function attachmentIds() {
   return (await request(items => items.getAllKeys(), 'readonly', fileStore)).map(String)
-}
-
-export async function eraseFiles() {
-  await request(items => items.clear(), 'readwrite', fileStore)
 }
 
 // Asks the browser not to evict the data under storage pressure (granted automatically for installed apps on most browsers).

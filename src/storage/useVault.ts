@@ -5,7 +5,7 @@ import { deviceVault, native } from './device'
 import { attachmentsInUse, logged, newId, type Crm } from './crm.ts'
 import type { Workspace } from './workspace.ts'
 import {
-  attachmentIds, createKey, deleteAttachment, eraseFiles, eraseVault, openVault, persistStorage, readAttachment, vaultExists,
+  attachmentIds, createKey, deleteAttachment, eraseVault, openVault, persistStorage, readAttachment, replaceWebVault, vaultExists,
   writeAttachment, writeVault, type WebKey,
 } from './webVault.ts'
 import type { BackupFiles } from './backup.ts'
@@ -198,13 +198,15 @@ export function useVault() {
       return true
     }),
     changePasscode: (passcode: string) => run(async version => {
-      if (!active.current) throw new Error('יש לפתוח את הנתונים לפני החלפת הקוד.')
-      const key = await createKey(passcode)
-      // Attached files are re-encrypted under the new key before the vault switches to it.
+      const current = active.current
       const old = webKey.current
-      const ids = old ? attachmentsInUse({ proposals: active.current.proposals ?? [] }) : new Set<string>()
-      for (const id of ids) await writeAttachment(key, id, await readAttachment(old!, id))
-      await writeVault(key, active.current)
+      if (!current || !old) throw new Error('יש לפתוח את הנתונים לפני החלפת הקוד.')
+      const key = await createKey(passcode)
+      const files = new Map<string, Uint8Array<ArrayBuffer>>()
+      for (const id of attachmentsInUse({ proposals: current.proposals ?? [] })) {
+        files.set(id, await readAttachment(old, id))
+      }
+      await replaceWebVault(key, current, files, () => checkVersion(version))
       checkVersion(version)
       webKey.current = key
       return true
@@ -221,21 +223,32 @@ export function useVault() {
       if (native) void deviceVault.lock().catch(() => setError('לא ניתן לנעול את מסד הנתונים.'))
     },
     replace: (next: VaultData, files: BackupFiles = {}) => run(async version => {
-      if (!active.current) throw new Error('יש לפתוח את הנתונים לפני הייבוא.')
-      if (!native && webKey.current) {
-        await eraseFiles()
-        for (const [id, bytes] of Object.entries(files)) await writeAttachment(webKey.current, id, bytes)
-      }
+      const current = active.current
+      if (!current) throw new Error('יש לפתוח את הנתונים לפני הייבוא.')
       // A restore replaces clients, meetings and tasks too, even when the backup predates them.
-      await commit({ ...active.current, clients: [], meetings: [], tasks: [], proposals: [], workspace: undefined, ...next }, version)
+      const restored = { ...current, clients: [], meetings: [], tasks: [], proposals: [], workspace: undefined, ...next }
+      if (native) await commit(restored, version)
+      else {
+        const key = webKey.current
+        if (!key) throw new Error('יש להזין את קוד הנעילה.')
+        readVault(restored)
+        const ids = attachmentsInUse({ proposals: restored.proposals ?? [] })
+        const attachments = new Map<string, Uint8Array<ArrayBuffer>>()
+        for (const id of ids) {
+          if (!Object.hasOwn(files, id)) throw new Error('חסר קובץ מצורף בגיבוי.')
+          attachments.set(id, files[id])
+        }
+        await replaceWebVault(key, restored, attachments, () => checkVersion(version))
+        checkVersion(version)
+        update(restored)
+      }
       return true
     }),
     erase: () => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני המחיקה.')
       if (native) await deviceVault.clear()
       else if (webKey.current) {
-        await writeVault(webKey.current, blankVault)
-        await eraseFiles()
+        await replaceWebVault(webKey.current, blankVault, [], () => checkVersion(version))
       }
       checkVersion(version)
       update(blankVault)
