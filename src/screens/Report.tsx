@@ -1,0 +1,135 @@
+import { useEffect, useState } from 'react'
+import { ArrowRight, Printer } from 'lucide-react'
+import type { Vault } from '../storage/useVault'
+import { formatMoney } from '../calculations/display'
+import { caseReport, type ReportColumn } from '../calculations/report'
+import { crmOf, dayLabel, Locked } from './crmShared'
+
+const percent = (value: number) => `${value.toLocaleString('he-IL', { maximumFractionDigits: 2 })}%`
+const money = (value: number) => formatMoney(value, 0)
+const metrics = [
+  ['החזר חודשי ראשון', 'first'], ['החזר חודשי מרבי', 'peak'], ['סך תשלומים', 'total'], ['סך ריבית והצמדה', 'interest'], ['החזר לכל ₪', 'perShekel'],
+] as const
+
+// A printable report for the client: the advisor's details, the requested mix and the offers.
+// Saving it as PDF goes through the browser's print dialog, so nothing leaves the device.
+export function Report({ vault, clientId }: { vault: Vault; clientId: string }) {
+  const crm = crmOf(vault)
+  const client = crm?.clients.find(item => item.id === clientId)
+  const [note, setNote] = useState('')
+  const [showOffers, setShowOffers] = useState(true)
+
+  useEffect(() => {
+    if (!client) return
+    const previous = document.title
+    document.title = `דוח משכנתא · ${client.name}`
+    return () => { document.title = previous }
+  }, [client])
+
+  const back = <a className="back" href={`#client/${clientId}/mixes`}><ArrowRight size={17} aria-hidden="true" /> לתיק הלקוח</a>
+  if (!crm) return <>{back}<h1>דוח ללקוח</h1><Locked vault={vault} /></>
+  if (!client) return <>{back}<h1>דוח ללקוח</h1><p className="panel quiet">התיק לא נמצא.</p></>
+  const report = caseReport(client, crm)
+  const profile = vault.data?.workspace?.profile
+  const today = new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
+  const empty = !report.requested && report.offers.length === 0
+
+  return (
+    <>
+      <div className="no-print">
+        {back}
+        <header className="page-header">
+          <h1>דוח ללקוח</h1>
+          <p>בהדפסה בוחרים „שמירה כ־PDF”, ואת הקובץ שולחים ללקוח בוואטסאפ או במייל. הדוח לא נשמר באפליקציה.</p>
+        </header>
+        <section className="panel calc-form report-options">
+          <label className="calc-field">הערה ללקוח (רשות)
+            <textarea value={note} maxLength={1200} rows={3} onChange={event => setNote(event.target.value)} />
+          </label>
+          {report.offers.length > 0 && <label className="mix-check">
+            <input type="checkbox" checked={showOffers} onChange={event => setShowOffers(event.target.checked)} />השוואת הצעות הבנקים
+          </label>}
+          {!profile?.name && <p className="financing-hint">אפשר להוסיף שם, טלפון ולוגו בהגדרות ← פרופיל יועץ.</p>}
+          <button type="button" className="calculate-button" disabled={empty} onClick={() => window.print()}>
+            <Printer size={18} aria-hidden="true" /> הדפסה / שמירה כ־PDF
+          </button>
+          {empty && <p className="calc-warning">אין עדיין תמהיל שלם או הצעה שהתקבלה. בנה תמהיל מבוקש בתיק.</p>}
+        </section>
+        <h2 className="report-preview-title">תצוגה מקדימה</h2>
+      </div>
+      <article className="report-sheet" aria-label="הדוח">
+        <header className="report-head">
+          <div>
+            <p className="report-kind">סיכום תמהיל משכנתא</p>
+            <h2>{client.name}</h2>
+            <p>{today}</p>
+          </div>
+          <div className="report-advisor">
+            {profile?.logo && <img src={profile.logo} alt="" />}
+            {profile?.name && <strong>{profile.name}</strong>}
+            {profile?.phone && <bdi>{profile.phone}</bdi>}
+            {profile?.email && <bdi>{profile.email}</bdi>}
+          </div>
+        </header>
+
+        {(client.price || client.loan) && <section>
+          <h3>נתוני העסקה</h3>
+          <dl className="report-facts">
+            {client.price && <div><dt>שווי הנכס</dt><dd><bdi>{money(Number(client.price))}</bdi></dd></div>}
+            {client.loan && <div><dt>סכום ההלוואה</dt><dd><bdi>{money(Number(client.loan))}</bdi></dd></div>}
+            {report.ltv !== undefined && <div><dt>שיעור מימון</dt><dd><bdi>{percent(report.ltv)}</bdi></dd></div>}
+          </dl>
+        </section>}
+
+        {report.requested && <section>
+          <h3>התמהיל המבוקש</h3>
+          <table className="report-table">
+            <thead><tr><th scope="col">מסלול</th><th scope="col">סכום</th><th scope="col">חלק</th><th scope="col">ריבית</th><th scope="col">תקופה</th><th scope="col">החזר</th></tr></thead>
+            <tbody>{report.requested.tracks.map((track, index) => <tr key={index}>
+              <th scope="row">{track.type}</th><td><bdi>{money(track.amount)}</bdi></td><td><bdi>{percent(track.share)}</bdi></td>
+              <td><bdi>{percent(track.rate)}</bdi></td><td><bdi>{track.months / 12 % 1 ? `${track.months} ח׳` : `${track.months / 12} שנים`}</bdi></td><td>{track.repayment}</td>
+            </tr>)}</tbody>
+          </table>
+          <dl className="report-facts">
+            <div><dt>החזר חודשי ראשון</dt><dd><bdi>{money(report.requested.summary.first)}</bdi></dd></div>
+            <div><dt>החזר חודשי מרבי</dt><dd><bdi>{money(report.requested.summary.peak)}</bdi></dd></div>
+            <div><dt>סך תשלומים</dt><dd><bdi>{money(report.requested.summary.total)}</bdi></dd></div>
+          </dl>
+        </section>}
+
+        {showOffers && report.offers.length > 0 && <Offers offers={report.offers} />}
+
+        {note.trim() && <section><h3>הערות</h3><p className="report-note">{note.trim()}</p></section>}
+
+        <footer className="report-foot">
+          <p>החישוב הוא סימולציה בתרחיש בסיס{report.requested ? ` (מדד שנתי ${percent(report.requested.index)}, ריביות ללא שינוי)` : ''}, לפני עמלות וביטוחים. הוא אינו הצעה או אישור בנקאי, והתנאים הסופיים נקבעים בבנק.</p>
+        </footer>
+      </article>
+    </>
+  )
+}
+
+function Offers({ offers }: { offers: ReportColumn[] }) {
+  return (
+    <section>
+      <h3>השוואת הצעות הבנקים</h3>
+      <table className="report-table">
+        <thead><tr><th scope="col">נתון</th>{offers.map(offer => <th scope="col" key={offer.id}>{offer.bank}{offer.chosen && ' ✓'}</th>)}</tr></thead>
+        <tbody>
+          {metrics.map(([label, key]) => {
+            const best = Math.min(...offers.map(offer => offer.summary[key]))
+            return <tr key={key}><th scope="row">{label}</th>{offers.map(offer => (
+              <td key={offer.id} className={offers.length > 1 && offer.summary[key] === best ? 'best' : undefined}>
+                <bdi>{key === 'perShekel' ? offer.summary[key].toFixed(2) : money(offer.summary[key])}</bdi>
+              </td>
+            ))}</tr>
+          })}
+          {offers.some(offer => offer.validUntil) && <tr><th scope="row">בתוקף עד</th>{offers.map(offer => (
+            <td key={offer.id}>{offer.validUntil ? dayLabel(offer.validUntil, { day: 'numeric', month: 'numeric', year: '2-digit' }) : '—'}</td>
+          ))}</tr>}
+        </tbody>
+      </table>
+      {offers.some(offer => offer.chosen) && <p className="report-small">✓ ההצעה שנבחרה.</p>}
+    </section>
+  )
+}

@@ -1,6 +1,6 @@
 import { bankList } from '../storage/workspace'
 import { useState, type FormEvent } from 'react'
-import { Check, Layers, Pencil, Send, Trash2 } from 'lucide-react'
+import { Check, FileText, Layers, Pencil, Send, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import { formatMoney } from '../calculations/display'
 import { summarizeMix } from '../calculations/mixInput'
@@ -29,6 +29,8 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
       <Submit vault={vault} client={client} offers={offers} />
       {offers.map(offer => <OfferCard key={offer.id} vault={vault} client={client} offer={offer} />)}
       <Comparison requested={requested} offers={offers} />
+      {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
+        ? <a className="pill mix-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
     </div>
   )
 }

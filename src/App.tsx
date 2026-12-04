@@ -15,6 +15,7 @@ import { ClientCase } from './screens/ClientCase'
 import { Calendar } from './screens/Calendar'
 import { Tasks } from './screens/Tasks'
 import { proposalTarget } from './screens/Proposals'
+import { Report } from './screens/Report'
 import { crmOf, Locked } from './screens/crmShared'
 import { stages, type Stage } from './storage/crm'
 
@@ -155,6 +156,7 @@ export function App() {
   let screen: ReactNode = <Today vault={vault} />
   if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
     stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
+  else if (section === 'client' && param && extra === 'report') screen = <Report vault={vault} clientId={param} />
   else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
   else if (section === 'client' && param) screen = <ClientCase key={route} vault={vault} id={param} openEntry={openEntry}
     initialSection={extra === 'mixes' ? 'work' : undefined} />

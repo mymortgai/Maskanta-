@@ -169,3 +169,19 @@ test('advisor settings are validated in the vault and drive banks, stage tasks a
   assert.equal(backupDue({}, true, now), true)
   assert.equal(backupDue({}, false, now), false)
 })
+
+test('the client report lists the requested tracks and only offers that were received', async () => {
+  const { caseReport } = await import('../src/calculations/report.ts')
+  const { submitToBanks, receiveOffer, chooseOffer } = await import('../src/storage/crm.ts')
+  const client = { ...blankClient('נועה', now), price: '1000000', loan: '600000' }
+  const requested = { id: 'r', clientId: client.id, bank: '', status: 'received', notes: '', mix, updated: now }
+  let crm = submitToBanks({ clients: [client], meetings: [], tasks: [], proposals: [requested] }, client.id, ['בנק לאומי', 'בנק ירושלים'], today, now)
+  assert.equal(caseReport(client, crm).offers.length, 0)
+  const leumi = crm.proposals.find(item => item.bank === 'בנק לאומי')
+  crm = chooseOffer(receiveOffer(crm, leumi.id, '2026-12-20', today, now), leumi.id, today, now)
+  const report = caseReport(client, crm)
+  assert.equal(report.ltv, 60)
+  assert.deepEqual(report.requested.tracks, [{ type: 'קל״צ · קבועה לא צמודה', amount: 600000, share: 100, rate: 4.5, months: 240, repayment: 'שפיצר' }])
+  assert.deepEqual(report.offers.map(offer => [offer.bank, offer.chosen, offer.validUntil]), [['בנק לאומי', true, '2026-12-20']])
+  assert.equal(caseReport({ ...client, id: 'other' }, crm).requested, undefined)
+})
