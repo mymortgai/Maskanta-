@@ -16,7 +16,18 @@
 
 ### פרסום (Hosting)
 
-`npm run build` יוצר את התיקייה `dist`, שאפשר להעלות לכל אחסון סטטי עם https. בתהליך `.github/workflows/pages.yml` כל דחיפה ל־`main` מפרסמת את `dist` ל־GitHub Pages. זה דורש **Settings → Pages → Source: GitHub Actions**, ובארגון בתוכנית החינמית גם מאגר ציבורי. חלופות חינמיות למאגר פרטי: Cloudflare Pages או Netlify, עם פקודת בנייה `npm run build` ותיקיית פלט `dist`. בכל המקרים נתוני הלקוחות לא נמצאים בשרת, רק קוד האפליקציה.
+האפליקציה מתפרסמת ב־**Cloudflare Pages**, והמאגר נשאר פרטי. הגדרה חד־פעמית:
+
+1. נרשמים ב־[dash.cloudflare.com](https://dash.cloudflare.com/sign-up) (חינם).
+2. **Workers & Pages → Create → Pages → Connect to Git**, מתחברים ל־GitHub ונותנים גישה למאגר `mymortgai/Maskanta-` בלבד.
+3. בהגדרות הבנייה:
+   - Production branch: `main`
+   - Framework preset: `None`
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+4. **Save and Deploy.** בסיום מתקבלת כתובת בסגנון `https://<שם>.pages.dev`.
+
+כל דחיפה ל־`main` מפרסמת גרסה חדשה, וכל ענף אחר מקבל כתובת תצוגה נפרדת. גרסת Node נקבעת ב־`.node-version`, וכותרות האבטחה (CSP, חסימת הטמעה במסגרת) ב־`public/_headers`. נתוני הלקוחות לא נמצאים בשרת, רק קוד האפליקציה. חלופה: Netlify עם אותן הגדרות. `.github/workflows/pages.yml` מיועד ל־GitHub Pages, למקרה שהמאגר יהפוך ציבורי.
 
 ## כלי עבודה ליועץ (0.24.0)
 

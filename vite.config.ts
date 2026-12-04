@@ -15,7 +15,7 @@ function serviceWorker(): Plugin {
       const walk = (folder: string) => readdirSync(folder).forEach(name => {
         const path = join(folder, name)
         if (statSync(path).isDirectory()) walk(path)
-        else if (!/\.(map|html)$/.test(name) && name !== 'sw.js' && name !== 'LICENSE') files.push(relative(outDir, path).replaceAll('\\', '/'))
+        else if (!/\.(map|html)$/.test(name) && name !== 'sw.js' && name !== 'LICENSE' && !name.startsWith('_')) files.push(relative(outDir, path).replaceAll('\\', '/'))
       })
       walk(outDir)
       const version = `mashkanta-${Date.now().toString(36)}`
