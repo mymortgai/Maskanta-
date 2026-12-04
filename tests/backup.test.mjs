@@ -46,3 +46,18 @@ test('stored limits require a source and date and validate percentages and terms
     assert.throws(() => readVault({ ...configured, preferences: { digits: 2, limits: { ...limits, ...change } } }))
   }
 })
+
+test('attached offer files travel encrypted in the backup and are bound to their id', async () => {
+  const { openBackup } = await import('../src/storage/backup.ts')
+  const id = 'a'.repeat(32)
+  const pdf = new TextEncoder().encode('%PDF-1.4 הצעת בנק לדוגמה')
+  const file = await encryptBackup(vault, password, { [id]: pdf })
+  assert.ok(!file.includes('PDF-1.4'))
+  const opened = await openBackup(file, password)
+  assert.deepEqual(opened.data, vault)
+  assert.deepEqual([...opened.files[id]], [...pdf])
+  const moved = JSON.parse(file)
+  moved.files[0].id = 'b'.repeat(32)
+  await assert.rejects(() => openBackup(JSON.stringify(moved), password))
+  assert.deepEqual((await openBackup(await encryptBackup(vault, password), password)).files, {})
+})

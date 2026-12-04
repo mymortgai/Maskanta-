@@ -534,3 +534,11 @@ button:disabled { cursor: default; opacity: .65; }
 .doc-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
 .doc-list .mix-check { flex: 1; min-height: 48px; }
 .doc-list small { color: var(--muted); }
+
+/* Offer PDF */
+.offer-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 8px; }
+.offer-file-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: #f6f8fc; font: inherit; color: inherit; text-align: start; }
+.offer-file-open span { display: grid; min-width: 0; }
+.offer-file-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+.offer-file-open small { color: var(--muted); font-size: .78rem; }
+.file-pick { display: inline-flex; align-items: center; gap: 6px; }

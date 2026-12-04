@@ -80,8 +80,11 @@ export type Proposal = {
   validUntil?: string
   notes: string
   mix?: ProposalMix
+  // The bank's offer document, kept encrypted apart from the vault.
+  file?: Attachment
   updated: number
 }
+export type Attachment = { id: string; name: string; size: number; added: number }
 export type Crm = { clients: Client[]; meetings: Meeting[]; tasks: Task[]; proposals: Proposal[] }
 
 export const maxBorrowers = 4
@@ -157,6 +160,11 @@ export function moveStage(crm: Crm, clientId: string, stage: Stage, today = loca
     clients: crm.clients.map(item => item.id === clientId ? logged({ ...item, stage }, `מעבר לשלב: ${stageLabels[stage]}`, now) : item),
     tasks: [...tasks, ...crm.tasks],
   }
+}
+
+// The attachment ids the data still refers to; any other stored file can be removed.
+export function attachmentsInUse(crm: Pick<Crm, 'proposals'>) {
+  return new Set(crm.proposals.flatMap(item => item.file ? [item.file.id] : []))
 }
 
 export function requestedMix(crm: Crm, clientId: string) {
@@ -311,7 +319,9 @@ function unique(items: { id: string }[]) {
 function isProposal(value: unknown, validMix: (mix: unknown) => boolean) {
   return record(value) && id(value.id) && id(value.clientId) && text(value.bank, 60) &&
     Object.hasOwn(proposalStatuses, String(value.status)) && optional(value.sent, date) && optional(value.received, date) &&
-    optional(value.validUntil, date) && text(value.notes, 2000) && time(value.updated) && optional(value.mix, validMix)
+    optional(value.validUntil, date) && text(value.notes, 2000) && time(value.updated) && optional(value.mix, validMix) &&
+    optional(value.file, file => record(file) && typeof file.id === 'string' && /^[a-f0-9]{16,64}$/.test(file.id) && text(file.name, 120) &&
+      typeof file.size === 'number' && Number.isInteger(file.size) && file.size > 0 && time(file.added))
 }
 
 export function validCrm(value: Record<string, unknown>, validMix: (mix: unknown) => boolean = () => false) {

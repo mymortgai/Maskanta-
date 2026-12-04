@@ -1,6 +1,8 @@
 import { bankList } from '../storage/workspace'
 import { useState, type FormEvent } from 'react'
-import { Check, FileText, Layers, Pencil, Send, Trash2 } from 'lucide-react'
+import { Check, FileText, Layers, Paperclip, Pencil, Send, Trash2, X } from 'lucide-react'
+import { native } from '../storage/device'
+import { maxAttachment } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { formatMoney } from '../calculations/display'
 import { summarizeMix } from '../calculations/mixInput'
@@ -110,6 +112,7 @@ function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; off
       {left !== undefined && offer.status !== 'declined' && left <= 3 &&
         <p className="calc-warning">{left < 0 ? 'תוקף ההצעה פג.' : left === 0 ? 'ההצעה בתוקף עד היום.' : `נותרו ${left} ימים לתוקף ההצעה.`}</p>}
       {offer.status !== 'waiting' && offer.mix && <MixFacts mix={offer.mix} summary={summary} />}
+      {!native && <OfferFile vault={vault} offer={offer} />}
       {receiving ? <form className="calc-form" onSubmit={async event => {
         event.preventDefault()
         if (await vault.crm(crm => receiveOffer(crm, offer.id, validUntil || undefined))) window.location.hash = editor(client, offer.id).slice(1)
@@ -203,4 +206,50 @@ export function proposalTarget(vault: Vault, client: Client, crm: Crm, id: strin
       }),
     },
   }
+}
+
+const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`
+
+// The bank's offer document: attached as PDF, stored encrypted in this browser, opened on demand.
+function OfferFile({ vault, offer }: { vault: Vault; offer: Proposal }) {
+  const [problem, setProblem] = useState('')
+  const picker = (label: string) => <label className="pill mix-action file-pick">
+    <Paperclip size={15} aria-hidden="true" />{label}
+    <input type="file" accept="application/pdf,.pdf" className="visually-hidden" disabled={vault.busy} onChange={event => {
+      const file = event.target.files?.[0]
+      event.target.value = ''
+      setProblem('')
+      if (!file) return
+      if (file.size > maxAttachment) return setProblem('הקובץ גדול מ־10MB.')
+      void file.arrayBuffer().then(buffer => vault.attachOffer(offer.id, file.name, new Uint8Array(buffer)))
+    }} />
+  </label>
+
+  async function open() {
+    if (!offer.file) return
+    const bytes = await vault.readFile(offer.file.id)
+    if (!bytes) return
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = offer.file.name
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  return (
+    <div className="offer-file">
+      {offer.file ? <>
+        <button type="button" className="offer-file-open" disabled={vault.busy} onClick={() => void open()}>
+          <FileText size={18} aria-hidden="true" />
+          <span><strong>{offer.file.name}</strong><small>{size(offer.file.size)} · צורף {new Date(offer.file.added).toLocaleDateString('he-IL')}</small></span>
+        </button>
+        {picker('החלפה')}
+        <button type="button" className="icon-button quiet-button" aria-label={`הסרת הקובץ של ${offer.bank}`} disabled={vault.busy}
+          onClick={() => void vault.crm(crm => ({ ...crm, proposals: crm.proposals.map(item => item.id === offer.id ? { ...item, file: undefined, updated: Date.now() } : item) }))}>
+          <X size={17} aria-hidden="true" /></button>
+      </> : picker('צירוף PDF מהבנק')}
+      {problem && <p className="form-error" role="alert">{problem}</p>}
+    </div>
+  )
 }

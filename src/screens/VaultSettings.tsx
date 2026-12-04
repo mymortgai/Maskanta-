@@ -3,8 +3,8 @@ import { backupAge, backupDue } from '../storage/workspace'
 import { minPasscode } from '../storage/webVault'
 import { CalculatorCard } from './CalculatorSections'
 import { useRef, useState } from 'react'
-import { decryptBackup, encryptBackup } from '../storage/backup'
-import { maxFileSize, type VaultData } from '../storage/cases'
+import { encryptBackup, maxBackupSize, openBackup, type BackupFiles } from '../storage/backup'
+import type { VaultData } from '../storage/cases'
 import { deviceVault, native } from '../storage/device'
 import { writeFile } from '../storage/exportFile'
 import type { Vault } from '../storage/useVault'
@@ -47,7 +47,7 @@ export function PasscodeSettings({ vault }: { vault: Vault }) {
 function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   const picker = useRef<HTMLInputElement>(null)
   const [password, setPassword] = useState('')
-  const [pending, setPending] = useState<VaultData>()
+  const [pending, setPending] = useState<{ data: VaultData; files: BackupFiles }>()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -69,7 +69,9 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
 
   function makeBackup() {
     void perform(async () => {
-      const encrypted = await encryptBackup(data, password)
+      const files = await vault.files()
+      if (!files) return
+      const encrypted = await encryptBackup(data, password, files)
       if (await writeFile(`Mashkanta-PRO-backup-${new Date().toISOString().slice(0, 10)}.json`, encrypted)) {
         await vault.workspace(workspace => ({ ...workspace, lastBackup: Date.now() }))
         setMessage('הגיבוי המוצפן נוצר.')
@@ -79,7 +81,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   }
 
   async function stageImport(content: string) {
-    const backup = await decryptBackup(content, password)
+    const backup = await openBackup(content, password)
     setPending(backup)
     setPassword('')
   }
@@ -115,16 +117,16 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
           const file = event.target.files?.[0]
           event.target.value = ''
           if (file) void perform(async () => {
-            if (file.size > maxFileSize) throw new Error('קובץ הגיבוי גדול מדי.')
+            if (file.size > maxBackupSize) throw new Error('קובץ הגיבוי גדול מדי.')
             await stageImport(await file.text())
           })
         }} />}
       </>}
       {pending && <div className="saved-confirm">
-        <p>בגיבוי נמצאו {pending.clients?.length ?? 0} לקוחות ו־{pending.entries.length} חישובים. ייבוא יחליף את כל הנתונים הנוכחיים ({data.clients?.length ?? 0} לקוחות, {data.entries.length} חישובים).</p>
+        <p>בגיבוי נמצאו {pending.data.clients?.length ?? 0} לקוחות, {pending.data.entries.length} חישובים ו־{Object.keys(pending.files).length} קובצי הצעות. ייבוא יחליף את כל הנתונים הנוכחיים ({data.clients?.length ?? 0} לקוחות, {data.entries.length} חישובים).</p>
         <div className="entry-actions">
           <button className="pill mix-action" disabled={disabled} onClick={() => void perform(async () => {
-            if (await vault.replace(pending)) {
+            if (await vault.replace(pending.data, pending.files)) {
               setPending(undefined)
               setMessage('הגיבוי שוחזר.')
             }

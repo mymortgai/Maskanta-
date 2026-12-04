@@ -2,9 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { blankVault, readVault, type Entry, type EntryData, type VaultData } from './cases'
 import type { Preferences } from './preferences'
 import { deviceVault, native } from './device'
-import { newId, type Crm } from './crm.ts'
+import { attachmentsInUse, logged, newId, type Crm } from './crm.ts'
 import type { Workspace } from './workspace.ts'
-import { createKey, eraseVault, openVault, persistStorage, vaultExists, writeVault, type WebKey } from './webVault.ts'
+import {
+  attachmentIds, createKey, deleteAttachment, eraseFiles, eraseVault, openVault, persistStorage, readAttachment, vaultExists,
+  writeAttachment, writeVault, type WebKey,
+} from './webVault.ts'
+import type { BackupFiles } from './backup.ts'
 
 const autoLockMinutes = 5
 
@@ -93,6 +97,12 @@ export function useVault() {
     update(next)
   }
 
+  // Removes stored files that no offer refers to any more (after an offer or a case is deleted).
+  async function pruneFiles(crm: Pick<Crm, 'proposals'>) {
+    const used = attachmentsInUse(crm)
+    for (const id of await attachmentIds()) if (!used.has(id)) await deleteAttachment(id)
+  }
+
   function save(title: string, entryData: EntryData, clientId?: string) {
     return run(async version => {
       const current = await open(version)
@@ -126,7 +136,34 @@ export function useVault() {
       const current = await open(version)
       const next = change({ clients: current.clients ?? [], meetings: current.meetings ?? [], tasks: current.tasks ?? [], proposals: current.proposals ?? [] })
       await commit({ ...current, ...next }, version)
+      if (!native) await pruneFiles(next)
       return true
+    }),
+    // Web app: attaches the bank's PDF to an offer, encrypted under the vault key.
+    attachOffer: (proposalId: string, name: string, bytes: Uint8Array<ArrayBuffer>) => run(async version => {
+      const current = await open(version)
+      if (native || !webKey.current) throw new Error('יש לפתוח את הנתונים.')
+      if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('יש לבחור קובץ PDF.')
+      const proposal = current.proposals?.find(item => item.id === proposalId)
+      if (!proposal) throw new Error('ההצעה לא נמצאה.')
+      const file = { id: newId(), name: name.slice(0, 120) || 'offer.pdf', size: bytes.length, added: Date.now() }
+      await writeAttachment(webKey.current, file.id, bytes)
+      const proposals = (current.proposals ?? []).map(item => item.id === proposalId ? { ...item, file, updated: Date.now() } : item)
+      const clients = (current.clients ?? []).map(item => item.id === proposal.clientId ? logged(item, `צורף קובץ הצעה · ${proposal.bank}`) : item)
+      await commit({ ...current, proposals, clients }, version)
+      await pruneFiles({ proposals })
+      return true
+    }),
+    readFile: (id: string) => run(async () => {
+      if (!webKey.current) throw new Error('יש לפתוח את הנתונים.')
+      return readAttachment(webKey.current, id)
+    }),
+    // Every attached file, decrypted, for an encrypted backup.
+    files: () => run(async () => {
+      if (native || !webKey.current) return {} as BackupFiles
+      const files: BackupFiles = {}
+      for (const id of attachmentsInUse({ proposals: active.current?.proposals ?? [] })) files[id] = await readAttachment(webKey.current, id)
+      return files
     }),
     // Advisor settings: banks, stage tasks, profile and the last backup time.
     workspace: (change: (workspace: Workspace) => Workspace) => run(async version => {
@@ -163,6 +200,10 @@ export function useVault() {
     changePasscode: (passcode: string) => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני החלפת הקוד.')
       const key = await createKey(passcode)
+      // Attached files are re-encrypted under the new key before the vault switches to it.
+      const old = webKey.current
+      const ids = old ? attachmentsInUse({ proposals: active.current.proposals ?? [] }) : new Set<string>()
+      for (const id of ids) await writeAttachment(key, id, await readAttachment(old!, id))
       await writeVault(key, active.current)
       checkVersion(version)
       webKey.current = key
@@ -179,8 +220,12 @@ export function useVault() {
       close()
       if (native) void deviceVault.lock().catch(() => setError('לא ניתן לנעול את מסד הנתונים.'))
     },
-    replace: (next: VaultData) => run(async version => {
+    replace: (next: VaultData, files: BackupFiles = {}) => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני הייבוא.')
+      if (!native && webKey.current) {
+        await eraseFiles()
+        for (const [id, bytes] of Object.entries(files)) await writeAttachment(webKey.current, id, bytes)
+      }
       // A restore replaces clients, meetings and tasks too, even when the backup predates them.
       await commit({ ...active.current, clients: [], meetings: [], tasks: [], proposals: [], workspace: undefined, ...next }, version)
       return true
@@ -188,7 +233,10 @@ export function useVault() {
     erase: () => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני המחיקה.')
       if (native) await deviceVault.clear()
-      else if (webKey.current) await writeVault(webKey.current, blankVault)
+      else if (webKey.current) {
+        await writeVault(webKey.current, blankVault)
+        await eraseFiles()
+      }
       checkVersion(version)
       update(blankVault)
       return true

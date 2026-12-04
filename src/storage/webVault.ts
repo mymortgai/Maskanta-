@@ -4,6 +4,7 @@
 
 const database = 'mashkanta-pro'
 const store = 'vault'
+const fileStore = 'files'
 const recordKey = 'main'
 export const passcodeIterations = 600_000
 export const minPasscode = 6
@@ -19,15 +20,19 @@ const encode = (bytes: Uint8Array) => {
 }
 const decode = (text: string) => Uint8Array.from(atob(text), character => character.charCodeAt(0))
 
-function request<T>(operation: (store: IDBObjectStore) => IDBRequest<T>, mode: IDBTransactionMode) {
+function request<T>(operation: (store: IDBObjectStore) => IDBRequest<T>, mode: IDBTransactionMode, name = store) {
   return new Promise<T>((resolve, reject) => {
-    const opening = indexedDB.open(database, 1)
-    opening.onupgradeneeded = () => opening.result.createObjectStore(store)
+    const opening = indexedDB.open(database, 2)
+    opening.onupgradeneeded = () => {
+      const db = opening.result
+      if (!db.objectStoreNames.contains(store)) db.createObjectStore(store)
+      if (!db.objectStoreNames.contains(fileStore)) db.createObjectStore(fileStore)
+    }
     opening.onerror = () => reject(new Error('אחסון הדפדפן אינו זמין. ייתכן שמצב גלישה פרטית פעיל.'))
     opening.onsuccess = () => {
       const db = opening.result
-      const transaction = db.transaction(store, mode)
-      const pending = operation(transaction.objectStore(store))
+      const transaction = db.transaction(name, mode)
+      const pending = operation(transaction.objectStore(name))
       transaction.oncomplete = () => { db.close(); resolve(pending.result) }
       transaction.onerror = transaction.onabort = () => { db.close(); reject(new Error('שמירת הנתונים בדפדפן נכשלה.')) }
     }
@@ -77,6 +82,36 @@ export async function openVault(passcode: string): Promise<{ key: WebKey; value:
 
 export async function eraseVault() {
   await request(items => items.delete(recordKey), 'readwrite')
+  await eraseFiles()
+}
+
+// Attached files (bank offer PDFs), each encrypted on its own under the vault key.
+type StoredFile = { iv: ArrayBuffer; data: ArrayBuffer }
+export const maxAttachment = 10 * 1024 * 1024
+
+export async function writeAttachment(key: WebKey, id: string, bytes: Uint8Array<ArrayBuffer>) {
+  if (bytes.length > maxAttachment) throw new RangeError('הקובץ גדול מ־10MB.')
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(id) }, key.key, bytes)
+  await request(items => items.put({ iv: iv.buffer, data } satisfies StoredFile, id), 'readwrite', fileStore)
+}
+
+export async function readAttachment(key: WebKey, id: string) {
+  const stored = await request<StoredFile | undefined>(items => items.get(id), 'readonly', fileStore)
+  if (!stored) throw new Error('הקובץ לא נמצא בדפדפן הזה.')
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(stored.iv), additionalData: encoder.encode(id) }, key.key, stored.data))
+}
+
+export async function deleteAttachment(id: string) {
+  await request(items => items.delete(id), 'readwrite', fileStore)
+}
+
+export async function attachmentIds() {
+  return (await request(items => items.getAllKeys(), 'readonly', fileStore)).map(String)
+}
+
+export async function eraseFiles() {
+  await request(items => items.clear(), 'readwrite', fileStore)
 }
 
 // Asks the browser not to evict the data under storage pressure (granted automatically for installed apps on most browsers).
