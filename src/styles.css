@@ -332,6 +332,16 @@ button:disabled { cursor: default; opacity: .65; }
 .quick-action { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 700; color: var(--teal); }
 .today-header p { color: var(--muted); margin-top: 4px; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px 4px; }
+.today-primary { padding-inline: 15px; margin: 0; color: #fff; }
+.overview-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
+.overview-disclosure > summary::-webkit-details-marker { display: none; }
+.overview-disclosure > summary svg { color: var(--teal); flex: none; }
+.overview-disclosure[open] > summary svg { transform: rotate(180deg); }
+.overview-disclosure > .pipeline { padding-inline: 0; }
+.next-step { border-inline-start: 4px solid var(--teal); }
+.next-step .next-step-label { color: inherit; font-weight: 700; overflow-wrap: anywhere; }
+.next-step summary { color: var(--teal); }
+.next-step .late { color: #a6232d; }
 .quiet, .quiet-text { color: var(--muted); }
 .quiet-text { margin-block: 4px 8px; }
 .calc-field textarea {

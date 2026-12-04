@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarPlus, ChevronLeft, MessageCircle, Phone, Plus, Trash2 } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
+import { ArrowRight, CalendarPlus, ChevronDown, ChevronLeft, MessageCircle, Phone, Plus, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
@@ -56,7 +56,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
         ))}
       </div>
       {section === 'overview' && <Overview vault={vault} client={client} crm={crm} />}
-      {section === 'data' && <Details key={client.updated} vault={vault} client={client} />}
+      {section === 'data' && <Details key={client.id} vault={vault} client={client} />}
       {section === 'work' && <><Proposals vault={vault} client={client} crm={crm} /><Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} /></>}
       {section === 'documents' && <Documents vault={vault} client={client} />}
       {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
@@ -71,6 +71,7 @@ function update(vault: Vault, id: string, change: (client: Client) => Client) {
 }
 
 function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: Crm }) {
+  const stepEditor = useRef<HTMLDetailsElement>(null)
   const [step, setStep] = useState(client.nextStep)
   const [date, setDate] = useState(client.nextDate ?? '')
   const [notes, setNotes] = useState(client.notes)
@@ -81,21 +82,35 @@ function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: C
 
   async function saveStep(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await update(vault, client.id, item => logged({ ...item, nextStep: step.trim(), nextDate: date || undefined },
-      step.trim() ? `צעד הבא: ${step.trim()}` : 'הצעד הבא נוקה'))
+    if (await update(vault, client.id, item => logged({ ...item, nextStep: step.trim(), nextDate: date || undefined },
+      step.trim() ? `צעד הבא: ${step.trim()}` : 'הצעד הבא נוקה'))) {
+      if (stepEditor.current) {
+        stepEditor.current.open = false
+        stepEditor.current.querySelector('summary')?.focus()
+      }
+    }
   }
 
   return (
     <div className="case-section">
-      <form className="panel calc-form" onSubmit={saveStep}>
-        <h2>הצעד הבא</h2>
-        <div className="mix-fields">
-          <label className="calc-field">מה עושים<input value={step} maxLength={160} onChange={event => setStep(event.target.value)} /></label>
-          <label className="calc-field">עד מתי<input type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
-        </div>
-        <button className="pill mix-action" type="submit"
-          disabled={vault.busy || (step.trim() === client.nextStep && (date || undefined) === client.nextDate)}>עדכון</button>
-      </form>
+      <section className="panel next-step" aria-labelledby="case-next-step">
+        <h2 id="case-next-step">הצעד הבא</h2>
+        {client.nextStep && <p className="next-step-label">{client.nextStep}</p>}
+        {client.nextDate && <p className={client.nextDate < today ? 'late' : 'quiet-text'}>
+          {client.nextDate < today ? 'באיחור · ' : 'יעד · '}{dayLabel(client.nextDate)}
+        </p>}
+        <details className="overview-disclosure" ref={stepEditor}>
+          <summary><strong>{client.nextStep ? 'עריכת הצעד' : 'הגדרת צעד הבא'}</strong><ChevronDown size={17} aria-hidden="true" /></summary>
+          <form className="calc-form" onSubmit={saveStep}>
+            <div className="mix-fields">
+              <label className="calc-field">מה עושים<input value={step} maxLength={160} onChange={event => setStep(event.target.value)} /></label>
+              <label className="calc-field">עד מתי<input type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
+            </div>
+            <button className="calculate-button" type="submit"
+              disabled={vault.busy || (step.trim() === client.nextStep && (date || undefined) === client.nextDate)}>שמירת הצעד</button>
+          </form>
+        </details>
+      </section>
       <dl className="panel case-facts">
         <div><dt>סכום הלוואה</dt><dd><bdi>{money(client.loan) || '—'}</bdi></dd></div>
         <div><dt>מחיר הרכישה</dt><dd><bdi>{money(client.price) || '—'}</bdi></dd></div>
@@ -114,11 +129,14 @@ function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: C
         {tasks.length === 0 ? <p className="quiet-text">אין משימות פתוחות.</p> :
           <ul className="row-list">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} showClient={false} />)}</ul>}
       </section>
-      <section className="panel calc-form">
-        <label className="calc-field">הערות<textarea value={notes} maxLength={4000} rows={4} onChange={event => setNotes(event.target.value)} /></label>
-        <button className="pill mix-action" disabled={vault.busy || notes === client.notes}
-          onClick={() => void update(vault, client.id, item => ({ ...item, notes, updated: Date.now() }))}>שמירת הערות</button>
-      </section>
+      <details className="panel overview-disclosure">
+        <summary><strong>הערות לתיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
+        <div className="calc-form">
+          <label className="calc-field">הערות<textarea value={notes} maxLength={4000} rows={4} onChange={event => setNotes(event.target.value)} /></label>
+          <button className="pill mix-action" disabled={vault.busy || notes === client.notes}
+            onClick={() => void update(vault, client.id, item => ({ ...item, notes, updated: Date.now() }))}>שמירת הערות</button>
+        </div>
+      </details>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronLeft, MapPin, ShieldAlert, UserPlus } from 'lucide-react'
+import { CalendarPlus, ChevronDown, ChevronLeft, MapPin, ShieldAlert, UserPlus } from 'lucide-react'
 import { backupAge, backupDue } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import type { Vault } from '../storage/useVault'
@@ -28,10 +28,10 @@ export function Today({ vault }: { vault: Vault }) {
           {' · '}פריים <bdi>{prime.toFixed(2)}%</bdi>
         </p>
       </header>
-      <div className="quick-actions">
-        <a className="pill quick-action" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
+      {crm && <div className="quick-actions">
+        <a className="calculate-button quick-action today-primary" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
         <a className="pill quick-action" href="#calendar/new"><CalendarPlus size={18} aria-hidden="true" />פגישה חדשה</a>
-      </div>
+      </div>}
       {!crm ? <Locked vault={vault} /> : <TodayLists vault={vault} crm={crm} today={today} />}
     </>
   )
@@ -45,7 +45,7 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
     const reason = attention(client, crm.tasks, today)
     return reason ? [{ client, reason }] : []
   })
-  const counts = pipeline(crm.clients)
+  const counts = pipeline(crm.clients).filter(item => item.count > 0)
   const open = counts.reduce((sum, item) => sum + item.count, 0)
   const most = Math.max(1, ...counts.map(item => item.count))
 
@@ -56,12 +56,17 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
       {backupDue(workspace, crm.clients.length > 0) && <a className="panel backup-reminder" href="#settings">
         <ShieldAlert size={20} aria-hidden="true" />
         <span><strong>{age === undefined ? 'עדיין לא נוצר גיבוי' : `הגיבוי האחרון לפני ${age} ימים`}</strong>
-          <small>גיבוי מוצפן שבועי שומר על הלקוחות אם הטלפון מתקלקל או הולך לאיבוד.</small></span>
+          <small>יצירת גיבוי מוצפן</small></span>
         <ChevronLeft size={17} aria-hidden="true" />
       </a>}
       <section className="section">
+        <div className="section-heading"><h2>משימות להיום ובאיחור</h2><a href="#tasks">לכל המשימות <ChevronLeft size={15} aria-hidden="true" /></a></div>
+        {tasks.length === 0 ? <p className="quiet-text">אין משימות להיום או באיחור.</p> :
+          <ul className="row-list panel">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} />)}</ul>}
+      </section>
+      <section className="section">
         <div className="section-heading"><h2>פגישות היום</h2><a href="#calendar">ליומן <ChevronLeft size={15} aria-hidden="true" /></a></div>
-        {meetings.length === 0 ? <p className="panel quiet">אין פגישות היום.</p> :
+        {meetings.length === 0 ? <p className="quiet-text">אין פגישות היום.</p> :
           <ul className="row-list panel">{meetings.map(meeting => (
             <li key={meeting.id}>
               <a className="row-link" href={meeting.clientId ? `#client/${meeting.clientId}` : '#calendar'}>
@@ -74,26 +79,20 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
             </li>
           ))}</ul>}
       </section>
-      <section className="section">
-        <div className="section-heading"><h2>משימות להיום</h2><a href="#tasks">לכל המשימות <ChevronLeft size={15} aria-hidden="true" /></a></div>
-        {tasks.length === 0 ? <p className="panel quiet">אין משימות פתוחות להיום.</p> :
-          <ul className="row-list panel">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} />)}</ul>}
-      </section>
-      <section className="section">
+      {flagged.length > 0 && <section className="section">
         <h2>תיקים שדורשים טיפול</h2>
-        {flagged.length === 0 ? <p className="panel quiet">כל התיקים הפתוחים מעודכנים.</p> :
-          <ul className="row-list panel">{flagged.map(({ client, reason }) => (
+        <ul className="row-list panel">{flagged.map(({ client, reason }) => (
             <li key={client.id}>
               <a className="row-link" href={`#client/${client.id}`}>
                 <span className="row-main"><strong>{client.name}</strong><small>{stageLabels[client.stage]}</small></span>
                 <span className="attention">{reason}</span>
               </a>
             </li>
-          ))}</ul>}
-      </section>
-      <section className="section">
-        <div className="section-heading"><h2>תיקים פתוחים · <bdi>{open}</bdi></h2><a href="#clients">ללקוחות <ChevronLeft size={15} aria-hidden="true" /></a></div>
-        <ul className="pipeline panel">{counts.map(({ stage, count }) => (
+          ))}</ul>
+      </section>}
+      {open > 0 && <details className="section panel overview-disclosure">
+        <summary><strong>תיקים פתוחים · <bdi>{open}</bdi></strong><ChevronDown size={18} aria-hidden="true" /></summary>
+        <ul className="pipeline">{counts.map(({ stage, count }) => (
           <li key={stage}>
             <a href={`#clients/stage/${stage}`}>
               <span>{stageLabels[stage]}</span>
@@ -102,7 +101,7 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
             </a>
           </li>
         ))}</ul>
-      </section>
+      </details>}
     </>
   )
 }

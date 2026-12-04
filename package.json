@@ -9,8 +9,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "node --test tests/*.test.mjs",
-    "check": "npm run lint && npm test && npm run build && npm run a11y",
-    "a11y": "node scripts/a11y.mjs"
+    "check": "npm run lint && npm test && npm run build && npm run a11y && npm run test:flow",
+    "a11y": "node scripts/a11y.mjs",
+    "test:flow": "node scripts/client-flow.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.10",

@@ -54,7 +54,7 @@ try {
       await page.fill('#principal', '800000')
       await page.fill('#annualRate', '5')
       await page.fill('#months', '360')
-      await page.waitForSelector('.result-dock')
+      await page.waitForSelector('.calc-result')
     } else if (route.startsWith('calculator/')) {
       await page.fill('.calc-input input:not([readonly]) >> nth=0', 'x')
       await page.click('[aria-controls="calculator-info"]')
