@@ -34,6 +34,15 @@ try {
   assert.match(download.suggestedFilename(), /^task-\d{4}-\d{2}-\d{2}\.ics$/)
 
 
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByText('הודעה ללקוח', { exact: true }).click()
+  const message = page.getByRole('textbox', { name: /נוסח להעתקה/ })
+  assert.match(await message.inputValue(), /שלום תיק לדוגמה.*\n.*בדיקת יכולת המימון/)
+  await message.fill('הודעה ערוכה לבדיקה')
+  await button('העתקת הודעה').click()
+  await page.getByText('ההודעה הועתקה.', { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'הודעה ערוכה לבדיקה')
+
   await button('נתונים').click()
   await page.getByLabel('מחיר הרכישה (₪)', { exact: true }).fill('2000000')
   await page.getByLabel(/שווי מוכר לבנק/).fill('1900000')

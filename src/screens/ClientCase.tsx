@@ -11,6 +11,7 @@ import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared
 import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { Proposals } from './Proposals'
+import { ClientMessage } from './ClientMessage'
 
 const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
 type Section = keyof typeof sections
@@ -111,6 +112,7 @@ function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: C
           </form>
         </details>
       </section>
+      <ClientMessage key={`${client.id}:${client.stage}:${client.name}`} client={client} />
       <dl className="panel case-facts">
         <div><dt>סכום הלוואה</dt><dd><bdi>{money(client.loan) || '—'}</bdi></dd></div>
         <div><dt>מחיר הרכישה</dt><dd><bdi>{money(client.price) || '—'}</bdi></dd></div>
