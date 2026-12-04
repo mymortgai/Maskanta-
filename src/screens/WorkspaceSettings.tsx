@@ -99,7 +99,7 @@ export function StageTaskSettings({ vault }: { vault: Vault }) {
       {stages.filter(stage => stage !== 'first-meeting').map(stage => {
         const tasks = templates[stage] ?? []
         return <CalculatorDisclosure key={`${stage}:${version}`} title={stageLabels[stage]} icon={ListChecks} color="blue"
-          summary={tasks.length ? `${tasks.length} משימות` : 'ללא'}>
+          summary={tasks.length === 1 ? 'משימה אחת' : tasks.length ? `${tasks.length} משימות` : 'ללא'}>
           <StageEditor vault={vault} stage={stage} tasks={tasks} />
         </CalculatorDisclosure>
       })}
