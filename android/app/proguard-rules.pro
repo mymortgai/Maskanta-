@@ -19,3 +19,14 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Capacitor finds plugins and their methods by reflection. Its library rules already keep
+# annotated plugins; keep this app's plugins explicitly so renames can never break the bridge.
+-keep class il.mymortgai.mashkantapro.** extends com.getcapacitor.Plugin { *; }
+-keepattributes *Annotation*
+
+# Strip verbose logging from release builds.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

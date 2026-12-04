@@ -2,12 +2,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { anchorRate, annuity, convertAnnualRate, equalPrincipal, familyCashFlow, financing, primeRate, rateStress, repaymentCapacity } from '../src/calculations/mortgage.ts'
 
-test('financing uses bank-recognized value and separates expenses', () => {
+test('financing uses the lower of price and recognized value and separates expenses', () => {
   assert.deepEqual(financing(1_015_000, 1_015_000, 761_250, 0), {
-    ltv: 75, purchaseEquity: 253_750, totalEquity: 253_750,
+    base: 1_015_000, ltv: 75, purchaseEquity: 253_750, totalEquity: 253_750,
   })
   assert.deepEqual(financing(1_015_000, 1_000_000, 750_000, 25_000), {
-    ltv: 75, purchaseEquity: 265_000, totalEquity: 290_000,
+    base: 1_000_000, ltv: 75, purchaseEquity: 265_000, totalEquity: 290_000,
+  })
+  // An appraisal above the price must not raise the financing base.
+  assert.deepEqual(financing(1_000_000, 1_200_000, 750_000, 0), {
+    base: 1_000_000, ltv: 75, purchaseEquity: 250_000, totalEquity: 250_000,
   })
   assert.throws(() => financing(100, 0, 0, 0), RangeError)
 })

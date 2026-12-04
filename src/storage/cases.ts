@@ -1,5 +1,6 @@
 import { validDate, validPreferences, type Preferences } from './preferences.ts'
-import type { DraftTrack } from '../screens/MixTracks'
+import { calculatorIds } from '../catalog.ts'
+import type { DraftTrack } from '../types.ts'
 
 export type EntryData =
   | { kind: 'calculator'; calculator: string; input: Record<string, string> }
@@ -39,8 +40,7 @@ function isTrack(track: unknown): boolean {
 
 function isEntryData(value: unknown): value is EntryData {
   if (!record(value)) return false
-  if (value.kind === 'calculator') return ['financing', 'income', 'prime', 'annuity', 'equal-principal', 'refinance', 'early-repayment', 'bridge', 'bank-offers', 'effective-rate', 'anchor-rate', 'rate-stress']
-    .includes(String(value.calculator)) && isInput(value.input)
+  if (value.kind === 'calculator') return calculatorIds.includes(String(value.calculator)) && isInput(value.input)
   return value.kind === 'mix' && Array.isArray(value.tracks) && value.tracks.length >= 1 &&
     value.tracks.length <= 12 && value.tracks.every(isTrack) &&
     new Set(value.tracks.map(track => track.id)).size === value.tracks.length &&

@@ -1,13 +1,46 @@
-import { annuity } from './mortgage.ts'
+import { annuity, annuityFactor } from './mortgage.ts'
 
 type Offer = { rate: number; months: number; fees: number }
+
+/**
+ * Annual effective cost (IRR) of a level-payment loan whose fees are paid up front:
+ * the monthly rate at which the payments are worth exactly the net amount received.
+ */
+export function effectiveAnnualCost(principal: number, payment: number, months: number, fees: number) {
+  const net = principal - fees
+  if (net <= 0) throw new RangeError('העמלות חייבות להיות נמוכות מסכום ההלוואה.')
+  let low = 0
+  let high = 1
+  for (let step = 0; step < 200 && high - low > 1e-15; step++) {
+    const middle = (low + high) / 2
+    if (payment * annuityFactor(middle, months) > net) low = middle
+    else high = middle
+  }
+  return Math.expm1(12 * Math.log1p((low + high) / 2)) * 100
+}
 
 export function compareOffers(principal: number, first: Offer, second: Offer) {
   const a = annuity(principal, first.rate, first.months)
   const b = annuity(principal, second.rate, second.months)
   const totalA = a.total + first.fees
   const totalB = b.total + second.fees
-  return { paymentA: a.payment, paymentB: b.payment, totalA, totalB, difference: totalA - totalB }
+  return {
+    paymentA: a.payment, paymentB: b.payment, totalA, totalB, difference: totalA - totalB,
+    costA: effectiveAnnualCost(principal, a.payment, first.months, first.fees),
+    costB: effectiveAnnualCost(principal, b.payment, second.months, second.fees),
+  }
+}
+
+/**
+ * Estimated capitalization fee (עמלת היוון) for prepaying part of a fixed-rate loan: the present
+ * value of the prepaid portion's remaining payments, discounted at the current average rate,
+ * less that portion. It is zero when the average rate is not lower than the contract rate.
+ */
+export function capitalizationFee(prepaid: number, contractRate: number, months: number, averageRate: number) {
+  if (prepaid <= 0) throw new RangeError('סכום הפירעון חייב להיות חיובי.')
+  if (averageRate < 0 || averageRate > 100) throw new RangeError('הריבית הממוצעת חייבת להיות בין 0 ל־100.')
+  const payment = annuity(prepaid, contractRate, months).payment
+  return Math.max(0, payment * annuityFactor(averageRate / 1200, months) - prepaid)
 }
 
 export function earlyRepayment(principal: number, rate: number, months: number, prepaid: number, fee: number) {

@@ -104,7 +104,7 @@ export function buildMix(tracks: Track[], scenario: Scenario) {
       return buildSchedule(track, scenario)
     } catch (problem) {
       if (!(problem instanceof RangeError)) throw problem
-      throw new RangeError(`מסלול ${offset + 1}: ${problem.message}`)
+      throw new RangeError(`מסלול ${offset + 1}: ${problem.message}`, { cause: problem })
     }
   })
   const length = Math.max(0, ...schedules.map(rows => rows.length))

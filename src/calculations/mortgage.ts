@@ -1,7 +1,10 @@
 export function financing(price: number, recognizedValue: number, loan: number, expenses: number) {
   if (recognizedValue <= 0) throw new RangeError('השווי המוכר לבנק חייב להיות גדול מאפס.')
+  // Directive 329 measures financing against the lower of the purchase price and the appraisal.
+  const base = price > 0 ? Math.min(price, recognizedValue) : recognizedValue
   return {
-    ltv: loan / recognizedValue * 100,
+    base,
+    ltv: loan / base * 100,
     purchaseEquity: price - loan,
     totalEquity: price + expenses - loan,
   }
@@ -16,6 +19,10 @@ export function repaymentCapacity(income: number, commitments: number, payment: 
 export function primeRate(bankRate: number, margin: number) {
   const prime = bankRate + 1.5
   return { prime, trackRate: prime + margin }
+}
+
+export function annuityFactor(monthlyRate: number, months: number) {
+  return monthlyRate === 0 ? months : -Math.expm1(-months * Math.log1p(monthlyRate)) / monthlyRate
 }
 
 function monthlyRate(annualRate: number, months: number) {

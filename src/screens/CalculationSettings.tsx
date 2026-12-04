@@ -3,6 +3,7 @@ import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { useEffect, useState, type FormEvent } from 'react'
 import { directiveUrl, rateUrl, useBankData } from '../storage/BankData'
 import { native } from '../storage/device'
+import { staleDays } from '../storage/bankParse'
 import { limitFields, type LimitKey, type Preferences } from '../storage/preferences'
 import type { Vault } from '../storage/useVault'
 
@@ -12,11 +13,13 @@ const status = {
   checking: 'בודק מול בנק ישראל…',
   checked: 'הבדיקה מול בנק ישראל הושלמה.',
   cached: 'הבדיקה לא הושלמה. ייתכן שחלק מהנתונים המוצגים הם מהבדיקה האחרונה.',
+  changed: 'מבנה אתר בנק ישראל השתנה, ולכן חלק מהנתונים לא עודכנו. מוצגים הנתונים מהבדיקה האחרונה עד לעדכון גרסה.',
 }
 const percent = new Intl.NumberFormat('he-IL', { style: 'percent', maximumFractionDigits: 3 })
 
 export function CalculationSettings({ vault }: { vault: Vault }) {
   const bank = useBankData()
+  const stale = staleDays(bank.rate.checkedAt)
   return <>
     <CalculatorCard title="נתונים רשמיים מבנק ישראל" icon={Landmark} color="mint">
       <dl className="bank-values bank-rates">
@@ -28,6 +31,7 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
         <a href={rateUrl} target="_blank" rel="noreferrer">אתר בנק ישראל</a>
       </div>
       <p className="financing-hint" role="status">{status[bank.state]}</p>
+      {stale !== undefined && <p className="calc-warning">הריבית לא אומתה מול בנק ישראל במשך {stale} ימים. בדוק את הריבית העדכנית באתר בנק ישראל.</p>}
       {native && <button className="pill mix-action settings-refresh" type="button" onClick={bank.refresh}
         disabled={bank.state === 'checking'}><RefreshCw size={16} aria-hidden="true" />בדיקה עכשיו</button>}
     </CalculatorCard>

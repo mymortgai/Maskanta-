@@ -72,7 +72,7 @@ export function Mixes({ initial, vault }: { initial?: SavedMix; vault: Vault }) 
           return readTrack(draft, amount)
         } catch (problem) {
           if (!(problem instanceof RangeError)) throw problem
-          throw new RangeError(`מסלול ${offset + 1}: ${problem.message}`)
+          throw new RangeError(`מסלול ${offset + 1}: ${problem.message}`, { cause: problem })
         }
       })
       const allocated = tracks.reduce((sum, track) => sum + track.amount, 0)

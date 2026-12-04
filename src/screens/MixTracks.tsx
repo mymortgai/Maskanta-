@@ -2,23 +2,9 @@ import { ChevronDown, Layers } from 'lucide-react'
 import { formatMoney } from '../calculations/display'
 import type { Grace, Repayment, Track, TrackType } from '../calculations/schedule'
 import { isVariable, trackTypes } from '../calculations/schedule'
+import type { DraftTrack } from '../types'
 
-export type DraftTrack = {
-  id: number
-  type: TrackType
-  allocation: 'amount' | 'percent'
-  share: string
-  months: string
-  rate: string
-  useAnchor: boolean
-  anchor: string
-  margin: string
-  primeChecked?: string
-  reset: string
-  repayment: Repayment
-  grace: Grace
-  graceMonths: string
-}
+export type { DraftTrack } from '../types'
 
 export const defaultTrack = (id: number): DraftTrack => ({
   id, type: 'fixed', allocation: 'amount', share: '', months: '360', rate: '',

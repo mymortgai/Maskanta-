@@ -1,4 +1,5 @@
 import { bankSource, useBankData } from '../storage/BankData'
+import { staleDays } from '../storage/bankParse'
 import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { expenseKeys, FinancingFields } from './FinancingFields'
 import { CalculationExport } from './CalculationExport'
@@ -104,7 +105,7 @@ const calculatorExamples: Record<string, string> = {
 }
 const redesignedCalculators = new Set<Calculator['id']>([
   'financing', 'income', 'annuity', 'prime', 'rate-stress', 'equal-principal', 'effective-rate', 'anchor-rate', 'refinance',
-  'bank-offers', 'bridge', 'early-repayment',
+  'bank-offers', 'bridge', 'early-repayment', 'purchase-tax',
 ])
 const compactLabels: Record<string, string> = {
   rateA: 'ריבית שנתית', rateB: 'ריבית שנתית',
@@ -308,7 +309,8 @@ export function CalculatorDetails({ item, initialInput, historical, vault, onCal
           </CalculatorCard>
           {isPrime ? <p className="financing-hint">{initialInput?.bankRate
             ? 'ריבית מתוך החישוב שנפתח.'
-            : <>ריבית מבנק ישראל · נבדקה ב־<bdi>{input.updated}</bdi></>}</p>
+            : <>ריבית מבנק ישראל · נבדקה ב־<bdi>{input.updated}</bdi>
+              {staleDays(bank.rate.checkedAt) !== undefined && ' · ייתכן שאינה עדכנית. בדוק בהגדרות.'}</>}</p>
           : <CalculatorDisclosure title="מקור ותאריך עדכון" icon={Landmark} color="blue"
               summary={input.source || input.updated ? 'הוזן' : 'רשות'}>
               {marketFields}
@@ -369,7 +371,11 @@ export function CalculatorDetails({ item, initialInput, historical, vault, onCal
             {renderFields(['annualRate', 'months'])}
             <div className="calculator-wide-field">{renderFields(['fees'])}</div>
           </CalculatorCard>
-        </> : item.id === 'early-repayment' ? <>
+        </> : item.id === 'purchase-tax' ?
+          <CalculatorCard title="פרטי הרכישה" icon={House} color="mint">
+            <div className="calculator-wide-field">{renderFields(['price'])}</div>
+          </CalculatorCard>
+        : item.id === 'early-repayment' ? <>
           <CalculatorCard title="יתרת ההלוואה" icon={Banknote} color="mint">
             <div className="calculator-wide-field">{renderFields(['principal'])}</div>
             {renderFields(['annualRate', 'months'])}
@@ -377,6 +383,11 @@ export function CalculatorDetails({ item, initialInput, historical, vault, onCal
           <CalculatorCard title="פרטי הפירעון" icon={ReceiptText} color="blue">
             {renderFields(['prepaid', 'fee'])}
           </CalculatorCard>
+          <CalculatorDisclosure title="הערכת עמלת היוון" icon={CirclePercent} color="mint"
+            summary={input.averageRate?.trim() ? `${input.averageRate}%` : 'רשות'}>
+            {renderFields(['averageRate'])}
+            <p className="calculator-wide-field financing-hint">אם לא הוזנה עמלה, היא תוערך לפי הריבית הממוצעת שתזין כאן.</p>
+          </CalculatorDisclosure>
         </> : <>
           <h2>נתונים לחישוב</h2>
           {form.fields.filter(field => !field.group).map(renderField)}

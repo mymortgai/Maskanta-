@@ -2,6 +2,7 @@ import { registerPlugin } from '@capacitor/core'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { native } from './device'
 import { validDate, type Limits } from './preferences'
+import { pdfPath, PageStructureError, readDirectiveDetails, readRateText } from './bankParse.ts'
 
 export const bankSource = 'בנק ישראל'
 export const rateUrl = 'https://www.boi.org.il/'
@@ -31,7 +32,6 @@ const bridge = registerPlugin<{
   directiveHash(options: { path: string }): Promise<{ sha256: string }>
 }>('BankData')
 
-const pdfPath = /^\/media\/[a-zA-Z0-9_-]{1,40}\/[a-zA-Z0-9_-]{1,100}\.pdf$/
 const hashPattern = /^[a-f0-9]{64}$/
 const checkInterval = 15 * 60 * 1000
 
@@ -45,21 +45,14 @@ function parsePage(html: string) {
 async function fetchRate(): Promise<Rate> {
   const { html } = await bridge.ratePage()
   const nodes = parsePage(html).querySelectorAll('.interestAndInflation .interest .interestAndInflationValue')
-  const match = nodes.length === 1 && /^([0-9]{1,2}(?:\.[0-9]{1,3})?)\s*%$/.exec(nodes[0].textContent.trim())
-  if (!match) throw new Error('Unexpected official interest rate')
-  return { value: Number(match[1]), checkedAt: new Date().toISOString() }
+  return { value: readRateText([...nodes].map(node => node.textContent ?? '')), checkedAt: new Date().toISOString() }
 }
 
 async function fetchDirective(previous: Directive, force: boolean): Promise<Directive> {
   const { html } = await bridge.directivePage()
   const page = parsePage(html)
-  const path = page.querySelector('.download-button[href]')?.getAttribute('href') ?? ''
-  const details = page.querySelector('.supregItemDetails')?.textContent ?? ''
-  const date = /תאריך פרסום:\s*(\d{2})\/(\d{2})\/(\d{4})/.exec(details)
-  const published = date ? `${date[3]}-${date[2]}-${date[1]}` : ''
-  if (!pdfPath.test(path) || !validDate(published) || !/מספר הוראה:\s*329\b/.test(details)) {
-    throw new Error('Unexpected official directive metadata')
-  }
+  const { path, published } = readDirectiveDetails(page.querySelector('.download-button[href]')?.getAttribute('href') ?? '',
+    page.querySelector('.supregItemDetails')?.textContent ?? '')
   const sameDocument = previous.path === path && previous.published === published
   if (!force && sameDocument && previous.sha256 && Date.now() - Date.parse(previous.checkedAt) < 6 * 60 * 60 * 1000) {
     return previous
@@ -83,7 +76,7 @@ function readSaved(data: string): Snapshot {
   return { rate, directive }
 }
 
-type CheckState = 'bundled' | 'checking' | 'checked' | 'cached'
+type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'changed'
 type BankData = Snapshot & { limits?: Limits; state: CheckState; refresh: () => void }
 const BankContext = createContext<BankData>({ ...bundled, limits: limitsFor(bundled.directive), state: 'bundled', refresh: () => {} })
 
@@ -125,7 +118,8 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
       if (rate.status === 'fulfilled' || directive.status === 'fulfilled') {
         await bridge.writeCache({ data: JSON.stringify(next) })
       }
-      setState(rate.status === 'fulfilled' && directive.status === 'fulfilled' ? 'checked' : 'cached')
+      const changed = [rate, directive].some(item => item.status === 'rejected' && item.reason instanceof PageStructureError)
+      setState(changed ? 'changed' : rate.status === 'fulfilled' && directive.status === 'fulfilled' ? 'checked' : 'cached')
     } catch {
       setState('cached')
     } finally {
