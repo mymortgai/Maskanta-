@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Search, UserPlus } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { attention, blankClient, localDate, sortClients, stageLabels, stages, type Stage } from '../storage/crm'
+import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, type Stage } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageChip } from './crmShared'
 
 type Status = 'open' | 'closed' | 'all'
@@ -54,7 +54,7 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
                 <span className="row-main">
                   <strong>{client.name}</strong>
                   <small>
-                    {client.nextStep || 'אין צעד הבא'}
+                    {client.handoff && 'תיק משותף · '}{client.nextStep || 'אין צעד הבא'}
                     {client.nextDate && <> · {dayLabel(client.nextDate)}</>}
                   </small>
                 </span>
@@ -74,12 +74,26 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
 function NewClient({ vault }: { vault: Vault }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [shared, setShared] = useState(false)
+  const [receivedStage, setReceivedStage] = useState<Stage>('first-meeting')
+  const [context, setContext] = useState('')
+  const [feeAgreement, setFeeAgreement] = useState('')
+  const [taskTitle, setTaskTitle] = useState('')
+  const [due, setDue] = useState('')
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!name.trim()) return
-    const client = { ...blankClient(name), phone: phone.trim() }
-    if (await vault.crm(crm => ({ ...crm, clients: [client, ...crm.clients] }))) window.location.hash = `client/${client.id}`
+    const client = { ...blankClient(name), phone: phone.trim(), ...(shared && {
+      stage: receivedStage, handoff: { receivedStage, context: context.trim(), feeAgreement: feeAgreement.trim() },
+    }) }
+    const task = shared && taskTitle.trim() ? {
+      id: newId(), clientId: client.id, title: taskTitle.trim(), stage: receivedStage,
+      ...(due && { due }), done: false, created: Date.now(),
+    } : undefined
+    if (await vault.crm(crm => ({
+      ...crm, clients: [client, ...crm.clients], tasks: task ? [task, ...crm.tasks] : crm.tasks,
+    }))) window.location.hash = `client/${client.id}`
   }
 
   return (
@@ -91,6 +105,30 @@ function NewClient({ vault }: { vault: Vault }) {
       <label className="calc-field">טלפון
         <input type="tel" inputMode="tel" value={phone} maxLength={30} onChange={event => setPhone(event.target.value)} />
       </label>
+      <label className="calc-field">סוג תיק
+        <select value={shared ? 'shared' : 'mine'} onChange={event => setShared(event.target.value === 'shared')}>
+          <option value="mine">תיק שלי</option><option value="shared">תיק משותף</option>
+        </select>
+      </label>
+      {shared && <>
+        <label className="calc-field">שלב בקבלת התיק
+          <select value={receivedStage} onChange={event => setReceivedStage(event.target.value as Stage)}>
+            {stages.map(stage => <option key={stage} value={stage}>{stageLabels[stage]}</option>)}
+          </select>
+        </label>
+        <label className="calc-field">מה כבר נעשה
+          <textarea rows={3} value={context} maxLength={1000} onChange={event => setContext(event.target.value)} />
+        </label>
+        <label className="calc-field">משימה ראשונה באחריותי
+          <input value={taskTitle} maxLength={160} onChange={event => setTaskTitle(event.target.value)} />
+        </label>
+        <label className="calc-field">תאריך יעד למשימה
+          <input type="date" disabled={!taskTitle.trim()} value={due} onChange={event => setDue(event.target.value)} />
+        </label>
+        <label className="calc-field">שכר טרחה מוסכם
+          <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
+        </label>
+      </>}
       <p className="financing-hint">לא שומרים מספר תעודת זהות, כרטיס אשראי או חשבון בנק.</p>
       <div className="entry-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy || !name.trim()}>פתיחת תיק</button>

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarPlus, ListChecks, Plus, Trash2 } from 'lucide-react'
+import { CalendarPlus, ChevronDown, ListChecks, Plus, Trash2 } from 'lucide-react'
 import { CalculatorDisclosure } from './CalculatorSections'
 import { taskIcs } from '../storage/ics'
 import { writeFile } from '../storage/exportFile'
@@ -13,6 +13,7 @@ export function TaskRow({ task, vault, clients, today, showClient = true }: {
   task: Task; vault: Vault; clients: Client[]; today: string; showClient?: boolean
 }) {
   const client = showClient ? clientName(clients, task.clientId) : undefined
+  const shared = clients.some(item => item.id === task.clientId && item.handoff)
   const late = !task.done && task.due !== undefined && task.due < today
   const status = taskStatus(task)
   const due = task.due
@@ -51,9 +52,57 @@ export function TaskRow({ task, vault, clients, today, showClient = true }: {
         onClick={() => void vault.crm(crm => ({ ...crm, tasks: crm.tasks.filter(item => item.id !== task.id) }))}>
         <Trash2 size={17} aria-hidden="true" />
       </button>
+      {shared && <TaskWork key={task.id} task={task} vault={vault} />}
       {calendarError && <small className="form-error task-export-error" role="alert">ייצוא המשימה ליומן נכשל.</small>}
     </li>
   )
+}
+
+function TaskWork({ task, vault }: { task: Task; vault: Vault }) {
+  const [step, setStep] = useState('')
+  const [outcome, setOutcome] = useState<string>()
+  const checklist = task.checklist ?? []
+
+  function update(change: (current: Task) => Task) {
+    return vault.crm(crm => ({ ...crm, tasks: crm.tasks.map(item => item.id === task.id ? change(item) : item) }))
+  }
+
+  return <details className="overview-disclosure task-work">
+    <summary><strong>צעדים ותוצאה{checklist.length > 0 && <> · <bdi>{checklist.filter(item => item.done).length}/{checklist.length}</bdi></>}</strong>
+      <ChevronDown size={16} aria-hidden="true" /></summary>
+    <div className="calc-form">
+      {checklist.map(item => <div key={item.id} className="task-checklist-row">
+        <label className="mix-check">
+          <input type="checkbox" checked={item.done} disabled={vault.busy}
+            onChange={event => {
+              const done = event.target.checked
+              void update(current => ({ ...current, checklist: current.checklist?.map(entry => entry.id === item.id ? { ...entry, done } : entry) }))
+            }} />
+          {item.title}
+        </label>
+        <button className="icon-button quiet-button" type="button" disabled={vault.busy} aria-label={`הסרת צעד: ${item.title}`}
+          onClick={() => void update(current => ({ ...current, checklist: current.checklist?.filter(entry => entry.id !== item.id) }))}>
+          <Trash2 size={16} aria-hidden="true" />
+        </button>
+      </div>)}
+      {checklist.length < 20 && <form className="calc-form" onSubmit={async event => {
+        event.preventDefault()
+        const title = step.trim()
+        if (title && await update(current => ({ ...current, checklist: [...current.checklist ?? [], { id: newId(), title, done: false }] }))) setStep('')
+      }}>
+        <label className="calc-field">צעד חדש<input maxLength={160} value={step} onChange={event => setStep(event.target.value)} /></label>
+        <button className="pill secondary-action" type="submit" disabled={vault.busy || !step.trim()}>הוספת צעד</button>
+      </form>}
+      <form className="calc-form" onSubmit={async event => {
+        event.preventDefault()
+        if (outcome !== undefined && await update(current => ({ ...current, outcome: outcome.trim() }))) setOutcome(undefined)
+      }}>
+        <label className="calc-field">תוצאה<textarea rows={2} maxLength={1000} value={outcome ?? task.outcome ?? ''}
+          onChange={event => setOutcome(event.target.value)} /></label>
+        <button className="pill secondary-action" type="submit" disabled={vault.busy || outcome === undefined}>שמירת תוצאה</button>
+      </form>
+    </div>
+  </details>
 }
 
 export function AddTask({ vault, clients, clientId }: { vault: Vault; clients: Client[]; clientId?: string }) {

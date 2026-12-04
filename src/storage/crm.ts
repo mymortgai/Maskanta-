@@ -39,6 +39,7 @@ export type Client = {
   loan: string
   price: string
   recognizedValue?: string
+  handoff?: { receivedStage: Stage; context: string; feeAgreement: string }
   nextStep: string
   nextDate?: string
   notes: string
@@ -65,6 +66,8 @@ export type Meeting = {
 export type Task = {
   id: string; clientId?: string; title: string; due?: string; done: boolean; created: number
   stage?: Stage; progress?: boolean
+  checklist?: { id: string; title: string; done: boolean }[]
+  outcome?: string
 }
 export type TaskStatus = 'open' | 'progress' | 'done'
 export const taskStatusLabels: Record<TaskStatus, string> = { open: 'פתוח', progress: 'בטיפול', done: 'בוצע' }
@@ -167,7 +170,7 @@ export function moveStage(crm: Crm, clientId: string, stage: Stage, today = loca
   templates: Partial<Record<Stage, { title: string; days: number }[]>> = stageTasks): Crm {
   const client = crm.clients.find(item => item.id === clientId)
   if (!client || client.stage === stage) return crm
-  const tasks = (templates[stage] ?? []).map(item => ({
+  const tasks = (client.handoff ? [] : templates[stage] ?? []).map(item => ({
     id: newId(), clientId, title: item.title, due: addDays(today, item.days), done: false, created: now, stage,
   }))
   return {
@@ -275,7 +278,7 @@ export function attention(client: Client, tasks: Task[], today = localDate(), no
   if (tasks.some(task => task.clientId === client.id && !task.done && task.due && task.due < today)) return 'משימה באיחור'
   if (client.nextDate && client.nextDate < today) return 'הצעד הבא עבר'
   if (client.nextDate === today) return 'צעד להיום'
-  if (!client.nextStep.trim()) return 'אין צעד הבא'
+  if (!client.nextStep.trim() && !(client.handoff && tasks.some(task => task.clientId === client.id && !task.done))) return 'אין צעד הבא'
   if (now - client.updated > staleDays * 864e5) return `ללא עדכון ${staleDays} יום`
 }
 
@@ -319,6 +322,8 @@ function isClient(value: unknown) {
     Array.isArray(value.borrowers) && value.borrowers.length >= 1 && value.borrowers.length <= maxBorrowers &&
     value.borrowers.every(isBorrower) && Array.isArray(value.log) && value.log.length <= maxLog &&
     value.log.every(item => record(item) && time(item.at) && text(item.text, 500)) &&
+    optional(value.handoff, item => record(item) && stages.includes(item.receivedStage as Stage) &&
+      text(item.context, 1000) && text(item.feeAgreement, 160)) &&
     optional(value.documents, items => Array.isArray(items) && items.length <= 60 && items.every(item => record(item) && id(item.id) &&
       text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time)))
 }
@@ -333,7 +338,11 @@ function isMeeting(value: unknown) {
 function isTask(value: unknown) {
   return record(value) && id(value.id) && optional(value.clientId, id) && text(value.title, 160) &&
     Boolean(value.title.trim()) && optional(value.due, date) && typeof value.done === 'boolean' && time(value.created) &&
-    optional(value.stage, item => stages.includes(item as Stage)) && optional(value.progress, item => item === true)
+    optional(value.stage, item => stages.includes(item as Stage)) && optional(value.progress, item => item === true) &&
+    optional(value.outcome, item => text(item, 1000)) &&
+    optional(value.checklist, items => Array.isArray(items) && items.length <= 20 &&
+      items.every(item => record(item) && id(item.id) && text(item.title, 160) && Boolean(item.title.trim()) && typeof item.done === 'boolean') &&
+      unique(items))
 }
 
 function unique(items: { id: string }[]) {

@@ -44,6 +44,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
         <StageBar stage={client.stage} />
         <div className="case-stage">
           <StageChip stage={client.stage} />
+          {client.handoff && <span className="stage-chip">תיק משותף</span>}
           <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
           {next && <button className="pill secondary-action" disabled={vault.busy}
             onClick={() => void vault.crm(current => moveStage(current, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
@@ -56,7 +57,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
           <button key={item} className="pill" aria-pressed={section === item} onClick={() => setSection(item)}>{sections[item]}</button>
         ))}
       </div>
-      {section === 'overview' && <Overview vault={vault} client={client} crm={crm} />}
+      {section === 'overview' && <Overview vault={vault} client={client} crm={crm} onOpenTasks={() => setSection('schedule')} />}
       {section === 'data' && <Details key={client.id} vault={vault} client={client} />}
       {section === 'work' && <><Proposals vault={vault} client={client} crm={crm} /><Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} /></>}
       {section === 'documents' && <Documents vault={vault} client={client} />}
@@ -71,7 +72,7 @@ function update(vault: Vault, id: string, change: (client: Client) => Client) {
   return vault.crm(crm => ({ ...crm, clients: crm.clients.map(item => item.id === id ? change(item) : item) }))
 }
 
-function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: Crm }) {
+function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: Client; crm: Crm; onOpenTasks: () => void }) {
   const stepEditor = useRef<HTMLDetailsElement>(null)
   const [step, setStep] = useState(client.nextStep)
   const [date, setDate] = useState(client.nextDate ?? '')
@@ -112,6 +113,12 @@ function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: C
           </form>
         </details>
       </section>
+      {client.handoff && <details className="panel overview-disclosure">
+        <summary><strong>פרטי העברת התיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
+        <p>שלב בקבלה · {stageLabels[client.handoff.receivedStage]}</p>
+        {client.handoff.context && <p className="handoff-context">{client.handoff.context}</p>}
+        <p>שכר טרחה מוסכם · {client.handoff.feeAgreement || 'טרם סוכם'}</p>
+      </details>}
       <ClientMessage key={`${client.id}:${client.stage}:${client.name}`} client={client} />
       <dl className="panel case-facts">
         <div><dt>סכום הלוואה</dt><dd><bdi>{money(client.loan) || '—'}</bdi></dd></div>
@@ -127,7 +134,10 @@ function Overview({ vault, client, crm }: { vault: Vault; client: Client; crm: C
         <a className="back" href={`#calendar/new/${client.id}`}><CalendarPlus size={16} aria-hidden="true" /> קביעת פגישה</a>
       </section>
       <section className="panel">
-        <h2>משימות פתוחות · <bdi>{tasks.length}</bdi></h2>
+        <div className="section-heading">
+          <h2>{client.handoff ? 'באחריותי' : 'משימות פתוחות'} · <bdi>{tasks.length}</bdi></h2>
+          {client.handoff && <button type="button" className="pill secondary-action" onClick={onOpenTasks}>ניהול משימות</button>}
+        </div>
         {tasks.length === 0 ? <p className="quiet-text">אין משימות פתוחות.</p> :
           <ul className="row-list">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} showClient={false} />)}</ul>}
       </section>
@@ -185,6 +195,17 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
           <label className="calc-field">סכום הלוואה (₪)<input inputMode="numeric" value={grouped(form.loan)} onChange={event => set({ loan: amount(event.target.value) })} /></label>
         </div>
       </section>
+      {form.handoff && <section className="panel calc-form">
+        <h2>פרטי העברת התיק</h2>
+        <label className="calc-field">מה כבר נעשה
+          <textarea rows={3} value={form.handoff.context} maxLength={1000}
+            onChange={event => form.handoff && set({ handoff: { ...form.handoff, context: event.target.value } })} />
+        </label>
+        <label className="calc-field">שכר טרחה מוסכם
+          <input value={form.handoff.feeAgreement} maxLength={160}
+            onChange={event => form.handoff && set({ handoff: { ...form.handoff, feeAgreement: event.target.value } })} />
+        </label>
+      </section>}
       {form.borrowers.map((borrower, index) => (
         <fieldset className="panel calc-form borrower" key={index}>
           <legend>לווה {index + 1}</legend>

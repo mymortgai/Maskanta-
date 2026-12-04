@@ -86,7 +86,11 @@
 .task-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .task-row .row-main { overflow-wrap: anywhere; }
 .task-row .icon-button { flex: none; }
-.task-export-error { flex: 0 0 100%; }
+.task-export-error, .task-work { flex: 0 0 100%; }
+.task-work { border-top: 1px solid var(--line); min-width: 0; }
+.task-work > .calc-form { padding-bottom: 8px; }
+.task-checklist-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.handoff-context { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-check { display: flex; align-items: center; gap: 11px; flex: 1; min-height: 54px; padding-block: 6px; cursor: pointer; }
 .task-check input { width: 20px; height: 20px; flex: none; accent-color: var(--teal); }
 .task-row.done .row-main > span { text-decoration: line-through; color: var(--muted); }
