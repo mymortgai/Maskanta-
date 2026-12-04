@@ -63,7 +63,8 @@
 .case-contact { display: flex; gap: 8px; }
 .case-contact .icon-button { color: var(--teal); }
 .case-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.case-stage .pill { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; font-weight: 700; color: var(--teal); }
+.case-stage-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.case-stage .pill { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--teal); }
 .segments { display: flex; gap: 6px; overflow-x: auto; padding-block: 14px 4px; scrollbar-width: none; }
 .segments .pill { flex: none; min-height: 40px; font-weight: 700; }
 .case-section { display: grid; gap: 12px; margin-top: 10px; }
@@ -159,3 +160,5 @@
 .lock-form p { line-height: 1.55; }
 .quiet-link { justify-self: start; border-color: transparent; color: var(--teal); min-height: 44px; }
 .update-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 14px; background: #e3f3ee; border-radius: 13px; color: #185d57; font-weight: 700; }
+
+.case-stage-editor { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }

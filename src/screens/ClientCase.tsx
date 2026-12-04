@@ -4,8 +4,8 @@ import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
 import {
-  documentChecklist, employmentLabels, localDate, logged, maxBorrowers, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
-  type Borrower, type Client, type DocumentItem, type Crm, type Employment,
+  correctStage, documentChecklist, employmentLabels, localDate, logged, maxBorrowers, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
+  type Borrower, type Client, type DocumentItem, type Crm, type Employment, type Stage,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
@@ -18,6 +18,8 @@ type Section = keyof typeof sections
 
 export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }: { vault: Vault; id: string; openEntry: (entry: Entry) => void; initialSection?: Section }) {
   const [section, setSection] = useState<Section>(initialSection)
+  const [stageDraft, setStageDraft] = useState<Stage>()
+  const changeStageButton = useRef<HTMLButtonElement>(null)
   const crm = crmOf(vault)
   const back = <a className="back" href="#clients"><ArrowRight size={17} aria-hidden="true" /> ללקוחות</a>
   if (!crm) return <>{back}<h1>תיק לקוח</h1><Locked vault={vault} /></>
@@ -26,6 +28,17 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
   const whatsapp = whatsappLink(client.phone)
   const position = stages.indexOf(client.stage)
   const next = stages.at(position + 1)
+
+  function closeStageEditor() {
+    setStageDraft(undefined)
+    changeStageButton.current?.focus()
+  }
+
+  async function saveStage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!client || !stageDraft || stageDraft === client.stage) return
+    if (await vault.crm(current => correctStage(current, client.id, stageDraft))) closeStageEditor()
+  }
 
   return (
     <>
@@ -46,10 +59,29 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
           <StageChip stage={client.stage} />
           {client.handoff && <span className="stage-chip">תיק משותף</span>}
           <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
-          {next && <button className="pill secondary-action" disabled={vault.busy}
-            onClick={() => void vault.crm(current => moveStage(current, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
-            מעבר ל{stageLabels[next]} <ChevronLeft size={15} aria-hidden="true" />
-          </button>}
+          <div className="case-stage-actions">
+            {next && <button className="pill secondary-action" type="button" disabled={vault.busy || stageDraft !== undefined}
+              onClick={() => void vault.crm(current => moveStage(current, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
+              מעבר ל{stageLabels[next]} <ChevronLeft size={15} aria-hidden="true" />
+            </button>}
+            <button className="pill secondary-action" type="button" ref={changeStageButton}
+              aria-expanded={stageDraft !== undefined} aria-controls="case-stage-editor" disabled={vault.busy}
+              onClick={() => stageDraft === undefined ? setStageDraft(client.stage) : closeStageEditor()}>שינוי שלב</button>
+          </div>
+        </div>
+        <div id="case-stage-editor" hidden={stageDraft === undefined}>
+          {stageDraft !== undefined && <form className="calc-form case-stage-editor" onSubmit={saveStage}>
+            <label className="calc-field">בחר שלב בתיק
+              <select value={stageDraft} onChange={event => setStageDraft(event.target.value as Stage)}>
+                {stages.map((stage, index) => <option key={stage} value={stage}>{index + 1}. {stageLabels[stage]}</option>)}
+              </select>
+            </label>
+            <p className="financing-hint">שינוי השלב שומר את ההצעות, המסמכים והמשימות הקיימים.</p>
+            <div className="entry-actions">
+              <button className="calculate-button" type="submit" disabled={vault.busy || stageDraft === client.stage}>שמירת שלב</button>
+              <button className="pill secondary-action" type="button" onClick={closeStageEditor}>ביטול</button>
+            </div>
+          </form>}
         </div>
       </header>
       <div className="segments" role="group" aria-label="חלקי התיק">

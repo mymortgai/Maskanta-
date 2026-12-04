@@ -180,6 +180,17 @@ export function moveStage(crm: Crm, clientId: string, stage: Stage, today = loca
   }
 }
 
+export function correctStage(crm: Crm, clientId: string, stage: Stage, now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client || client.stage === stage) return crm
+  return {
+    ...crm,
+    clients: crm.clients.map(item => item.id === clientId
+      ? logged({ ...item, stage }, `תיקון שלב: ${stageLabels[item.stage]} ← ${stageLabels[stage]}`, now)
+      : item),
+  }
+}
+
 // The attachment ids the data still refers to; any other stored file can be removed.
 export function attachmentsInUse(crm: Pick<Crm, 'proposals'>) {
   return new Set(crm.proposals.flatMap(item => item.file ? [item.file.id] : []))
