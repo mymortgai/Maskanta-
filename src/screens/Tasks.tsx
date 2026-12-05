@@ -1,15 +1,15 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { CalendarPlus, ChevronDown, EllipsisVertical, Plus, Trash2 } from 'lucide-react'
+import { CalendarPlus, ChevronDown, ClipboardList, EllipsisVertical, ListFilter, Plus, Trash2 } from 'lucide-react'
 import { taskIcs } from '../storage/ics'
 import { writeFile } from '../storage/exportFile'
 import { stageTemplates } from '../storage/workspace'
 import type { Vault } from '../storage/useVault'
 import { localDate, newId, stageLabels, stages, taskGroup, taskStage, taskStatus, taskStatusLabels, withStatus,
   type Client, type Stage, type Task, type TaskStatus } from '../storage/crm'
-import { clientName, crmOf, dayLabel, Locked } from './crmShared'
+import { clientName, crmOf, dayLabel, Locked, StageChip } from './crmShared'
 
-export function TaskRow({ task, vault, clients, today, showClient = true, compact = false }: {
-  task: Task; vault: Vault; clients: Client[]; today: string; showClient?: boolean; compact?: boolean
+export function TaskRow({ task, vault, clients, today, showClient = true, compact = false, stage }: {
+  task: Task; vault: Vault; clients: Client[]; today: string; showClient?: boolean; compact?: boolean; stage?: Stage
 }) {
   const client = showClient ? clientName(clients, task.clientId) : undefined
   const shared = clients.some(item => item.id === task.clientId && item.handoff)
@@ -42,6 +42,7 @@ export function TaskRow({ task, vault, clients, today, showClient = true, compac
           {client}{compact && shared && ' · תיק משותף'}{client && task.due && ' · '}
           {task.due && <span className={late ? 'late' : undefined}>{dayLabel(task.due)}</span>}
         </small>}
+        {stage && <span className="task-row-stage"><StageChip stage={stage} /></span>}
       </span>
       <select className="task-status" data-status={status} value={status} disabled={vault.busy}
         aria-label={`סטטוס: ${task.title}`} onChange={event => {
@@ -206,6 +207,7 @@ export function Tasks({ vault }: { vault: Vault }) {
   const templates = stageTemplates(vault.data?.workspace)
 
   if (!crm) return <><h1>משימות</h1><Locked vault={vault} /></>
+  const selectView = (next: TaskView) => { setView(next); setStage('') }
   const visible = crm.tasks.filter(task => {
     if (view === 'done') return task.done
     if (task.done) return false
@@ -231,30 +233,34 @@ export function Tasks({ vault }: { vault: Vault }) {
       </div>
       <div id="tasks-add-form" hidden={!adding}>
         {adding && <AddTask vault={vault} clients={crm.clients} onAdded={() => {
-          setView('open')
-          setStage('')
+          selectView('open')
           setAdding(false)
           addButton.current?.focus()
         }} />}
       </div>
       <div className="task-filters" role="group" aria-label="תצוגת משימות">
         {(Object.keys(views) as TaskView[]).map(key => <button key={key} type="button" className="pill"
-          aria-pressed={view === key} onClick={() => { setView(key); setStage('') }}>{views[key]}</button>)}
+          aria-pressed={view === key} onClick={() => selectView(key)}>{views[key]}</button>)}
       </div>
-      {stageKeys.size > 0 && <label className="task-stage-filter">לפי שלב
+      {stageKeys.size > 0 && <label className="task-stage-filter"><span><ListFilter size={16} aria-hidden="true" />סינון לפי שלב</span>
         <select value={effectiveStage} onChange={event => setStage(event.target.value)}>
           <option value="">כל השלבים</option>
           {stages.filter(key => stageKeys.has(key)).map(key => <option key={key} value={key}>{stageLabels[key]}</option>)}
           {stageKeys.has('general') && <option value="general">כללי</option>}
         </select>
       </label>}
-      {filtered.length === 0 && <p className="panel quiet section">{view === 'urgent' ? 'אין משימות להיום או באיחור.'
-        : view === 'done' ? 'אין משימות שבוצעו.' : 'אין משימות פתוחות.'}</p>}
+      {filtered.length === 0 && <div className="panel task-empty">
+        <span className="task-empty-icon"><ClipboardList size={21} aria-hidden="true" /></span>
+        <p>{view === 'urgent' ? 'אין משימות להיום או באיחור.'
+          : view === 'done' ? 'אין משימות שבוצעו.' : 'אין משימות פתוחות.'}</p>
+        {view === 'urgent' && crm.tasks.some(task => !task.done) &&
+          <button type="button" className="pill secondary-action" onClick={() => selectView('open')}>הצגת המשימות הפתוחות</button>}
+      </div>}
       {groups.filter(group => group.tasks.length > 0).map(group => (
         <section key={group.label} className="task-list-group">
           {group.label && <h2 className={group.label === 'באיחור' ? 'late' : undefined}>{group.label}</h2>}
           <ul className="row-list task-list">{group.tasks.map(task =>
-            <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} compact />)}</ul>
+            <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} stage={taskStage(task, templates)} compact />)}</ul>
         </section>
       ))}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
