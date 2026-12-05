@@ -183,9 +183,9 @@ export function App() {
     <>
       <header className="topbar">
         <div className="frame header-inner">
-          <a className="brand" href="#home" aria-label="משכנתא PRO, היום">
-            <span className="brand-icon"><Sun size={21} aria-hidden="true" /></span>
-            <span>משכנתא <bdi>PRO</bdi></span>
+          <a className="brand" href="#home">
+            <img className="brand-icon" src="./icon-192.png" alt="" width={44} height={44} />
+            <span className="brand-name">בנימין<small>יועץ משכנתאות ופיננסי</small></span>
           </a>
           <div className="header-actions">
             {vault.data && <button className="icon-button" onClick={vault.lock} aria-label="נעילת הנתונים"><LockKeyholeOpen size={21} /></button>}

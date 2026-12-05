@@ -16,8 +16,7 @@ export function LockScreen({ vault, update }: { vault: Vault; update?: () => voi
     <main className="lock-screen">
       <div className="lock-screen-content">
         <div className="brand lock-brand">
-          <span className="brand-icon"><LockKeyhole size={21} aria-hidden="true" /></span>
-          <span>משכנתא <bdi>PRO</bdi></span>
+          <img src="./binyamin-logo.png" alt="בנימין, יועץ משכנתאות ופיננסי" width={280} height={364} />
         </div>
         {update && <div className="update-bar" role="status">
           <span>גרסה חדשה זמינה.</span>

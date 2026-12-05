@@ -187,7 +187,8 @@
 /* Web app: passcode lock and update notice */
 .lock-screen { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
 .lock-screen-content { width: min(100%, 440px); display: grid; gap: 14px; }
-.lock-brand { justify-content: center; font-size: 1.15rem; }
+.lock-brand { justify-content: center; }
+.lock-brand img { width: 106px; height: auto; border-radius: 12px; }
 .lock-screen .lock-form h1 { font-size: clamp(1.4rem, 5vw, 1.8rem); }
 .lock-screen .update-bar { margin-top: 0; }
 .lock-form { display: grid; gap: 12px; text-align: start; }

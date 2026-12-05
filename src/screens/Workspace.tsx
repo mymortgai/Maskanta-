@@ -34,7 +34,7 @@ export function Settings({ vault }: { vault: Vault }) {
             </div>
           </CalculatorDisclosure>
         </>}
-        <CalculatorDisclosure title="אודות משכנתא PRO" icon={Smartphone} color="blue" summary={appVersion}>
+        <CalculatorDisclosure title="אודות בנימין" icon={Smartphone} color="blue" summary={appVersion}>
           <p className="financing-hint">כלי עבודה אישי ליועץ משכנתאות. החישובים הם סימולציה ואינם אישור בנקאי.</p>
         </CalculatorDisclosure>
         {vault.data && <CalculatorDisclosure title="ייצוא גלוי ומחיקה" icon={TriangleAlert} color="blue" summary="">
