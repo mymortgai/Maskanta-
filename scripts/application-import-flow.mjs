@@ -35,6 +35,7 @@ try {
   for (const index of [0, 1]) await page.locator('.lock-form input[autocomplete="new-password"]').nth(index).fill('test-passphrase')
   await page.getByRole('button', { name: 'יצירה ופתיחה' }).click()
   await page.getByRole('link', { name: 'לקוח חדש', exact: true }).click()
+  await page.getByRole('button', { name: 'ייבוא PDF', exact: true }).click()
   const input = page.getByLabel(/בחירת מסמך/)
   const apply = page.getByRole('button', { name: 'מילוי טיוטה' })
   for (const [index, buffer] of [searchable, scanned].entries()) {
@@ -51,9 +52,10 @@ try {
     assert.equal(await page.getByLabel('שם הלקוח', { exact: true }).inputValue(), '')
     if (index === 0) await page.getByRole('button', { name: 'ניקוי תוצאות' }).click()
   }
-  await page.getByLabel('שם הלקוח', { exact: true }).fill('תיק מדומה')
   await page.getByRole('checkbox', { name: /משכנתא מבוקשת/ }).uncheck()
   await apply.click()
+  await page.getByLabel('שם הלקוח', { exact: true }).fill('תיק מדומה')
+
   assert.equal(await page.getByLabel('שם הלקוח', { exact: true }).inputValue(), 'תיק מדומה')
   assert.equal(await page.getByLabel('מחיר הרכישה (₪)', { exact: true }).inputValue(), '2,200,000')
   assert.equal(await page.getByLabel('סכום הלוואה (₪)', { exact: true }).inputValue(), '')

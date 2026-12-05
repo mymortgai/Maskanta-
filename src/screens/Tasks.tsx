@@ -228,7 +228,7 @@ export function Tasks({ vault }: { vault: Vault }) {
         <h1>משימות</h1>
         <button ref={addButton} type="button" className="calculate-button quick-action tasks-add"
           aria-expanded={adding} aria-controls="tasks-add-form" onClick={() => setAdding(!adding)}>
-          {adding ? 'סגירת טופס' : <><Plus size={18} aria-hidden="true" />משימה</>}
+          {adding ? 'סגירת טופס' : <><Plus size={18} aria-hidden="true" />משימה חדשה</>}
         </button>
       </div>
       <div id="tasks-add-form" hidden={!adding}>

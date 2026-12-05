@@ -81,6 +81,7 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
 }
 
 function NewClient({ vault }: { vault: Vault }) {
+  const [intakeMode, setIntakeMode] = useState<'manual' | 'pdf'>('manual')
   const [draft, setDraft] = useState(() => blankClient(''))
   const [problem, setProblem] = useState('')
   const [filledApplication, setFilledApplication] = useState(false)
@@ -103,7 +104,7 @@ function NewClient({ vault }: { vault: Vault }) {
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!name.trim()) return
+    if (intakeMode !== 'manual' || !name.trim()) return
     const invalid = applicationIdentityProblem(draft)
     if (invalid) { setProblem(invalid); return }
     const { price, loan, recognizedValue, application, borrowers } = draft
@@ -123,68 +124,75 @@ function NewClient({ vault }: { vault: Vault }) {
   return (
     <>
       <a className="back" href="#clients"><ArrowRight size={17} aria-hidden="true" /> ללקוחות</a>
-      <header className="new-client-header">
-        <div><h1>לקוח חדש</h1><p>אפשר לפתוח תיק עם שם ולהשלים פרטים בהמשך.</p></div>
-        <span className="icon-tile" aria-hidden="true"><UserPlus size={24} /></span>
+      <header className="page-header">
+        <h1>לקוח חדש</h1>
+        <p>אפשר לפתוח תיק עם שם ולהשלים פרטים בהמשך.</p>
       </header>
+      <div className="intake-mode" role="group" aria-label="דרך פתיחת התיק">
+        <button type="button" aria-pressed={intakeMode === 'manual'} onClick={() => setIntakeMode('manual')}>פתיחה ידנית</button>
+        <button type="button" aria-pressed={intakeMode === 'pdf'} onClick={() => setIntakeMode('pdf')}>ייבוא PDF</button>
+      </div>
       <form className="new-client" onSubmit={create}>
-        <ApplicationPdfImport canEditIdentity={canEditIdentity} onApply={(proposals, recognized) => {
+        {intakeMode === 'pdf' && <ApplicationPdfImport canEditIdentity={canEditIdentity} onApply={(proposals, recognized) => {
           set(mergeApplicationImport(draft, proposals, canEditIdentity, recognized))
           setFilledApplication(true)
           setImportRevision(current => current + 1)
+          setIntakeMode('manual')
           if (applicationDetails.current) applicationDetails.current.open = true
-        }} />
-        <section className="panel calc-form new-client-contact" aria-labelledby="new-client-contact">
-          <h2 id="new-client-contact">פרטי קשר וסוג תיק</h2>
-          <div className="case-detail-fields">
-            <label className="calc-field">שם הלקוח
-              <input value={name} maxLength={80} onChange={event => setName(event.target.value)} required />
+        }} />}
+        <div className="new-client-manual" hidden={intakeMode === 'pdf'}>
+          <section className="panel calc-form new-client-contact" aria-labelledby="new-client-contact">
+            <h2 id="new-client-contact">פרטי קשר וסוג תיק</h2>
+            <div className="case-detail-fields">
+              <label className="calc-field">שם הלקוח
+                <input value={name} maxLength={80} onChange={event => setName(event.target.value)} required />
+              </label>
+              <label className="calc-field">טלפון
+                <input type="tel" inputMode="tel" value={phone} maxLength={30} onChange={event => set({ phone: event.target.value })} />
+              </label>
+            </div>
+            <label className="calc-field">סוג תיק
+              <select value={shared ? 'shared' : 'mine'} onChange={event => setShared(event.target.value === 'shared')}>
+                <option value="mine">תיק שלי</option><option value="shared">תיק משותף</option>
+              </select>
             </label>
-            <label className="calc-field">טלפון
-              <input type="tel" inputMode="tel" value={phone} maxLength={30} onChange={event => set({ phone: event.target.value })} />
+          </section>
+          {shared && <section className="panel calc-form">
+            <h2>פרטי העברת התיק</h2>
+            <label className="calc-field">שלב בקבלת התיק
+              <select value={receivedStage} onChange={event => setReceivedStage(event.target.value as Stage)}>
+                {stages.map(stage => <option key={stage} value={stage}>{stageLabels[stage]}</option>)}
+              </select>
             </label>
+            <label className="calc-field">מה כבר נעשה
+              <textarea rows={3} value={context} maxLength={1000} onChange={event => setContext(event.target.value)} />
+            </label>
+            <label className="calc-field">משימה ראשונה באחריותי
+              <input value={taskTitle} maxLength={160} onChange={event => setTaskTitle(event.target.value)} />
+            </label>
+            <label className="calc-field">תאריך יעד למשימה
+              <input type="date" disabled={!taskTitle.trim()} value={due} onChange={event => setDue(event.target.value)} />
+            </label>
+            <label className="calc-field">שכר טרחה מוסכם
+              <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
+            </label>
+          </section>}
+          <details ref={applicationDetails} className="overview-disclosure new-application">
+            <summary className="panel">
+              <span className="icon-tile mint"><ClipboardList size={19} aria-hidden="true" /></span>
+              <span><strong>השלמת פרטי הבקשה (רשות)</strong><small>עסקה, לווים, הכנסות וזכאות</small></span>
+              <ChevronDown className="new-application-chevron" size={18} aria-hidden="true" />
+            </summary>
+            <ApplicationEditor key={importRevision} form={draft} canEditIdentity={canEditIdentity} onChange={change => {
+              setFilledApplication(true)
+              set(change)
+            }} />
+          </details>
+          {problem && <p className="form-error" role="alert">{problem}</p>}
+          <div className="new-client-actions">
+            <button className="calculate-button" type="submit" disabled={vault.busy || !name.trim()}>פתיחת תיק</button>
+            <a className="pill secondary-action cancel-link" href="#clients">ביטול</a>
           </div>
-          <label className="calc-field">סוג תיק
-            <select value={shared ? 'shared' : 'mine'} onChange={event => setShared(event.target.value === 'shared')}>
-              <option value="mine">תיק שלי</option><option value="shared">תיק משותף</option>
-            </select>
-          </label>
-        </section>
-        {shared && <section className="panel calc-form">
-          <h2>פרטי העברת התיק</h2>
-          <label className="calc-field">שלב בקבלת התיק
-            <select value={receivedStage} onChange={event => setReceivedStage(event.target.value as Stage)}>
-              {stages.map(stage => <option key={stage} value={stage}>{stageLabels[stage]}</option>)}
-            </select>
-          </label>
-          <label className="calc-field">מה כבר נעשה
-            <textarea rows={3} value={context} maxLength={1000} onChange={event => setContext(event.target.value)} />
-          </label>
-          <label className="calc-field">משימה ראשונה באחריותי
-            <input value={taskTitle} maxLength={160} onChange={event => setTaskTitle(event.target.value)} />
-          </label>
-          <label className="calc-field">תאריך יעד למשימה
-            <input type="date" disabled={!taskTitle.trim()} value={due} onChange={event => setDue(event.target.value)} />
-          </label>
-          <label className="calc-field">שכר טרחה מוסכם
-            <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
-          </label>
-        </section>}
-        <details ref={applicationDetails} className="overview-disclosure new-application">
-          <summary className="panel">
-            <span className="icon-tile mint"><ClipboardList size={19} aria-hidden="true" /></span>
-            <span><strong>השלמת פרטי הבקשה (רשות)</strong><small>עסקה, לווים, הכנסות וזכאות</small></span>
-            <ChevronDown className="new-application-chevron" size={18} aria-hidden="true" />
-          </summary>
-          <ApplicationEditor key={importRevision} form={draft} canEditIdentity={canEditIdentity} onChange={change => {
-            setFilledApplication(true)
-            set(change)
-          }} />
-        </details>
-        {problem && <p className="form-error" role="alert">{problem}</p>}
-        <div className="new-client-actions">
-          <button className="calculate-button" type="submit" disabled={vault.busy || !name.trim()}>פתיחת תיק</button>
-          <a className="pill secondary-action cancel-link" href="#clients">ביטול</a>
         </div>
         {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
       </form>

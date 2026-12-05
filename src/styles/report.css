@@ -64,7 +64,6 @@
 .application-report-borrowers > h3 { margin-bottom: 0; }
 .application-report-borrower h4 { margin: 0 0 2px; padding: 6px 9px; background: #e6edf4; color: #122645; font-size: .94rem; }
 .application-report-borrower .application-facts { padding-inline: 9px; }
-.application-report-link { justify-self: start; }
 .application-print-contact { display: none; }
 @media screen and (max-width: 420px) {
   .application-facts { grid-template-columns: 1fr; }

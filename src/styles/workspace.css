@@ -1,11 +1,14 @@
 /* Advisor workspace: today, clients, case, calendar, tasks */
 .header-actions { display: flex; gap: 8px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.title-row, .page-header { min-height: 44px; margin-bottom: 14px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.title-row .calculate-button { width: auto; margin: 0; padding-inline: 13px; color: #fff; }
 .quick-action { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 700; color: var(--teal); }
-.today-header { display: grid; gap: 10px; padding: 16px; border-radius: 19px; color: #fff; background: linear-gradient(135deg, #0a6052, #133443); }
+.today-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 12px; border-radius: 19px; color: #fff; background: linear-gradient(135deg, #0a6052, #133443); }
 .today-intro { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
-.today-intro > svg { box-sizing: content-box; padding: 9px; border-radius: 12px; background: #ffffff20; color: #c5f1e4; flex: none; }
+.today-intro h1 { font-size: clamp(1.25rem, 5vw, 1.75rem); }
+.today-header .quick-actions { grid-column: 1 / -1; }
 .today-header p { color: #d8eee8; margin-top: 2px; font-size: .9rem; }
 .today-rate { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 44px; padding-inline: 10px; border: 1px solid #ffffff45; border-radius: 10px; color: #e4f9f0; font-size: .84rem; }
 .today-rate bdi { font-weight: 700; }
@@ -71,10 +74,12 @@
 .meeting-form-actions .calculate-button { padding-inline: 18px; }
 .locked-open { margin-top: 12px; }
 
-.case-header { margin-top: 4px; box-shadow: 0 3px 10px #12202f0a; }
+.case-header { margin-top: 4px; }
+.case-header.panel { padding: 12px; }
 .case-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .case-title > div:first-child { min-width: 0; }
-.case-title h1 { font-size: clamp(1.45rem, 5vw, 2rem); overflow-wrap: anywhere; }
+.case-title h1 { overflow-wrap: anywhere; }
+.case-stage-status { margin-block: 4px; }
 .case-phone { color: var(--muted); overflow-wrap: anywhere; }
 .case-contact { display: flex; flex: none; gap: 6px; }
 .case-contact .icon-button { color: var(--teal); background: #edf7f4; }
@@ -166,7 +171,6 @@
 @media (min-width: 620px) { .tool-shortcuts { grid-template-columns: 1fr 1fr; } }
 
 /* Mixes and bank offers in a case */
-.page-header { margin-bottom: 14px; }
 .page-header p { color: var(--muted); margin-top: 5px; line-height: 1.5; }
 .bank-picks { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
 .bank-picks small { color: var(--muted); }

@@ -53,6 +53,11 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
           <div>
             <h1>{client.name}</h1>
             {client.phone && <bdi className="case-phone">{client.phone}</bdi>}
+            <div className="case-stage case-stage-status">
+              <StageChip stage={client.stage} />
+              {client.handoff && <span className="stage-chip">תיק משותף</span>}
+              <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
+            </div>
           </div>
           <div className="case-contact">
             {client.phone && <a className="icon-button" href={`tel:${client.phone.replace(/[^\d+]/g, '')}`} aria-label={`חיוג אל ${client.name}`}><Phone size={20} /></a>}
@@ -61,9 +66,6 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
         </div>
         <StageBar stage={client.stage} />
         <div className="case-stage">
-          <StageChip stage={client.stage} />
-          {client.handoff && <span className="stage-chip">תיק משותף</span>}
-          <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
           <div className="case-stage-actions">
             {next && <button className="calculate-button case-advance" type="button" disabled={vault.busy || stageDraft !== undefined}
               onClick={() => void vault.crm(current => moveStage(current, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
@@ -219,7 +221,12 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
     <div className="case-section case-data-reader">
       <div className="section-heading">
         <h2>נתוני הבקשה</h2>
-        <button type="button" className="pill secondary-action" onClick={() => setEditing(true)}>עריכת נתונים</button>
+        <div className="case-data-actions">
+          <button type="button" className="calculate-button" onClick={() => setEditing(true)}>עריכת נתונים</button>
+          <a className="pill secondary-action" href={`#client/${client.id}/application-report`}>
+            <FileText size={16} aria-hidden="true" />סיכום בקשה (PDF)
+          </a>
+        </div>
       </div>
       {saved && <p role="status" className="financing-hint">הנתונים נשמרו.</p>}
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
@@ -235,9 +242,6 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
         {client.handoff.context && <p className="handoff-context">{client.handoff.context}</p>}
         {client.handoff.feeAgreement && <p>{client.handoff.feeAgreement}</p>}
       </section>}
-      <a className="back application-report-link" href={`#client/${client.id}/application-report`}>
-        <FileText size={18} aria-hidden="true" />סיכום בקשה (PDF)
-      </a>
       <section className="panel danger-zone">
         <h2>מחיקת התיק</h2>
         {removing ? <>

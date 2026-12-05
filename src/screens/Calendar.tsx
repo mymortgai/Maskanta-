@@ -33,7 +33,7 @@ export function Calendar({ vault, adding, clientId }: { vault: Vault; adding: bo
     <>
       <div className="title-row">
         <h1>יומן</h1>
-        {!adding && <a className="pill quick-action" href="#calendar/new"><Plus size={18} aria-hidden="true" />פגישה חדשה</a>}
+        {!adding && <a className="calculate-button quick-action" href="#calendar/new"><Plus size={18} aria-hidden="true" />פגישה חדשה</a>}
       </div>
       {adding && <MeetingForm vault={vault} clients={crm.clients} clientId={clientId} date={selected < today ? today : selected} />}
       <section className="panel week">

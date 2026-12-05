@@ -36,7 +36,7 @@ export function CalculatorLibrary({ favorites, toggleFavorite, recents, onOpenRe
 
   return (
     <>
-      <h1>כלים</h1>
+      <header className="page-header"><h1>כלים</h1></header>
       <div className="tool-shortcuts">
         <a className="panel tool-feature tool-feature-primary" href="#mixes">
           <span className="icon-tile mint"><Layers size={22} aria-hidden="true" /></span>

@@ -69,9 +69,11 @@ export function ApplicationReport({ vault, clientId, preview }: { vault: Vault; 
     <>
       <div className="no-print">
         {back}
-        <header className="page-header"><h1>{preview ? 'תצוגה מקדימה' : 'סיכום בקשת משכנתא'}</h1></header>
+        <header className="page-header">
+          <h1>{preview ? 'תצוגה מקדימה' : 'סיכום בקשת משכנתא'}</h1>
+          <p>{client.name}</p>
+        </header>
         {!preview && <div className="panel report-options application-preview-options">
-          <h2>{client.name}</h2>
           <button type="button" className="calculate-button" onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" /> הדפסה / שמירה כ־PDF
           </button>
@@ -105,6 +107,14 @@ function ReportPage({ brand, children, continuation = false }: { brand?: ReactNo
     <thead><tr><td>{brand}</td></tr></thead>
     <tbody><tr><td>{children}</td></tr></tbody>
   </table>
+}
+
+function ReportDetailGroup({ disclosure, title, children }: { disclosure: boolean; title: string; children: ReactNode }) {
+  if (!disclosure) return <>{children}</>
+  return <details className="application-read-group">
+    <summary>{title}</summary>
+    {children}
+  </details>
 }
 
 export function ApplicationReportContent({ client, showFullIdentity = false, brand, masthead }: {
@@ -165,52 +175,56 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
         </div>
       </ReportPage>
       <ReportPage brand={brand} continuation>
-        <div className="application-report-details">
-          {brand && <header className="application-report-continuation">
-            <div><p>סיכום בקשת משכנתא · {client.name}</p><h2>פרטי הלווים והכנסות</h2></div>
-          </header>}
-          <div className="application-report-borrowers">
-            <h3>פרטי הלווים</h3>
-            {client.borrowers.map((borrower, index) => <section className="application-report-borrower" key={index}>
-              <h4>לווה {index + 1}{borrower.name && ` · ${borrower.name}`}</h4>
-              <Facts facts={[
-                ['מספר תעודת זהות', borrower.identityNumber && (showFullIdentity ? borrower.identityNumber : `•••••${borrower.identityNumber.slice(-4)}`)],
-                ...availableFacts([
-                  ['טלפון', borrower.phone], ['דוא״ל', borrower.email], ['כתובת מגורים', borrower.address],
-                  ['תעסוקה', employmentLabels[borrower.employment]], ['מקום עבודה', borrower.employer], ['תפקיד', borrower.jobTitle],
-                  ['תחילת עבודה', borrower.employmentStart && dayLabel(borrower.employmentStart, { dateStyle: 'long' })],
-                  ...((borrower.payslips ?? []).map((amount, position): Fact => [`תלוש ${position + 1} נטו`, savedCash(amount)])),
-                  ['מקור ההכנסה העיקרית', borrower.usePayslipAverage ? 'ממוצע של שלושה תלושים' : borrower.income ? 'הכנסה שהוזנה' : undefined],
-                  ['הכנסה ידנית לחודש', borrower.usePayslipAverage ? undefined : savedCash(borrower.income)],
-                  ['סך הכנסה נטו לחודש כולל הכנסות נוספות', cash(borrowerIncome(borrower))],
-                  ['התחייבויות לחודש', savedCash(borrower.commitments)],
-                ]),
-              ]} />
-            </section>)}
+        <ReportDetailGroup disclosure={!brand} title="פרטי הלווים והכנסות">
+          <div className="application-report-details">
+            {brand && <header className="application-report-continuation">
+              <div><p>סיכום בקשת משכנתא · {client.name}</p><h2>פרטי הלווים והכנסות</h2></div>
+            </header>}
+            <div className="application-report-borrowers">
+              <h3>פרטי הלווים</h3>
+              {client.borrowers.map((borrower, index) => <section className="application-report-borrower" key={index}>
+                <h4>לווה {index + 1}{borrower.name && ` · ${borrower.name}`}</h4>
+                <Facts facts={[
+                  ['מספר תעודת זהות', borrower.identityNumber && (showFullIdentity ? borrower.identityNumber : `•••••${borrower.identityNumber.slice(-4)}`)],
+                  ...availableFacts([
+                    ['טלפון', borrower.phone], ['דוא״ל', borrower.email], ['כתובת מגורים', borrower.address],
+                    ['תעסוקה', employmentLabels[borrower.employment]], ['מקום עבודה', borrower.employer], ['תפקיד', borrower.jobTitle],
+                    ['תחילת עבודה', borrower.employmentStart && dayLabel(borrower.employmentStart, { dateStyle: 'long' })],
+                    ...((borrower.payslips ?? []).map((amount, position): Fact => [`תלוש ${position + 1} נטו`, savedCash(amount)])),
+                    ['מקור ההכנסה העיקרית', borrower.usePayslipAverage ? 'ממוצע של שלושה תלושים' : borrower.income ? 'הכנסה שהוזנה' : undefined],
+                    ['הכנסה ידנית לחודש', borrower.usePayslipAverage ? undefined : savedCash(borrower.income)],
+                    ['סך הכנסה נטו לחודש כולל הכנסות נוספות', cash(borrowerIncome(borrower))],
+                    ['התחייבויות לחודש', savedCash(borrower.commitments)],
+                  ]),
+                ]} />
+              </section>)}
+            </div>
+            {otherIncome.length > 0 && <section className="application-report-table">
+              <h3>הכנסות נוספות</h3>
+              <table className="report-table">
+                <thead><tr><th scope="col">לווה</th><th scope="col">מקור</th><th scope="col">נטו לחודש</th></tr></thead>
+                <tbody>{otherIncome.map((item, index) => <tr key={index}>
+                  <td>{item.borrower}</td><td>{item.source || '—'}</td><td><bdi>{savedCash(item.amount) ?? '—'}</bdi></td>
+                </tr>)}</tbody>
+              </table>
+            </section>}
           </div>
-          {otherIncome.length > 0 && <section className="application-report-table">
-            <h3>הכנסות נוספות</h3>
-            <table className="report-table">
-              <thead><tr><th scope="col">לווה</th><th scope="col">מקור</th><th scope="col">נטו לחודש</th></tr></thead>
-              <tbody>{otherIncome.map((item, index) => <tr key={index}>
-                <td>{item.borrower}</td><td>{item.source || '—'}</td><td><bdi>{savedCash(item.amount) ?? '—'}</bdi></td>
-              </tr>)}</tbody>
-            </table>
-          </section>}
-        </div>
+        </ReportDetailGroup>
       </ReportPage>
       {(brand || eligibility.length > 0 || borrowerEligibility.length > 0) && <ReportPage brand={brand} continuation>
-        <section className="application-report-table">
-          {brand ? <header className="application-report-continuation">
-            <div><p>סיכום בקשת משכנתא · {client.name}</p><h2>נתוני זכאות</h2></div>
-          </header> : <h3>נתוני זכאות</h3>}
-          {eligibility.length > 0 && <section className="application-report-eligibility"><h3>נתוני משפחה</h3><Facts facts={eligibility} /></section>}
-          {borrowerEligibility.map(item => <section className="application-report-borrower" key={item.index}>
-            <h4>{item.name}</h4><Facts facts={item.facts} />
-          </section>)}
-          {eligibility.length === 0 && borrowerEligibility.length === 0 && <p className="application-report-eligibility">לא הוזנו נתוני זכאות בתיק.</p>}
-          {brand && <footer className="report-foot">סיכום בהתאם לנתונים שנשמרו בתיק במועד ההפקה.</footer>}
-        </section>
+        <ReportDetailGroup disclosure={!brand} title="נתוני זכאות">
+          <section className="application-report-table">
+            {brand ? <header className="application-report-continuation">
+              <div><p>סיכום בקשת משכנתא · {client.name}</p><h2>נתוני זכאות</h2></div>
+            </header> : null}
+            {eligibility.length > 0 && <section className="application-report-eligibility"><h3>נתוני משפחה</h3><Facts facts={eligibility} /></section>}
+            {borrowerEligibility.map(item => <section className="application-report-borrower" key={item.index}>
+              <h4>{item.name}</h4><Facts facts={item.facts} />
+            </section>)}
+            {eligibility.length === 0 && borrowerEligibility.length === 0 && <p className="application-report-eligibility">לא הוזנו נתוני זכאות בתיק.</p>}
+            {brand && <footer className="report-foot">סיכום בהתאם לנתונים שנשמרו בתיק במועד ההפקה.</footer>}
+          </section>
+        </ReportDetailGroup>
       </ReportPage>}
     </>
   )

@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ListChecks, MapPin, ShieldAlert, Sun, UserPlus, UsersRound } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ListChecks, MapPin, ShieldAlert, UserPlus, UsersRound } from 'lucide-react'
 import { backupAge, backupDue, documentsDueForReview } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import type { Vault } from '../storage/useVault'
@@ -27,7 +27,6 @@ export function Today({ vault }: { vault: Vault }) {
             <h1>{greeting(now.getHours())}</h1>
             <p>{now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
-          <Sun size={24} aria-hidden="true" />
         </div>
         <a className="today-rate" href="#settings">פריים <bdi>{prime.toFixed(2)}%</bdi><ChevronLeft size={15} aria-hidden="true" /></a>
         {crm && <div className="quick-actions">
