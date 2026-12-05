@@ -34,16 +34,25 @@
 
 .application-report { overflow-wrap: anywhere; gap: 18px; }
 .application-masthead {
-  display: flex; justify-content: space-between; align-items: start; gap: 10px;
   padding: 14px; border-radius: 10px;
   color: #fff; background: #122645; border-inline-start: 5px solid #18877b;
 }
 .application-masthead h2 { font-size: 1.45rem; line-height: 1.2; margin-block: 3px 5px; }
 .application-masthead-kind { color: #bce9df; font-weight: 700; }
 .application-signature { display: grid; justify-items: end; gap: 2px; text-align: end; font-size: .76rem; min-width: 0; }
-.application-signature img { width: 48px; height: auto; border-radius: 4px; }
+.application-report-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-end: 8px;
+  border-bottom: 2px solid var(--teal);
+}
+.application-report-brand img { flex: none; }
+.application-signature strong { font-size: .98rem; }
+.application-report-brand img { width: 48px; height: auto; border-radius: 4px; }
 .application-report h3 { margin: 0 0 7px; padding-bottom: 4px; border-bottom: 2px solid #18877b; }
-.application-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); margin: 0; }
+.application-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); margin: 0; gap: 6px; }
 .application-metrics > div { padding: 9px; border-inline-start: 2px solid #18877b; background: #f3f7fa; }
 .application-metrics dt, .application-facts dt { font-size: .78rem; color: #43566e; }
 .application-metrics dd { margin: 4px 0 0; font-weight: 800; color: #122645; font-size: 1.02rem; }
@@ -56,18 +65,55 @@
 .application-report-borrower h4 { margin: 0 0 2px; padding: 6px 9px; background: #e6edf4; color: #122645; font-size: .94rem; }
 .application-report-borrower .application-facts { padding-inline: 9px; }
 .application-report-link { justify-self: start; }
+.application-print-contact { display: none; }
 @media screen and (max-width: 420px) {
   .application-facts { grid-template-columns: 1fr; }
 }
+.application-report-overview, .application-report-details { display: contents; }
+.application-report-continuation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.application-report-continuation h2 { margin-top: 4px; }
+
 @media print {
-  .application-report { gap: 8px; }
+  @page application-request {
+    size: A4;
+    margin: 39mm 14mm 14mm;
+    @top-right {
+      content: "";
+      width: 20mm;
+      background: url("/binyamin-logo.png") right center / auto 23mm no-repeat;
+      print-color-adjust: exact;
+    }
+    @top-left {
+      content: "בנימין אמבאו\A יועץ משכנתאות ופיננסי";
+      white-space: pre;
+      text-align: left;
+      direction: rtl;
+      font: 700 11pt/1.6 Heebo, Arial, sans-serif;
+      color: #122645;
+    }
+  }
+  .application-report { display: block; page: application-request; line-height: 1.5; }
+  .application-report-brand { display: none; }
+  .application-print-contact { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .application-report-overview, .application-report-details { display: block; }
+  .application-report-details { break-before: page; }
+  .application-report-continuation, .application-masthead { break-inside: avoid; break-after: avoid; }
+  .application-report-overview > section, .application-report-details > section,
+  .application-report-borrowers, .application-report .report-foot { margin-block-start: 6mm; }
   .application-masthead, .application-metrics > div, .application-report-borrower h4 { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .application-report .application-report-table, .application-report .application-report-borrower { break-inside: auto; }
   .application-report h3, .application-report h4 { break-after: avoid; }
   .application-report tr, .application-facts > div, .application-metrics > div { break-inside: avoid; }
-  .application-masthead { padding: 11px; }
-  .application-report h3 { margin-bottom: 5px; }
-  .application-report-borrowers { gap: 6px; }
-  .application-facts > div { padding-block: 3px; }
-  .application-report .report-foot { padding-top: 6px; }
+  .application-masthead { padding: 6mm; }
+  .application-report-borrowers { display: block; }
+  .application-report-borrower + .application-report-borrower { margin-block-start: 4mm; }
+  .application-facts > div { padding-block: 2mm; }
 }

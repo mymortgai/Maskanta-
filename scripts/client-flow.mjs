@@ -76,6 +76,8 @@ try {
   const application = page.getByRole('article', { name: 'סיכום הבקשה להדפסה' })
   await application.getByText('000000018', { exact: true }).waitFor()
   await application.getByAltText('בנימין, יועץ משכנתאות ופיננסי').waitFor()
+  await application.locator('.application-signature').getByText('בנימין אמבאו', { exact: true }).waitFor()
+  await application.getByRole('heading', { name: 'לווים, הכנסות וזכאות' }).waitFor()
   await application.getByText('78.95%', { exact: true }).waitFor()
   await application.getByText('נתוני זכאות', { exact: true }).waitFor()
   await application.getByText('שנות נישואין מלאות', { exact: true }).waitFor()
