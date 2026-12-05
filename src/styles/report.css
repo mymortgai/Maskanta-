@@ -81,30 +81,24 @@
 }
 .application-report-continuation h2 { margin-top: 4px; }
 
+.application-report-eligibility { margin-block: 12px; }
+@media screen {
+  .application-print-page, .application-print-page > :is(thead, tbody),
+  .application-print-page > :is(thead, tbody) > tr,
+  .application-print-page > :is(thead, tbody) > tr > td { display: contents; }
+  .application-print-continuation .application-report-brand { display: none; }
+}
 @media print {
-  @page application-request {
-    size: A4;
-    margin: 39mm 14mm 14mm;
-    @top-right {
-      content: "";
-      width: 20mm;
-      background: url("/binyamin-logo.png") right center / auto 23mm no-repeat;
-      print-color-adjust: exact;
-    }
-    @top-left {
-      content: "בנימין אמבאו\A יועץ משכנתאות ופיננסי";
-      white-space: pre;
-      text-align: left;
-      direction: rtl;
-      font: 700 11pt/1.6 Heebo, Arial, sans-serif;
-      color: #122645;
-    }
-  }
-  .application-report { display: block; page: application-request; line-height: 1.5; }
-  .application-report-brand { display: none; }
+  .application-report { display: block; line-height: 1.5; }
+  .application-print-page { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .application-print-page > :is(thead, tbody) > tr > td { padding: 0; vertical-align: top; }
+  .application-print-page > thead { display: table-header-group; break-inside: avoid; }
+  .application-print-page .application-report-brand { margin-bottom: 5mm; }
+  .application-print-page .application-report-brand img { width: 17mm; }
+  .application-print-continuation { break-before: page; }
+  .application-report > .application-print-page > tbody > tr { break-inside: auto; }
   .application-print-contact { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .application-report-overview, .application-report-details { display: block; }
-  .application-report-details { break-before: page; }
   .application-report-continuation, .application-masthead { break-inside: avoid; break-after: avoid; }
   .application-report-overview > section, .application-report-details > section,
   .application-report-borrowers, .application-report .report-foot { margin-block-start: 6mm; }
