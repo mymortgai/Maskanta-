@@ -219,3 +219,17 @@
 .client-row-meta { margin-top: 2px; }
 .client-shared { font-size: .74rem; font-weight: 700; color: #40536c; background: #edf1f6; border-radius: 7px; padding: 2px 6px; }
 .client-chevron { flex: none; align-self: center; color: var(--teal); }
+
+.case-details-card { gap: 12px; }
+.case-section > .case-details-card h2 { margin: 0; }
+.case-detail-group { min-width: 0; display: grid; gap: 8px; }
+.case-detail-group h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--teal); font-size: .92rem; }
+.case-detail-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.case-detail-fields .calc-field { min-width: 0; align-content: start; font-size: .86rem; font-weight: 700; }
+.case-detail-fields .calc-field input { min-height: 44px; min-width: 0; border-color: #aeb9c8; border-radius: 13px; font-weight: 400; }
+.case-deal-fields { padding: 11px; border-radius: 14px; background: #eff7f3; }
+.case-bank-value { grid-column: 1 / -1; }
+.case-bank-value small { margin-inline-start: 4px; color: var(--muted); }
+@media (max-width: 345px) {
+  .case-detail-fields { grid-template-columns: 1fr; }
+}

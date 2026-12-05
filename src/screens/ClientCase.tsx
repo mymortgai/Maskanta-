@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Target, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, House, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Target, Trash2, UserRound } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
@@ -222,17 +222,26 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
 
   return (
     <form className="case-section" onSubmit={save}>
-      <section className="panel calc-form">
-        <h2>פרטי קשר ועסקה</h2>
-        <div className="mix-fields">
-          <label className="calc-field">שם<input value={form.name} maxLength={80} required onChange={event => set({ name: event.target.value })} /></label>
-          <label className="calc-field">טלפון<input type="tel" value={form.phone} maxLength={30} onChange={event => set({ phone: event.target.value })} /></label>
-          <label className="calc-field">מחיר הרכישה (₪)<input inputMode="numeric" value={grouped(form.price)} onChange={event => set({ price: amount(event.target.value) })} /></label>
-          <label className="calc-field">שווי מוכר לבנק (₪, אופציונלי)
-            <input inputMode="numeric" value={grouped(form.recognizedValue ?? '')}
-              onChange={event => set({ recognizedValue: amount(event.target.value).replace(/^0$/, '') })} />
-          </label>
-          <label className="calc-field">סכום הלוואה (₪)<input inputMode="numeric" value={grouped(form.loan)} onChange={event => set({ loan: amount(event.target.value) })} /></label>
+      <section className="panel calc-form case-details-card" aria-labelledby="case-contact-deal">
+        <h2 id="case-contact-deal">פרטי קשר ועסקה</h2>
+        <div className="case-detail-group" role="group" aria-labelledby="case-contact-fields">
+          <h3 id="case-contact-fields"><UserRound size={17} aria-hidden="true" />פרטי קשר</h3>
+          <div className="case-detail-fields">
+            <label className="calc-field">שם<input value={form.name} maxLength={80} required onChange={event => set({ name: event.target.value })} /></label>
+            <label className="calc-field">טלפון<input type="tel" value={form.phone} maxLength={30} onChange={event => set({ phone: event.target.value })} /></label>
+          </div>
+        </div>
+        <div className="case-detail-group case-deal-fields" role="group" aria-labelledby="case-deal-fields">
+          <h3 id="case-deal-fields"><House size={17} aria-hidden="true" />סכומי העסקה</h3>
+          <div className="case-detail-fields">
+            <label className="calc-field">מחיר הרכישה (₪)<input inputMode="numeric" value={grouped(form.price)} onChange={event => set({ price: amount(event.target.value) })} /></label>
+            <label className="calc-field">סכום הלוואה (₪)<input inputMode="numeric" value={grouped(form.loan)} onChange={event => set({ loan: amount(event.target.value) })} /></label>
+            <label className="calc-field case-bank-value">
+              <span>שווי מוכר לבנק (₪) <small>רשות</small></span>
+              <input inputMode="numeric" value={grouped(form.recognizedValue ?? '')}
+                onChange={event => set({ recognizedValue: amount(event.target.value).replace(/^0$/, '') })} />
+            </label>
+          </div>
         </div>
       </section>
       {form.handoff && <section className="panel calc-form">
