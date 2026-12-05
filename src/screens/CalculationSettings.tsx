@@ -46,10 +46,10 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
       <p className="financing-hint">הבדיקות מכסות את המגבלות המפורטות כאן. תנאים וחריגים מופיעים בהוראה הרשמית.</p>
     </CalculatorDisclosure>
     {!bank.limits && <p className="panel settings-warning" role="status">הנוסח שזוהה ממתין לאימות. בדיקות המגבלות מושעות עד לאימותו.</p>}
-    <CalculatorCard title="העדפות חישוב" icon={SlidersHorizontal} color="blue">
+    <CalculatorDisclosure title="העדפות חישוב" icon={SlidersHorizontal} color="blue" summary="יחס החזר ועיגול">
       {vault.data ? <PreferenceForm preferences={vault.data.preferences} vault={vault} /> :
         <p className="financing-hint">פתח את הנתונים כדי לערוך את יעד יחס ההחזר ואת עיגול הסכומים.</p>}
-    </CalculatorCard>
+    </CalculatorDisclosure>
   </>
 }
 

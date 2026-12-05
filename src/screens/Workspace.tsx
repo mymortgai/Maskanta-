@@ -1,5 +1,5 @@
-import { Smartphone } from 'lucide-react'
-import { CalculatorCard } from './CalculatorSections'
+import { BriefcaseBusiness, ShieldCheck, Smartphone, TriangleAlert } from 'lucide-react'
+import { CalculatorDisclosure } from './CalculatorSections'
 import { CalculationSettings } from './CalculationSettings'
 import type { Vault } from '../storage/useVault'
 import { DangerZone, PasscodeSettings, VaultSettings } from './VaultSettings'
@@ -17,23 +17,29 @@ export function Settings({ vault }: { vault: Vault }) {
           <p className="financing-hint">גיבוי, בנקים, משימות לפי שלב ופרופיל היועץ נשמרים בנתונים המוצפנים. פתח אותם כדי לערוך.</p>
           <Locked vault={vault} />
         </section>}
-        <h2 className="settings-group">נתוני שוק והעדפות חישוב</h2>
         <CalculationSettings vault={vault} />
         {vault.data && <>
-          <h2 className="settings-group">עבודה עם תיקים</h2>
-          <BankSettings vault={vault} />
-          <StageTaskSettings vault={vault} />
-          <ProfileSettings vault={vault} />
-          <h2 className="settings-group">גיבוי ואבטחה</h2>
-          <VaultSettings vault={vault} />
-          <LockSettings vault={vault} />
-          <PasscodeSettings vault={vault} />
+          <CalculatorDisclosure title="עבודה עם תיקים" icon={BriefcaseBusiness} color="blue" summary="בנקים, משימות ופרופיל">
+            <div className="settings-topic-content">
+              <BankSettings vault={vault} />
+              <StageTaskSettings vault={vault} />
+              <ProfileSettings vault={vault} />
+            </div>
+          </CalculatorDisclosure>
+          <CalculatorDisclosure title="גיבוי ואבטחה" icon={ShieldCheck} color="mint" summary="גיבוי ונעילה">
+            <div className="settings-topic-content">
+              <VaultSettings vault={vault} />
+              <LockSettings vault={vault} />
+              <PasscodeSettings vault={vault} />
+            </div>
+          </CalculatorDisclosure>
         </>}
-        <h2 className="settings-group">אודות</h2>
-        <CalculatorCard title="משכנתא PRO" icon={Smartphone} color="blue">
-          <p className="financing-hint">גרסה <bdi>{appVersion}</bdi> · כלי עבודה אישי ליועץ משכנתאות. החישובים הם סימולציה ואינם אישור בנקאי.</p>
-        </CalculatorCard>
-        {vault.data && <DangerZone vault={vault} />}
+        <CalculatorDisclosure title="אודות משכנתא PRO" icon={Smartphone} color="blue" summary={appVersion}>
+          <p className="financing-hint">כלי עבודה אישי ליועץ משכנתאות. החישובים הם סימולציה ואינם אישור בנקאי.</p>
+        </CalculatorDisclosure>
+        {vault.data && <CalculatorDisclosure title="ייצוא גלוי ומחיקה" icon={TriangleAlert} color="blue" summary="">
+          <DangerZone vault={vault} />
+        </CalculatorDisclosure>}
       </div>
     </>
   )

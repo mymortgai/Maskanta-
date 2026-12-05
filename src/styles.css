@@ -281,7 +281,7 @@ button:disabled { cursor: default; opacity: .65; }
 .calculator-disclosure-content { display: grid; gap: 12px; padding-block: 3px 14px; }
 .calculator-disclosure-summary { color: #40536c; font-size: .84rem; }
 .calculator-chevron { color: var(--teal); }
-.calculator-disclosure[open] .calculator-chevron { transform: rotate(180deg); }
+.calculator-disclosure[open] > summary .calculator-chevron { transform: rotate(180deg); }
 .redesigned-calculator .calculate-button { min-height: 50px; border-radius: 12px; box-shadow: 0 3px 9px #0b6b5833; }
 .calculator-highlight { scroll-margin-top: 12px; }
 .calculator-highlight h2 { margin-bottom: 12px; }
