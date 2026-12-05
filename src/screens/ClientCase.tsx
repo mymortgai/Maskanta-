@@ -204,7 +204,8 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
   const [problem, setProblem] = useState('')
   const [removing, setRemoving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const set = (change: Partial<Client>) => { setSaved(false); setProblem(''); setForm({ ...form, ...change }) }
+  const [dirty, setDirty] = useState(false)
+  const set = (change: Partial<Client>) => { setSaved(false); setDirty(true); setProblem(''); setForm({ ...form, ...change }) }
   const setBorrower = (index: number, change: Partial<Borrower>) =>
     set({ borrowers: form.borrowers.map((item, position) => position === index ? { ...item, ...change } : item) })
   const setApplication = (change: Partial<Application>) => set({ application: { ...form.application, ...change } })
@@ -223,7 +224,7 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
     const { phone, price, recognizedValue, loan, borrowers, application, handoff } = form
     if (await update(vault, client.id, item => logged({
       ...item, name: form.name.trim(), phone, price, recognizedValue, loan, borrowers, application, handoff,
-    }, 'הנתונים עודכנו'))) setSaved(true)
+    }, 'הנתונים עודכנו'))) { setSaved(true); setDirty(false) }
   }
 
   async function remove() {
@@ -336,6 +337,10 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
       <button className="calculate-button" type="submit" disabled={vault.busy || !form.name.trim()}>שמירת נתונים</button>
       {saved && <p role="status" className="financing-hint">הנתונים נשמרו.</p>}
+      {dirty ? <p className="financing-hint">שמור את השינויים כדי להפיק מהם את סיכום הבקשה.</p>
+        : <a className="back application-report-link" href={`#client/${client.id}/application-report`}>
+          <FileText size={18} aria-hidden="true" />סיכום בקשה (PDF)
+        </a>}
       <section className="panel danger-zone">
         <h2>מחיקת התיק</h2>
         {removing ? <>

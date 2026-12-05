@@ -17,6 +17,7 @@ import { Calendar } from './screens/Calendar'
 import { Tasks } from './screens/Tasks'
 import { proposalTarget } from './screens/Proposals'
 import { Report } from './screens/Report'
+import { ApplicationReport } from './screens/ApplicationReport'
 import { crmOf, Locked, LockScreen } from './screens/crmShared'
 import { stages, type Stage } from './storage/crm'
 
@@ -161,9 +162,10 @@ export function App() {
   if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
     stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
   else if (section === 'client' && param && extra === 'report') screen = <Report vault={vault} clientId={param} />
+  else if (section === 'client' && param && extra === 'application-report') screen = <ApplicationReport vault={vault} clientId={param} />
   else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
   else if (section === 'client' && param) screen = <ClientCase key={route} vault={vault} id={param} openEntry={openEntry}
-    initialSection={extra === 'mixes' ? 'work' : extra === 'documents' ? 'documents' : undefined} />
+    initialSection={extra === 'mixes' ? 'work' : extra === 'documents' ? 'documents' : extra === 'data' ? 'data' : undefined} />
   else if (section === 'calendar') screen = <Calendar key={route} vault={vault} adding={param === 'new'} clientId={extra} />
   else if (route === 'tasks') screen = <Tasks vault={vault} />
   else if (route === 'calculators') screen = null

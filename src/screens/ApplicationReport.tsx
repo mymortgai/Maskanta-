@@ -1,0 +1,131 @@
+import { ArrowRight, Printer } from 'lucide-react'
+import { applicationSummary, borrowerIncome } from '../calculations/clientInput'
+import { formatMoney } from '../calculations/display'
+import { employmentLabels } from '../storage/crm'
+import { native } from '../storage/device'
+import type { Vault } from '../storage/useVault'
+import { crmOf, dayLabel, Locked } from './crmShared'
+
+type Fact = readonly [label: string, value?: string]
+
+function Facts({ facts }: { facts: Fact[] }) {
+  return <dl className="report-facts">{facts.map(([label, value]) => (
+    <div key={label}><dt>{label}</dt><dd><bdi>{value ?? '—'}</bdi></dd></div>
+  ))}</dl>
+}
+
+const cash = (amount?: number) => amount === undefined ? undefined : formatMoney(amount)
+const savedCash = (value?: string) => value?.trim() && Number.isFinite(Number(value)) ? cash(Number(value)) : undefined
+const availableFacts = (facts: Fact[]) => facts.filter(([, value]) => Boolean(value))
+
+export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId: string }) {
+  const crm = crmOf(vault)
+  const client = crm?.clients.find(item => item.id === clientId)
+  const back = <a className="back" href={`#client/${clientId}/data`}><ArrowRight size={17} aria-hidden="true" /> לנתוני התיק</a>
+  if (!crm) return <>{back}<h1>סיכום בקשת משכנתא</h1><Locked vault={vault} /></>
+  if (!client) return <>{back}<h1>סיכום בקשת משכנתא</h1><p className="panel quiet">התיק לא נמצא.</p></>
+  const hasIdentity = client.borrowers.some(borrower => borrower.identityNumber)
+  if (hasIdentity && !native && !vault.documentAccess) return <>
+    {back}<h1>סיכום בקשת משכנתא</h1>
+    <p className="panel">הדוח כולל מספרי זהות. יש לפתוח את הכספת עם קוד בן 12 תווים לפחות כדי להציג אותו.</p>
+    <a className="back" href="#settings">להגדרות</a>
+  </>
+
+  const profile = vault.data?.workspace?.profile
+  const application = client.application
+  const summary = applicationSummary(client)
+  const issued = new Intl.DateTimeFormat('he-IL', { dateStyle: 'long' }).format(new Date())
+  const deal = availableFacts([
+    ['מטרת ההלוואה', application?.purpose],
+    ['סוג עסקה', application?.dealType],
+    ['מיקום הנכס', application?.propertyLocation],
+    ['מחיר החוזה', savedCash(client.price)],
+    ['שווי מוכר לבנק', savedCash(client.recognizedValue)],
+    ['משכנתא מבוקשת', savedCash(client.loan)],
+    ['הון עצמי זמין', savedCash(application?.equity)],
+    [client.recognizedValue ? 'שיעור מימון לפי שווי מוכר' : 'שיעור מימון לפי מחיר חוזה',
+      summary.financingRatio === undefined ? undefined : `${summary.financingRatio.toFixed(2)}%`],
+  ])
+  const eligibility = availableFacts([
+    ['תאריך נישואין', application?.marriageDate && dayLabel(application.marriageDate, { dateStyle: 'long' })],
+    ['ילדים מתחת לגיל 21', application?.childrenUnder21],
+    ['הערות זכאות', application?.eligibilityNotes],
+  ])
+  const otherIncome = client.borrowers.flatMap((borrower, index) =>
+    (borrower.additionalIncome ?? []).filter(item => item.source.trim() || item.amount.trim()).map(item => ({
+      borrower: borrower.name || `לווה ${index + 1}`, ...item,
+    })))
+
+  return (
+    <>
+      <div className="no-print">
+        {back}
+        <header className="page-header"><h1>סיכום בקשת משכנתא</h1></header>
+        <div className="panel report-options">
+          {hasIdentity && <p>הדוח כולל מספרי תעודת זהות מלאים. יש לבדוק את התוכן לפני שמירה או שיתוף.</p>}
+          {(!profile?.name || (!profile.phone && !profile.email)) && <p className="financing-hint">
+            אפשר להשלים את פרטי הקשר שיופיעו בדוח תחת <a className="inline-link" href="#settings">הגדרות ← עבודה עם תיקים ← פרופיל יועץ</a>.
+          </p>}
+          <button type="button" className="calculate-button" onClick={() => window.print()}>
+            <Printer size={18} aria-hidden="true" /> הדפסה / שמירה כ־PDF
+          </button>
+        </div>
+        <h2 className="report-preview-title">תצוגה מקדימה</h2>
+      </div>
+      <article className="report-sheet application-report" aria-label="סיכום הבקשה להדפסה">
+        <header className="report-head">
+          <div>
+            <p className="report-kind">סיכום בקשת משכנתא</p>
+            <h2>{client.name}</h2>
+            {client.phone && <p><bdi>{client.phone}</bdi></p>}
+            <p>{issued}</p>
+          </div>
+          <div className="report-advisor">
+            <img src="./binyamin-logo.png" alt="בנימין, יועץ משכנתאות ופיננסי" width={280} height={364} />
+            {profile?.name && <strong>{profile.name}</strong>}
+            {profile?.phone && <bdi>{profile.phone}</bdi>}
+            {profile?.email && <bdi>{profile.email}</bdi>}
+          </div>
+        </header>
+        {deal.length > 0 && <section><h3>פרטי העסקה והמשכנתא המבוקשת</h3><Facts facts={deal} /></section>}
+        <div className="application-report-borrowers">
+          <h3>פרטי הלווים</h3>
+          {client.borrowers.map((borrower, index) => <section className="application-report-borrower" key={index}>
+            <h4>לווה {index + 1}{borrower.name && ` · ${borrower.name}`}</h4>
+            <Facts facts={[
+              ['מספר תעודת זהות', borrower.identityNumber],
+              ...availableFacts([
+                ['טלפון', borrower.phone], ['דוא״ל', borrower.email], ['כתובת מגורים', borrower.address],
+                ['תעסוקה', employmentLabels[borrower.employment]], ['מקום עבודה', borrower.employer], ['תפקיד', borrower.jobTitle],
+                ['תחילת עבודה', borrower.employmentStart && dayLabel(borrower.employmentStart, { dateStyle: 'long' })],
+                ...((borrower.payslips ?? []).map((amount, position): Fact => [`תלוש ${position + 1} נטו`, savedCash(amount)])),
+                ['מקור ההכנסה העיקרית', borrower.usePayslipAverage ? 'ממוצע של שלושה תלושים' : borrower.income ? 'הכנסה שהוזנה' : undefined],
+                ['הכנסה ידנית לחודש', borrower.usePayslipAverage ? undefined : savedCash(borrower.income)],
+                ['סך הכנסה נטו לחודש כולל הכנסות נוספות', cash(borrowerIncome(borrower))],
+                ['התחייבויות לחודש', savedCash(borrower.commitments)],
+              ]),
+            ]} />
+          </section>)}
+        </div>
+        {otherIncome.length > 0 && <section className="application-report-table">
+          <h3>הכנסות נוספות</h3>
+          <table className="report-table">
+            <thead><tr><th scope="col">לווה</th><th scope="col">מקור</th><th scope="col">נטו לחודש</th></tr></thead>
+            <tbody>{otherIncome.map((item, index) => <tr key={index}>
+              <td>{item.borrower}</td><td>{item.source || '—'}</td><td><bdi>{savedCash(item.amount) ?? '—'}</bdi></td>
+            </tr>)}</tbody>
+          </table>
+        </section>}
+        <section>
+          <h3>סיכום הכנסות והתחייבויות</h3>
+          <Facts facts={[
+            ['סך הכנסות נטו', cash(summary.income)], ['סך התחייבויות', cash(summary.commitments)],
+            ['סך הכנסה פנויה', cash(summary.available)],
+          ]} />
+        </section>
+        {eligibility.length > 0 && <section><h3>נתוני זכאות</h3><Facts facts={eligibility} /></section>}
+        <footer className="report-foot">סיכום בהתאם לנתונים שנשמרו בתיק במועד ההפקה.</footer>
+      </article>
+    </>
+  )
+}
