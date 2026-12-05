@@ -1,7 +1,7 @@
 import { ArrowRight, Printer } from 'lucide-react'
 import { applicationSummary, borrowerIncome } from '../calculations/clientInput'
 import { formatMoney } from '../calculations/display'
-import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince } from '../storage/crm'
+import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
 import { native } from '../storage/device'
 import type { Vault } from '../storage/useVault'
 import { crmOf, dayLabel, Locked } from './crmShared'
@@ -32,9 +32,50 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
   </>
 
   const profile = vault.data?.workspace?.profile
+  const issued = new Intl.DateTimeFormat('he-IL', { dateStyle: 'long' }).format(new Date())
+
+  return (
+    <>
+      <div className="no-print">
+        {back}
+        <header className="page-header"><h1>סיכום בקשת משכנתא</h1></header>
+        <div className="panel report-options">
+          {hasIdentity && <p>הדוח כולל מספרי תעודת זהות מלאים. יש לבדוק את התוכן לפני שמירה או שיתוף.</p>}
+          {(!profile?.name || (!profile.phone && !profile.email)) && <p className="financing-hint">
+            אפשר להשלים את פרטי הקשר שיופיעו בדוח תחת <a className="inline-link" href="#settings">הגדרות ← עבודה עם תיקים ← פרופיל יועץ</a>.
+          </p>}
+          <button type="button" className="calculate-button" onClick={() => window.print()}>
+            <Printer size={18} aria-hidden="true" /> הדפסה / שמירה כ־PDF
+          </button>
+        </div>
+        <h2 className="report-preview-title">תצוגה מקדימה</h2>
+      </div>
+      <article className="report-sheet application-report" aria-label="סיכום הבקשה להדפסה">
+        <header className="application-masthead">
+          <div>
+            <p className="application-masthead-kind">סיכום בקשת משכנתא</p>
+            <h2>{client.name}</h2>
+            {client.phone && <p><bdi>{client.phone}</bdi></p>}
+            <p>{issued}</p>
+          </div>
+          <div className="application-signature">
+            <img src="./binyamin-logo.png" alt="בנימין, יועץ משכנתאות ופיננסי" width={280} height={364} />
+            {profile?.name && <strong>{profile.name}</strong>}
+            {profile?.phone && <bdi>{profile.phone}</bdi>}
+            {profile?.email && <bdi>{profile.email}</bdi>}
+          </div>
+        </header>
+        <ApplicationReportContent client={client} showFullIdentity />
+        <footer className="report-foot">סיכום בהתאם לנתונים שנשמרו בתיק במועד ההפקה.</footer>
+      </article>
+    </>
+  )
+}
+
+
+export function ApplicationReportContent({ client, showFullIdentity = false }: { client: Client; showFullIdentity?: boolean }) {
   const application = client.application
   const summary = applicationSummary(client)
-  const issued = new Intl.DateTimeFormat('he-IL', { dateStyle: 'long' }).format(new Date())
   const deal = availableFacts([
     ['מטרת ההלוואה', application?.purpose],
     ['סוג עסקה', application?.dealType],
@@ -71,83 +112,52 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
 
   return (
     <>
-      <div className="no-print">
-        {back}
-        <header className="page-header"><h1>סיכום בקשת משכנתא</h1></header>
-        <div className="panel report-options">
-          {hasIdentity && <p>הדוח כולל מספרי תעודת זהות מלאים. יש לבדוק את התוכן לפני שמירה או שיתוף.</p>}
-          {(!profile?.name || (!profile.phone && !profile.email)) && <p className="financing-hint">
-            אפשר להשלים את פרטי הקשר שיופיעו בדוח תחת <a className="inline-link" href="#settings">הגדרות ← עבודה עם תיקים ← פרופיל יועץ</a>.
-          </p>}
-          <button type="button" className="calculate-button" onClick={() => window.print()}>
-            <Printer size={18} aria-hidden="true" /> הדפסה / שמירה כ־PDF
-          </button>
-        </div>
-        <h2 className="report-preview-title">תצוגה מקדימה</h2>
-      </div>
-      <article className="report-sheet application-report" aria-label="סיכום הבקשה להדפסה">
-        <header className="application-masthead">
-          <div>
-            <p className="application-masthead-kind">סיכום בקשת משכנתא</p>
-            <h2>{client.name}</h2>
-            {client.phone && <p><bdi>{client.phone}</bdi></p>}
-            <p>{issued}</p>
-          </div>
-          <div className="application-signature">
-            <img src="./binyamin-logo.png" alt="בנימין, יועץ משכנתאות ופיננסי" width={280} height={364} />
-            {profile?.name && <strong>{profile.name}</strong>}
-            {profile?.phone && <bdi>{profile.phone}</bdi>}
-            {profile?.email && <bdi>{profile.email}</bdi>}
-          </div>
-        </header>
-        {financing.length > 0 && <section className="application-financing" aria-label="נתוני מימון מרכזיים">
-          <Facts facts={financing} className="application-metrics" />
-        </section>}
-        {deal.length > 0 && <section><h3>פרטי העסקה והנכס</h3><Facts facts={deal} /></section>}
-        <div className="application-report-borrowers">
-          <h3>פרטי הלווים</h3>
-          {client.borrowers.map((borrower, index) => <section className="application-report-borrower" key={index}>
-            <h4>לווה {index + 1}{borrower.name && ` · ${borrower.name}`}</h4>
-            <Facts facts={[
-              ['מספר תעודת זהות', borrower.identityNumber],
-              ...availableFacts([
-                ['טלפון', borrower.phone], ['דוא״ל', borrower.email], ['כתובת מגורים', borrower.address],
-                ['תעסוקה', employmentLabels[borrower.employment]], ['מקום עבודה', borrower.employer], ['תפקיד', borrower.jobTitle],
-                ['תחילת עבודה', borrower.employmentStart && dayLabel(borrower.employmentStart, { dateStyle: 'long' })],
-                ...((borrower.payslips ?? []).map((amount, position): Fact => [`תלוש ${position + 1} נטו`, savedCash(amount)])),
-                ['מקור ההכנסה העיקרית', borrower.usePayslipAverage ? 'ממוצע של שלושה תלושים' : borrower.income ? 'הכנסה שהוזנה' : undefined],
-                ['הכנסה ידנית לחודש', borrower.usePayslipAverage ? undefined : savedCash(borrower.income)],
-                ['סך הכנסה נטו לחודש כולל הכנסות נוספות', cash(borrowerIncome(borrower))],
-                ['התחייבויות לחודש', savedCash(borrower.commitments)],
-              ]),
-            ]} />
-          </section>)}
-        </div>
-        {otherIncome.length > 0 && <section className="application-report-table">
-          <h3>הכנסות נוספות</h3>
-          <table className="report-table">
-            <thead><tr><th scope="col">לווה</th><th scope="col">מקור</th><th scope="col">נטו לחודש</th></tr></thead>
-            <tbody>{otherIncome.map((item, index) => <tr key={index}>
-              <td>{item.borrower}</td><td>{item.source || '—'}</td><td><bdi>{savedCash(item.amount) ?? '—'}</bdi></td>
-            </tr>)}</tbody>
-          </table>
-        </section>}
-        <section>
-          <h3>סיכום הכנסות והתחייבויות</h3>
-          <Facts className="application-metrics application-income-metrics" facts={[
-            ['סך הכנסות נטו', cash(summary.income)], ['סך התחייבויות', cash(summary.commitments)],
-            ['סך הכנסה פנויה', cash(summary.available)],
+      {financing.length > 0 && <section className="application-financing" aria-label="נתוני מימון מרכזיים">
+        <Facts facts={financing} className="application-metrics" />
+      </section>}
+      {deal.length > 0 && <section><h3>פרטי העסקה והנכס</h3><Facts facts={deal} /></section>}
+      <div className="application-report-borrowers">
+        <h3>פרטי הלווים</h3>
+        {client.borrowers.map((borrower, index) => <section className="application-report-borrower" key={index}>
+          <h4>לווה {index + 1}{borrower.name && ` · ${borrower.name}`}</h4>
+          <Facts facts={[
+            ['מספר תעודת זהות', borrower.identityNumber && (showFullIdentity ? borrower.identityNumber : `•••••${borrower.identityNumber.slice(-4)}`)],
+            ...availableFacts([
+              ['טלפון', borrower.phone], ['דוא״ל', borrower.email], ['כתובת מגורים', borrower.address],
+              ['תעסוקה', employmentLabels[borrower.employment]], ['מקום עבודה', borrower.employer], ['תפקיד', borrower.jobTitle],
+              ['תחילת עבודה', borrower.employmentStart && dayLabel(borrower.employmentStart, { dateStyle: 'long' })],
+              ...((borrower.payslips ?? []).map((amount, position): Fact => [`תלוש ${position + 1} נטו`, savedCash(amount)])),
+              ['מקור ההכנסה העיקרית', borrower.usePayslipAverage ? 'ממוצע של שלושה תלושים' : borrower.income ? 'הכנסה שהוזנה' : undefined],
+              ['הכנסה ידנית לחודש', borrower.usePayslipAverage ? undefined : savedCash(borrower.income)],
+              ['סך הכנסה נטו לחודש כולל הכנסות נוספות', cash(borrowerIncome(borrower))],
+              ['התחייבויות לחודש', savedCash(borrower.commitments)],
+            ]),
           ]} />
-        </section>
-        {(eligibility.length > 0 || borrowerEligibility.length > 0) && <section className="application-report-table">
-          <h3>נתוני זכאות</h3>
-          {eligibility.length > 0 && <Facts facts={eligibility} />}
-          {borrowerEligibility.map(item => <section className="application-report-borrower" key={item.index}>
-            <h4>{item.name}</h4><Facts facts={item.facts} />
-          </section>)}
-        </section>}
-        <footer className="report-foot">סיכום בהתאם לנתונים שנשמרו בתיק במועד ההפקה.</footer>
-      </article>
+        </section>)}
+      </div>
+      {otherIncome.length > 0 && <section className="application-report-table">
+        <h3>הכנסות נוספות</h3>
+        <table className="report-table">
+          <thead><tr><th scope="col">לווה</th><th scope="col">מקור</th><th scope="col">נטו לחודש</th></tr></thead>
+          <tbody>{otherIncome.map((item, index) => <tr key={index}>
+            <td>{item.borrower}</td><td>{item.source || '—'}</td><td><bdi>{savedCash(item.amount) ?? '—'}</bdi></td>
+          </tr>)}</tbody>
+        </table>
+      </section>}
+      <section>
+        <h3>סיכום הכנסות והתחייבויות</h3>
+        <Facts className="application-metrics application-income-metrics" facts={[
+          ['סך הכנסות נטו', cash(summary.income)], ['סך התחייבויות', cash(summary.commitments)],
+          ['סך הכנסה פנויה', cash(summary.available)],
+        ]} />
+      </section>
+      {(eligibility.length > 0 || borrowerEligibility.length > 0) && <section className="application-report-table">
+        <h3>נתוני זכאות</h3>
+        {eligibility.length > 0 && <Facts facts={eligibility} />}
+        {borrowerEligibility.map(item => <section className="application-report-borrower" key={item.index}>
+          <h4>{item.name}</h4><Facts facts={item.facts} />
+        </section>)}
+      </section>}
     </>
   )
 }

@@ -27,3 +27,14 @@
 .application-extra { border-top: 1px solid var(--line); }
 .application-identity, .application-income { margin-top: 8px; padding: 9px; background: #f4f6f8; border-radius: 10px; }
 .case-overview-facts .application-totals div:last-child { grid-column: auto; }
+
+.application-editor, .application-read-content { display: grid; gap: 9px; min-width: 0; }
+.new-application { min-width: 0; border-top: 1px solid var(--line); }
+.new-application .application-editor > .panel { padding-inline: 10px; }
+.application-read-content > section, .application-read-content > .application-report-borrowers { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+.application-read-content h3 { margin: 0 0 7px; }
+.case-data-reader .section-heading button, .case-edit-actions button { min-height: 44px; }
+.application-read-content .application-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+  gap: 5px;
+}

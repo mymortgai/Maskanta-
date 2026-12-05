@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronLeft, Search, UserPlus } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Search, UserPlus } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, type Stage } from '../storage/crm'
+import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, type Client, type Stage } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageChip } from './crmShared'
+import { ApplicationEditor, applicationIdentityProblem } from './ApplicationEditor'
+import { native } from '../storage/device'
 
 type Status = 'open' | 'closed' | 'all'
 const statusLabels: Record<Status, string> = { open: 'פתוחים', closed: 'סגורים', all: 'הכול' }
@@ -77,8 +79,16 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
 }
 
 function NewClient({ vault }: { vault: Vault }) {
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  const [draft, setDraft] = useState(() => blankClient(''))
+  const [problem, setProblem] = useState('')
+  const [filledApplication, setFilledApplication] = useState(false)
+  const { name, phone } = draft
+  const set = (change: Partial<Client>) => { setProblem(''); setDraft(current => ({ ...current, ...change })) }
+  function setName(nextName: string) {
+    const borrowers = draft.borrowers.map((borrower, index) =>
+      index === 0 && borrower.name === name ? { ...borrower, name: nextName } : borrower)
+    set({ name: nextName, borrowers })
+  }
   const [shared, setShared] = useState(false)
   const [receivedStage, setReceivedStage] = useState<Stage>('first-meeting')
   const [context, setContext] = useState('')
@@ -89,7 +99,11 @@ function NewClient({ vault }: { vault: Vault }) {
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!name.trim()) return
-    const client = { ...blankClient(name), phone: phone.trim(), ...(shared && {
+    const invalid = applicationIdentityProblem(draft)
+    if (invalid) { setProblem(invalid); return }
+    const { price, loan, recognizedValue, application, borrowers } = draft
+    const client = { ...blankClient(name), price, loan, recognizedValue, application,
+      borrowers: borrowers.map(borrower => ({ ...borrower, name: borrower.name.trim() })), phone: phone.trim(), ...(shared && {
       stage: receivedStage, ...(receivedStage === 'closed' && { closedAt: Date.now() }), handoff: { receivedStage, context: context.trim(), feeAgreement: feeAgreement.trim() },
     }) }
     const task = shared && taskTitle.trim() ? {
@@ -98,7 +112,7 @@ function NewClient({ vault }: { vault: Vault }) {
     } : undefined
     if (await vault.crm(crm => ({
       ...crm, clients: [client, ...crm.clients], tasks: task ? [task, ...crm.tasks] : crm.tasks,
-    }))) window.location.hash = `client/${client.id}`
+    }))) window.location.hash = `client/${client.id}${filledApplication ? '/data' : ''}`
   }
 
   return (
@@ -108,7 +122,7 @@ function NewClient({ vault }: { vault: Vault }) {
         <input value={name} maxLength={80} onChange={event => setName(event.target.value)} required autoFocus />
       </label>
       <label className="calc-field">טלפון
-        <input type="tel" inputMode="tel" value={phone} maxLength={30} onChange={event => setPhone(event.target.value)} />
+        <input type="tel" inputMode="tel" value={phone} maxLength={30} onChange={event => set({ phone: event.target.value })} />
       </label>
       <label className="calc-field">סוג תיק
         <select value={shared ? 'shared' : 'mine'} onChange={event => setShared(event.target.value === 'shared')}>
@@ -134,7 +148,14 @@ function NewClient({ vault }: { vault: Vault }) {
           <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
         </label>
       </>}
-      <p className="financing-hint">לא שומרים מספר תעודת זהות, כרטיס אשראי או חשבון בנק.</p>
+      <details className="overview-disclosure new-application">
+        <summary><strong>השלמת פרטי הבקשה (רשות)</strong><ChevronDown size={16} aria-hidden="true" /></summary>
+        <ApplicationEditor form={draft} canEditIdentity={native || vault.documentAccess} onChange={change => {
+          setFilledApplication(true)
+          set(change)
+        }} />
+      </details>
+      {problem && <p className="form-error" role="alert">{problem}</p>}
       <div className="entry-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy || !name.trim()}>פתיחת תיק</button>
         <a className="pill secondary-action cancel-link" href="#clients">ביטול</a>
