@@ -1,5 +1,5 @@
 import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ListChecks, MapPin, ShieldAlert, Sun, UserPlus, UsersRound } from 'lucide-react'
-import { backupAge, backupDue } from '../storage/workspace'
+import { backupAge, backupDue, documentsDueForReview } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import type { Vault } from '../storage/useVault'
 import { attention, localDate, meetingTypes, pipeline, stageLabels, taskGroup } from '../storage/crm'
@@ -54,6 +54,7 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
 
   const workspace = vault.data?.workspace
   const age = backupAge(workspace)
+  const review = crm.clients.filter(client => documentsDueForReview(client, workspace))
   return (
     <>
       <div className="today-metrics" aria-label="תמונת מצב להיום">
@@ -89,6 +90,17 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
               </a>
             </li>
           ))}</ul>
+      </section>}
+      {review.length > 0 && <section className="section today-section">
+        <h2>מסמכים לבדיקה בתיקים סגורים</h2>
+        <ul className="row-list panel">{review.map(client => (
+          <li key={client.id}>
+            <a className="row-link" href={`#client/${client.id}/documents`}>
+              <span className="row-main"><strong>{client.name}</strong><small>לעבור על המסמכים בתיק</small></span>
+              <ChevronLeft size={17} aria-hidden="true" />
+            </a>
+          </li>
+        ))}</ul>
       </section>}
       {backupDue(workspace, crm.clients.length > 0) && <a className="panel backup-reminder" href="#settings">
         <ShieldAlert size={20} aria-hidden="true" />

@@ -90,7 +90,7 @@ function NewClient({ vault }: { vault: Vault }) {
     event.preventDefault()
     if (!name.trim()) return
     const client = { ...blankClient(name), phone: phone.trim(), ...(shared && {
-      stage: receivedStage, handoff: { receivedStage, context: context.trim(), feeAgreement: feeAgreement.trim() },
+      stage: receivedStage, ...(receivedStage === 'closed' && { closedAt: Date.now() }), handoff: { receivedStage, context: context.trim(), feeAgreement: feeAgreement.trim() },
     }) }
     const task = shared && taskTitle.trim() ? {
       id: newId(), clientId: client.id, title: taskTitle.trim(), stage: receivedStage,

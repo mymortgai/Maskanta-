@@ -210,7 +210,7 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!form.name.trim()) return
-    if (await update(vault, client.id, item => logged({ ...item, ...form, name: form.name.trim(), stage: item.stage, log: item.log }, 'הנתונים עודכנו'))) setSaved(true)
+    if (await update(vault, client.id, item => logged({ ...item, ...form, name: form.name.trim(), stage: item.stage, closedAt: item.closedAt, log: item.log }, 'הנתונים עודכנו'))) setSaved(true)
   }
 
   async function remove() {

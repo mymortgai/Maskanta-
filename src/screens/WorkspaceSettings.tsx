@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Building2, ListChecks, LockKeyhole, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { banks as defaultBanks, stageLabels, stages, type Stage } from '../storage/crm'
-import { bankList, maxLogo, stageTemplates, type Profile, type StageTask } from '../storage/workspace'
+import { bankList, maxDocumentReviewDays, maxLogo, stageTemplates, validDocumentReviewDays, type Profile, type StageTask } from '../storage/workspace'
 import type { Vault } from '../storage/useVault'
 
 function Status({ vault, saved }: { vault: Vault; saved: string }) {
@@ -166,9 +166,28 @@ export function ProfileSettings({ vault }: { vault: Vault }) {
 }
 
 export function LockSettings({ vault }: { vault: Vault }) {
+  const [days, setDays] = useState(vault.data?.workspace?.documentReviewDays?.toString() ?? '')
+  const [saved, setSaved] = useState('')
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = days === '' ? undefined : Number(days)
+    if (value !== undefined && !validDocumentReviewDays(value)) return
+    if (await vault.workspace(workspace => ({ ...workspace, documentReviewDays: value }))) setSaved('הגדרת התזכורת נשמרה.')
+  }
+
   return (
     <CalculatorCard title="אבטחה ונעילה" icon={LockKeyhole} color="mint">
       <p className="financing-hint">כל הנתונים מוצפנים בדפדפן הזה בלבד, ושום דבר לא נשלח לשרת. מסמכי PDF המצורפים לתיק בגרסת האתר נשמרים בכספת המקומית.</p>
+      <form className="calc-form" onSubmit={save}>
+        <label className="calc-field">תזכורת לבדיקת מסמכים לאחר סגירת תיק (ימים)
+          <input type="number" min={1} max={maxDocumentReviewDays} step={1} value={days}
+            onChange={event => { setDays(event.target.value); setSaved('') }} />
+        </label>
+        <p className="financing-hint">השאר ריק כדי לכבות. התזכורת מופיעה במסך ״היום״. הסרת מסמכים מתבצעת ידנית.</p>
+        <button className="pill secondary-action" type="submit" disabled={vault.busy}>שמירת תזכורת</button>
+        <Status vault={vault} saved={saved} />
+      </form>
       <button type="button" className="pill secondary-action" disabled={vault.busy || !vault.data} onClick={vault.lock}>נעילה עכשיו</button>
     </CalculatorCard>
   )

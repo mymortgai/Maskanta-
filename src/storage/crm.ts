@@ -36,6 +36,7 @@ export type Client = {
   name: string
   phone: string
   stage: Stage
+  closedAt?: number
   loan: string
   price: string
   recognizedValue?: string
@@ -175,7 +176,7 @@ export function moveStage(crm: Crm, clientId: string, stage: Stage, today = loca
   }))
   return {
     ...crm,
-    clients: crm.clients.map(item => item.id === clientId ? logged({ ...item, stage }, `מעבר לשלב: ${stageLabels[stage]}`, now) : item),
+    clients: crm.clients.map(item => item.id === clientId ? logged({ ...item, stage, closedAt: stage === 'closed' ? now : undefined }, `מעבר לשלב: ${stageLabels[stage]}`, now) : item),
     tasks: [...tasks, ...crm.tasks],
   }
 }
@@ -186,7 +187,7 @@ export function correctStage(crm: Crm, clientId: string, stage: Stage, now = Dat
   return {
     ...crm,
     clients: crm.clients.map(item => item.id === clientId
-      ? logged({ ...item, stage }, `תיקון שלב: ${stageLabels[item.stage]} ← ${stageLabels[stage]}`, now)
+      ? logged({ ...item, stage, closedAt: stage === 'closed' ? now : undefined }, `תיקון שלב: ${stageLabels[item.stage]} ← ${stageLabels[stage]}`, now)
       : item),
   }
 }
@@ -335,7 +336,7 @@ function isBorrower(value: unknown) {
 
 function isClient(value: unknown) {
   return record(value) && id(value.id) && text(value.name, 80) && Boolean(value.name.trim()) && text(value.phone, 30) &&
-    stages.includes(value.stage as Stage) && text(value.loan, 30) && text(value.price, 30) && text(value.nextStep, 160) &&
+    stages.includes(value.stage as Stage) && optional(value.closedAt, time) && text(value.loan, 30) && text(value.price, 30) && text(value.nextStep, 160) &&
     optional(value.recognizedValue, item => text(item, 12) && /^(?:[1-9]\d{0,11})?$/.test(item)) && optional(value.nextDate, date) && text(value.notes, 4000) && time(value.created) && time(value.updated) &&
     Array.isArray(value.borrowers) && value.borrowers.length >= 1 && value.borrowers.length <= maxBorrowers &&
     value.borrowers.every(isBorrower) && Array.isArray(value.log) && value.log.length <= maxLog &&

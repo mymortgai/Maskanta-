@@ -271,3 +271,22 @@ test('tasks carry a stage and a three-way status', () => {
   assert.equal(taskStage({ ...old, title: 'מעקב הצעה · לאומי' }), 'submitted')
   assert.equal(taskStage({ ...old, title: 'להתקשר' }), undefined)
 })
+
+test('document review follows the most recent closure and needs an attached PDF', async () => {
+  const { documentsDueForReview } = await import('../src/storage/workspace.ts')
+  const client = blankClient('לקוח לדוגמה', now)
+  client.documents = [{ id: 'doc', title: 'תלוש', received: true, file: { id: '0123456789abcdef', name: 'document.pdf', size: 20, added: now } }]
+  const crm = { clients: [client], meetings: [], tasks: [], proposals: [] }
+  const closed = moveStage(crm, client.id, 'closed', today, now)
+  const days = { documentReviewDays: 30 }
+  const later = now + 30 * 864e5
+  assert.equal(documentsDueForReview(closed.clients[0], undefined, later), false)
+  assert.equal(documentsDueForReview(closed.clients[0], days, later - 1), false)
+  assert.equal(documentsDueForReview({ ...closed.clients[0], updated: later }, days, later), true)
+  assert.equal(documentsDueForReview({ ...closed.clients[0], closedAt: undefined, updated: later }, days, later), true)
+  assert.equal(documentsDueForReview({ ...closed.clients[0], documents: [] }, days, later), false)
+  const reopened = moveStage(closed, client.id, 'approval', today, later)
+  assert.equal(documentsDueForReview(reopened.clients[0], days, later), false)
+  const reclosed = moveStage(reopened, client.id, 'closed', today, later)
+  assert.equal(documentsDueForReview(reclosed.clients[0], days, later), false)
+})
