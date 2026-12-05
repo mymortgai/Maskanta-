@@ -4,7 +4,7 @@ import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
 import {
-  correctStage, documentChecklist, employmentLabels, localDate, logged, maxBorrowers, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
+  correctStage, documentChecklist, employmentLabels, localDate, logged, maritalStatusLabels, maxBorrowers, meetingTypes, moveStage, serviceTypeLabels, stageLabels, stages, newId, whatsappLink, yearsSince,
   type Application, type Borrower, type Client, type DocumentItem, type Crm, type Employment, type Stage,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
@@ -317,8 +317,16 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
         <summary><strong>נתוני זכאות (רשות)</strong><ChevronDown size={16} aria-hidden="true" /></summary>
         <div className="calc-form">
           <div className="mix-fields">
+            <label className="calc-field">מצב משפחתי
+              <select value={application.maritalStatus ?? ''} onChange={event => setApplication({
+                maritalStatus: (event.target.value || undefined) as Application['maritalStatus'],
+              })}>
+                <option value="">בחירה לפי הצורך</option>
+                {Object.entries(maritalStatusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
             <label className="calc-field">תאריך נישואין
-              <input type="date" value={application.marriageDate ?? ''}
+              <input type="date" max={localDate()} value={application.marriageDate ?? ''}
                 onChange={event => setApplication({ marriageDate: event.target.value || undefined })} />
             </label>
             <label className="calc-field">מספר ילדים מתחת לגיל 21
@@ -326,7 +334,32 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
                 onChange={event => setApplication({ childrenUnder21: amount(event.target.value).slice(0, 2) })} />
             </label>
           </div>
-          <label className="calc-field">הערות זכאות, למשל שירות או מצב משפחתי
+          {yearsSince(application.marriageDate) !== undefined && <p className="financing-hint">
+            שנות נישואין מלאות לפי התאריך שהוזן: <bdi>{yearsSince(application.marriageDate)}</bdi>
+          </p>}
+          {form.borrowers.map((borrower, index) => <fieldset className="calc-field-group" key={borrowerKeys[index]}>
+            <legend>{borrower.name || `לווה ${index + 1}`}</legend>
+            <div className="mix-fields">
+              <label className="calc-field">מספר אחים ואחיות
+                <input inputMode="numeric" maxLength={2} value={borrower.siblings ?? ''}
+                  onChange={event => setBorrower(index, { siblings: amount(event.target.value).slice(0, 2) || undefined })} />
+              </label>
+              <label className="calc-field">סוג שירות
+                <select value={borrower.serviceType ?? ''} onChange={event => {
+                  const serviceType = (event.target.value || undefined) as Borrower['serviceType']
+                  setBorrower(index, { serviceType, serviceMonths: serviceType === 'none' ? undefined : borrower.serviceMonths })
+                }}>
+                  <option value="">בחירה לפי הצורך</option>
+                  {Object.entries(serviceTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+              {borrower.serviceType !== 'none' && <label className="calc-field">חודשי שירות
+                <input inputMode="numeric" maxLength={3} value={borrower.serviceMonths ?? ''}
+                  onChange={event => setBorrower(index, { serviceMonths: amount(event.target.value).slice(0, 3) || undefined })} />
+              </label>}
+            </div>
+          </fieldset>)}
+          <label className="calc-field">הערות זכאות
             <textarea rows={2} maxLength={500} value={application.eligibilityNotes ?? ''}
               onChange={event => setApplication({ eligibilityNotes: event.target.value })} />
           </label>

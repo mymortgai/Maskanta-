@@ -28,12 +28,23 @@ export const meetingTypes = {
 } as const
 export type MeetingType = keyof typeof meetingTypes
 
+export function yearsSince(date: string | undefined, today = localDate()) {
+  if (!date || !validDate(date) || date > today) return
+  return Number(today.slice(0, 4)) - Number(date.slice(0, 4)) - (today.slice(5) < date.slice(5) ? 1 : 0)
+}
+
+export const maritalStatusLabels = { single: 'רווק/ה', married: 'נשוי/אה', partners: 'ידועים בציבור', divorced: 'גרוש/ה', widowed: 'אלמן/ה', separated: 'פרוד/ה' } as const
+export const serviceTypeLabels = { military: 'שירות חובה', civilian: 'שירות לאומי / אזרחי', none: 'ללא שירות' } as const
+
 export type Borrower = {
   name: string
   income: string
   employment: Employment
   commitments: string
   identityNumber?: string
+  siblings?: string
+  serviceType?: keyof typeof serviceTypeLabels
+  serviceMonths?: string
   phone?: string
   email?: string
   address?: string
@@ -49,6 +60,7 @@ export type Application = {
   dealType?: string
   propertyLocation?: string
   equity?: string
+  maritalStatus?: keyof typeof maritalStatusLabels
   marriageDate?: string
   childrenUnder21?: string
   eligibilityNotes?: string
@@ -360,6 +372,9 @@ function isBorrower(value: unknown) {
   return record(value) && text(value.name, 80) && text(value.income, 30) && text(value.commitments, 30) &&
     Object.hasOwn(employmentLabels, String(value.employment)) &&
     optional(value.identityNumber, entry => typeof entry === 'string' && /^\d{9}$/.test(entry)) &&
+    optional(value.siblings, entry => typeof entry === 'string' && /^\d{1,2}$/.test(entry)) &&
+    optional(value.serviceType, entry => typeof entry === 'string' && Object.hasOwn(serviceTypeLabels, entry)) &&
+    optional(value.serviceMonths, entry => typeof entry === 'string' && /^\d{1,3}$/.test(entry)) &&
     optional(value.phone, entry => text(entry, 30)) && optional(value.email, entry => text(entry, 120)) &&
     optional(value.address, entry => text(entry, 160)) && optional(value.employer, entry => text(entry, 100)) &&
     optional(value.jobTitle, entry => text(entry, 100)) && optional(value.employmentStart, date) &&
@@ -372,7 +387,9 @@ function isBorrower(value: unknown) {
 function isApplication(value: unknown) {
   return record(value) && optional(value.purpose, entry => text(entry, 100)) &&
     optional(value.dealType, entry => text(entry, 100)) && optional(value.propertyLocation, entry => text(entry, 160)) &&
-    optional(value.equity, caseAmount) && optional(value.marriageDate, date) &&
+    optional(value.equity, caseAmount) &&
+    optional(value.maritalStatus, entry => typeof entry === 'string' && Object.hasOwn(maritalStatusLabels, entry)) &&
+    optional(value.marriageDate, date) &&
     optional(value.childrenUnder21, entry => typeof entry === 'string' && /^\d{0,2}$/.test(entry)) &&
     optional(value.eligibilityNotes, entry => text(entry, 500))
 }

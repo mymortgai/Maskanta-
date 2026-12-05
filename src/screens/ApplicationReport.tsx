@@ -1,7 +1,7 @@
 import { ArrowRight, Printer } from 'lucide-react'
 import { applicationSummary, borrowerIncome } from '../calculations/clientInput'
 import { formatMoney } from '../calculations/display'
-import { employmentLabels } from '../storage/crm'
+import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince } from '../storage/crm'
 import { native } from '../storage/device'
 import type { Vault } from '../storage/useVault'
 import { crmOf, dayLabel, Locked } from './crmShared'
@@ -48,11 +48,22 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
     [client.recognizedValue ? 'שיעור מימון לפי שווי מוכר' : 'שיעור מימון לפי מחיר חוזה',
       summary.financingRatio === undefined ? undefined : `${summary.financingRatio.toFixed(2)}%`],
   ])
+  const marriageYears = yearsSince(application?.marriageDate)
   const eligibility = availableFacts([
+    ['מצב משפחתי', application?.maritalStatus && maritalStatusLabels[application.maritalStatus]],
     ['תאריך נישואין', application?.marriageDate && dayLabel(application.marriageDate, { dateStyle: 'long' })],
+    ['שנות נישואין מלאות', marriageYears === undefined ? undefined : String(marriageYears)],
     ['ילדים מתחת לגיל 21', application?.childrenUnder21],
     ['הערות זכאות', application?.eligibilityNotes],
   ])
+  const borrowerEligibility = client.borrowers.flatMap((borrower, index) => {
+    const facts = availableFacts([
+      ['מספר אחים ואחיות', borrower.siblings],
+      ['סוג שירות', borrower.serviceType && serviceTypeLabels[borrower.serviceType]],
+      ['חודשי שירות', borrower.serviceType !== 'none' ? borrower.serviceMonths : undefined],
+    ])
+    return facts.length ? [{ name: borrower.name || `לווה ${index + 1}`, facts, index }] : []
+  })
   const otherIncome = client.borrowers.flatMap((borrower, index) =>
     (borrower.additionalIncome ?? []).filter(item => item.source.trim() || item.amount.trim()).map(item => ({
       borrower: borrower.name || `לווה ${index + 1}`, ...item,
@@ -128,7 +139,13 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
             ['סך הכנסה פנויה', cash(summary.available)],
           ]} />
         </section>
-        {eligibility.length > 0 && <section><h3>נתוני זכאות</h3><Facts facts={eligibility} /></section>}
+        {(eligibility.length > 0 || borrowerEligibility.length > 0) && <section className="application-report-table">
+          <h3>נתוני זכאות</h3>
+          {eligibility.length > 0 && <Facts facts={eligibility} />}
+          {borrowerEligibility.map(item => <section className="application-report-borrower" key={item.index}>
+            <h4>{item.name}</h4><Facts facts={item.facts} />
+          </section>)}
+        </section>}
         <footer className="report-foot">סיכום בהתאם לנתונים שנשמרו בתיק במועד ההפקה.</footer>
       </article>
     </>
