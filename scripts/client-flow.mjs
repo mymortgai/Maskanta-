@@ -16,7 +16,7 @@ try {
   await page.goto('http://localhost:4175/#home')
   for (const index of [0, 1]) await page.locator('.lock-form input[autocomplete="new-password"]').nth(index).fill('test-only')
   await button('יצירה ופתיחה').click()
-  await page.getByRole('heading', { name: 'משימות להיום ובאיחור' }).waitFor()
+  await link('לקוח חדש').waitFor()
   await link('לקוח חדש').click()
   await page.locator('.new-client input[maxlength="80"]').fill('תיק לדוגמה')
   await button('פתיחת תיק').click()

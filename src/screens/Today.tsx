@@ -1,9 +1,9 @@
-import { CalendarPlus, ChevronDown, ChevronLeft, MapPin, ShieldAlert, UserPlus } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ListChecks, MapPin, ShieldAlert, Sun, UserPlus, UsersRound } from 'lucide-react'
 import { backupAge, backupDue } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import type { Vault } from '../storage/useVault'
 import { attention, localDate, meetingTypes, pipeline, stageLabels, taskGroup } from '../storage/crm'
-import { clientName, crmOf, Locked } from './crmShared'
+import { clientName, crmOf, Locked, StageChip } from './crmShared'
 import { TaskRow } from './Tasks'
 
 function greeting(hour: number) {
@@ -22,16 +22,19 @@ export function Today({ vault }: { vault: Vault }) {
   return (
     <>
       <header className="today-header">
-        <h1>{greeting(now.getHours())}</h1>
-        <p>
-          {now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}
-          {' · '}פריים <bdi>{prime.toFixed(2)}%</bdi>
-        </p>
+        <div className="today-intro">
+          <div>
+            <h1>{greeting(now.getHours())}</h1>
+            <p>{now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          </div>
+          <Sun size={24} aria-hidden="true" />
+        </div>
+        <a className="today-rate" href="#settings">פריים <bdi>{prime.toFixed(2)}%</bdi><ChevronLeft size={15} aria-hidden="true" /></a>
+        {crm && <div className="quick-actions">
+          <a className="quick-action today-primary" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
+          <a className="quick-action today-secondary" href="#calendar/new"><CalendarPlus size={18} aria-hidden="true" />פגישה חדשה</a>
+        </div>}
       </header>
-      {crm && <div className="quick-actions">
-        <a className="calculate-button quick-action today-primary" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
-        <a className="pill quick-action" href="#calendar/new"><CalendarPlus size={18} aria-hidden="true" />פגישה חדשה</a>
-      </div>}
       {!crm ? <Locked vault={vault} /> : <TodayLists vault={vault} crm={crm} today={today} />}
     </>
   )
@@ -53,21 +56,29 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
   const age = backupAge(workspace)
   return (
     <>
-      {backupDue(workspace, crm.clients.length > 0) && <a className="panel backup-reminder" href="#settings">
-        <ShieldAlert size={20} aria-hidden="true" />
-        <span><strong>{age === undefined ? 'עדיין לא נוצר גיבוי' : `הגיבוי האחרון לפני ${age} ימים`}</strong>
-          <small>יצירת גיבוי מוצפן</small></span>
-        <ChevronLeft size={17} aria-hidden="true" />
-      </a>}
-      <section className="section">
+      <div className="today-metrics" aria-label="תמונת מצב להיום">
+        <a href="#tasks"><ListChecks size={18} aria-hidden="true" /><strong>{tasks.length}</strong><span>משימות לטיפול</span></a>
+        <a href="#calendar"><CalendarDays size={18} aria-hidden="true" /><strong>{meetings.length}</strong><span>פגישות היום</span></a>
+        <a href="#clients"><UsersRound size={18} aria-hidden="true" /><strong>{open}</strong><span>תיקים פתוחים</span></a>
+      </div>
+      {flagged.length > 0 && <section className="section today-section">
+        <div className="section-heading"><h2>תיקים שדורשים טיפול</h2><a href="#clients">ללקוחות <ChevronLeft size={15} aria-hidden="true" /></a></div>
+        <ul className="row-list panel">{flagged.map(({ client, reason }) => (
+            <li key={client.id}>
+              <a className="row-link" href={`#client/${client.id}`}>
+                <span className="row-main"><strong>{client.name}</strong><small><StageChip stage={client.stage} /></small></span>
+                <span className="attention">{reason}</span>
+              </a>
+            </li>
+          ))}</ul>
+      </section>}
+      {tasks.length > 0 && <section className="section today-section">
         <div className="section-heading"><h2>משימות להיום ובאיחור</h2><a href="#tasks">לכל המשימות <ChevronLeft size={15} aria-hidden="true" /></a></div>
-        {tasks.length === 0 ? <p className="quiet-text">אין משימות להיום או באיחור.</p> :
-          <ul className="row-list panel">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} />)}</ul>}
-      </section>
-      <section className="section">
+        <ul className="row-list panel">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} compact />)}</ul>
+      </section>}
+      {meetings.length > 0 && <section className="section today-section">
         <div className="section-heading"><h2>פגישות היום</h2><a href="#calendar">ליומן <ChevronLeft size={15} aria-hidden="true" /></a></div>
-        {meetings.length === 0 ? <p className="quiet-text">אין פגישות היום.</p> :
-          <ul className="row-list panel">{meetings.map(meeting => (
+        <ul className="row-list panel">{meetings.map(meeting => (
             <li key={meeting.id}>
               <a className="row-link" href={meeting.clientId ? `#client/${meeting.clientId}` : '#calendar'}>
                 <bdi className="row-time">{meeting.time}</bdi>
@@ -77,19 +88,14 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
                 </span>
               </a>
             </li>
-          ))}</ul>}
-      </section>
-      {flagged.length > 0 && <section className="section">
-        <h2>תיקים שדורשים טיפול</h2>
-        <ul className="row-list panel">{flagged.map(({ client, reason }) => (
-            <li key={client.id}>
-              <a className="row-link" href={`#client/${client.id}`}>
-                <span className="row-main"><strong>{client.name}</strong><small>{stageLabels[client.stage]}</small></span>
-                <span className="attention">{reason}</span>
-              </a>
-            </li>
           ))}</ul>
       </section>}
+      {backupDue(workspace, crm.clients.length > 0) && <a className="panel backup-reminder" href="#settings">
+        <ShieldAlert size={20} aria-hidden="true" />
+        <span><strong>{age === undefined ? 'עדיין לא נוצר גיבוי' : `הגיבוי האחרון לפני ${age} ימים`}</strong>
+          <small>יצירת גיבוי מוצפן</small></span>
+        <ChevronLeft size={17} aria-hidden="true" />
+      </a>}
       {open > 0 && <details className="section panel overview-disclosure">
         <summary><strong>תיקים פתוחים · <bdi>{open}</bdi></strong><ChevronDown size={18} aria-hidden="true" /></summary>
         <ul className="pipeline">{counts.map(({ stage, count }) => (
