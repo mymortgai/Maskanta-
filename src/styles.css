@@ -325,3 +325,23 @@ button:disabled { cursor: default; opacity: .65; }
 .bank-rates div { display: grid; gap: 5px; align-content: start; }
 .bank-rates dt { font-size: .88rem; }
 .bank-rates dd { font-size: clamp(1.3rem, 5vw, 1.8rem); font-variant-numeric: tabular-nums; }
+
+.mix-workspace,
+.mix-workspace > div,
+.mix-form > *,
+.mix-summary-view,
+.mix-results > * { min-width: 0; }
+.mix-workspace { width: 100%; }
+.mix-form[hidden] { display: none; }
+.mix-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mix-navigation button:disabled { color: var(--muted); cursor: default; }
+.mix-results .mix-summary-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mix-results .mix-summary-metrics > div { display: grid; gap: 4px; padding: 9px; border: 0; border-radius: 8px; background: #f2f6f8; }
+.mix-results .mix-summary-metrics > div:first-child { grid-column: 1 / -1; margin: 0; padding: 12px; background: #d9f3eb; }
+.mix-results .mix-summary-metrics dd { margin: 0; overflow-wrap: anywhere; }
+.mix-extra-metrics { margin-block: 9px; }
+.mix-distribution { display: flex; height: 9px; overflow: hidden; border-radius: 9px; margin-block: 10px; }
+.mix-distribution span { flex-basis: 0; background: #0b6b58; border-inline-end: 1px solid #fff; }
+.mix-distribution span:nth-child(2n) { background: #78b4a4; }
+.mix-summary-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-block: 12px; }
+.mix-summary-actions .calculate-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1; margin: 0; padding-inline: 10px; }

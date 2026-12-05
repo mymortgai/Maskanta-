@@ -6,6 +6,7 @@ import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince, t
 import { native } from '../storage/device'
 import type { Vault } from '../storage/useVault'
 import { crmOf, dayLabel, Locked } from './crmShared'
+import { AdvisorReportBrand } from './AdvisorReportBrand'
 
 const reportSections = [
   ['overview', 'סיכום'],
@@ -45,15 +46,7 @@ export function ApplicationReport({ vault, clientId, preview }: { vault: Vault; 
   const profile = vault.data?.workspace?.profile
   const issued = new Intl.DateTimeFormat('he-IL', { dateStyle: 'long' }).format(new Date())
 
-  const brand = <header className="application-report-brand">
-    <img src="./binyamin-logo.png" alt="בנימין, יועץ משכנתאות ופיננסי" width={280} height={364} />
-    <div className="application-signature">
-      <strong>בנימין אמבאו</strong>
-      <span>יועץ משכנתאות ופיננסי</span>
-      {profile?.phone && <bdi>{profile.phone}</bdi>}
-      {profile?.email && <bdi>{profile.email}</bdi>}
-    </div>
-  </header>
+  const brand = <AdvisorReportBrand phone={profile?.phone} email={profile?.email} />
   const masthead = <header className="application-masthead">
     <p className="application-masthead-kind">סיכום בקשת משכנתא</p>
     <h2>{client.name}</h2>

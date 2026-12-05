@@ -43,9 +43,15 @@ export function MixResults({ output, alternatives, tracks, total, digits, limits
     <div className="mix-results" aria-live="polite">
       <section className="panel calc-result calculator-highlight" ref={summaryRef} tabIndex={-1}>
         <h2>סיכום התמהיל · בסיס</h2>
-        <dl className="exercise-data">
-          {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{payment(value)}</dd></div>)}
+        <dl className="exercise-data mix-summary-metrics">
+          {metrics.slice(0, 3).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{payment(value)}</dd></div>)}
         </dl>
+        <details className="mix-extra-metrics">
+          <summary>פירוט ריבית, הצמדה ויתרה</summary>
+          <dl className="report-facts">
+            {metrics.slice(3).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{payment(value)}</dd></div>)}
+          </dl>
+        </details>
         {exceedsVariable && <p className="calc-warning">מסלולים בריבית משתנה הם <bdi>{percent.format(variableShare)}</bdi> מהתמהיל. המגבלה שהוזנה היא {limits?.variable}%.</p>}
         {exceedsTerm && <p className="calc-warning">תקופת התמהיל היא {output.rows.length} חודשים. המגבלה שהוזנה היא {limits?.months} חודשים.</p>}
         {(exceedsVariable || exceedsTerm) && <p>מקור המגבלות: {limits?.source} · <bdi>{limits?.date}</bdi></p>}
@@ -53,6 +59,8 @@ export function MixResults({ output, alternatives, tracks, total, digits, limits
       </section>
       <section className="panel">
         <h2>חלוקת ההלוואה</h2>
+        <div className="mix-distribution" aria-hidden="true">{tracks.map((track, index) =>
+          <span key={index} style={{ flexGrow: track.amount / total }} />)}</div>
         <dl className="exercise-data">
           {tracks.map((track, index) => <div key={index}>
             <dt>{index + 1}. {trackTypes[track.type]}</dt>
@@ -60,8 +68,8 @@ export function MixResults({ output, alternatives, tracks, total, digits, limits
           </div>)}
         </dl>
       </section>
-      {alternatives.length > 0 && <section className="panel">
-        <h2>השוואת החזר מרבי וסך תשלומים</h2>
+      {alternatives.length > 0 && <details className="panel">
+        <summary>תרחישים והשוואה</summary>
         <ul className="mix-bars">
           {comparison.map(({ label, mix }) => <li key={label}>
             <strong>{label}</strong>
@@ -69,7 +77,7 @@ export function MixResults({ output, alternatives, tracks, total, digits, limits
             <small>מרבי {payment(mix.peak)} · סך הכול {payment(mix.total)}</small>
           </li>)}
         </ul>
-      </section>}
+      </details>}
       <details className="panel">
         <summary>לוח סילוקין חודשי</summary>
         {scenarioOptions.length > 1 && <label className="calc-field schedule-picker">

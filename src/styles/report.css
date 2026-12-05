@@ -161,3 +161,25 @@
 @media screen {
   .application-report-print-only { display: none; }
 }
+
+@media screen {
+  .mix-print-report { display: none; }
+}
+@media print {
+  .main:has(.mix-print-report) > .back { display: none; }
+  .mix-print-report { display: block; }
+  .mix-print-section { margin-block: 5mm; }
+  .mix-print-report tr { break-inside: avoid; }
+  .mix-print-report > table > tbody > tr, .mix-print-section { break-inside: auto; }
+  .mix-print-report .report-foot { margin-top: 4mm; }
+  .mix-print-report .report-small { margin-top: 2mm; }
+}
+
+@media print {
+  .mix-print-schedule { break-before: page; table-layout: fixed; }
+  .mix-print-schedule thead { display: table-header-group; break-inside: avoid; }
+  .mix-print-schedule th, .mix-print-schedule td { padding: 4px 3px; overflow-wrap: anywhere; }
+  .mix-print-schedule th:first-child { width: 8%; }
+  .mix-print-schedule .mix-print-schedule-brand td { padding: 0; border: 0; }
+  .mix-print-schedule .mix-print-schedule-brand h3 { margin-block-end: 3mm; }
+}
