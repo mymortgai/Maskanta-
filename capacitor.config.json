@@ -1,6 +1,6 @@
 {
   "appId": "il.mymortgai.mashkantapro",
-  "appName": "בנימין",
+  "appName": "תיק משכנתא",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false,
