@@ -240,3 +240,15 @@
 @media (max-width: 345px) {
   .case-detail-fields { grid-template-columns: 1fr; }
 }
+
+.tool-shortcuts .tool-feature-primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+.tool-feature-primary .calculator-copy small { color: #e3f3ee; }
+.tool-feature-primary .card-arrow { color: #fff; }
+.library-search .library-favorites { padding-inline: 9px; }
+.library-categories { padding: 4px; gap: 4px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.library-categories .pill { border-color: transparent; border-radius: 10px; }
+.library-categories .pill[aria-pressed="true"] { border-color: #b9dcd1; }
+.library-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-bottom: 6px; }
+.category .library-heading h2 { margin: 0; }
+.library-expand { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: .83rem; font-weight: 700; color: var(--teal); }
+.library-expand[aria-expanded="true"] svg { transform: rotate(180deg); }

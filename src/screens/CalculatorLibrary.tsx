@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Banknote, Bookmark, CirclePercent, House, Layers, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { ArrowLeft, Banknote, Bookmark, ChevronDown, CirclePercent, House, Layers, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { calculators, type Calculator } from '../catalog'
 
 const libraryCategories = [
@@ -20,7 +20,9 @@ export function CalculatorLibrary({ favorites, toggleFavorite, recents, onOpenRe
   const [query, setQuery] = useState('')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [category, setCategory] = useState<Calculator['category']>()
+  const [showAll, setShowAll] = useState(false)
   const searchTerm = query.trim()
+  const browsing = !searchTerm && !favoritesOnly && !category
   const results = searchTerm || favoritesOnly || category
     ? calculators.filter(item =>
       (!favoritesOnly || favorites.has(item.id)) &&
@@ -29,13 +31,14 @@ export function CalculatorLibrary({ favorites, toggleFavorite, recents, onOpenRe
         : favoritesOnly || item.category === category),
     )
     : [...calculators].sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)))
-  const heading = searchTerm ? 'תוצאות חיפוש' : favoritesOnly ? 'מחשבונים מועדפים' : category ?? 'כל המחשבונים'
+  const heading = searchTerm ? 'תוצאות חיפוש' : favoritesOnly ? 'מחשבונים מועדפים' : category ?? (showAll ? 'כל המחשבונים' : 'גישה מהירה')
+  const displayed = browsing && !showAll ? results.slice(0, 4) : results
 
   return (
     <>
       <h1>כלים</h1>
       <div className="tool-shortcuts">
-        <a className="panel tool-feature" href="#mixes">
+        <a className="panel tool-feature tool-feature-primary" href="#mixes">
           <span className="icon-tile mint"><Layers size={22} aria-hidden="true" /></span>
           <span className="calculator-copy"><strong>בניית תמהיל</strong><small>מסלולים, החזר חודשי, תרחישים ולוח סילוקין</small></span>
           <ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
@@ -46,7 +49,7 @@ export function CalculatorLibrary({ favorites, toggleFavorite, recents, onOpenRe
           <ArrowLeft className="card-arrow" size={17} aria-hidden="true" />
         </a>
       </div>
-      <div className="filters">
+      <div className="filters library-search">
         <label className="search"><Search size={19} aria-hidden="true" />
           <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש מחשבון" aria-label="חיפוש מחשבון" />
         </label>
@@ -64,12 +67,16 @@ export function CalculatorLibrary({ favorites, toggleFavorite, recents, onOpenRe
         ))}
       </div>
       <section className="category" aria-labelledby="library-heading">
-        <h2 id="library-heading">{heading}</h2>
+        <div className="library-heading">
+          <h2 id="library-heading">{heading}</h2>
+          {browsing && <button type="button" className="pill library-expand" aria-expanded={showAll} aria-controls="library-results"
+            onClick={() => setShowAll(!showAll)}>{showAll ? 'הצג פחות' : 'כל המחשבונים'}<ChevronDown size={16} aria-hidden="true" /></button>}
+        </div>
         {results.length === 0 ? <p className="panel" role="status">{favoritesOnly && !searchTerm
           ? 'לחץ על כוכב בכרטיס מחשבון כדי להוסיף אותו למועדפים.'
           : 'לא נמצאו מחשבונים.'}</p> : (
-          <ul className="library-grid">
-            {results.map(item => (
+          <ul className="library-grid" id="library-results">
+            {displayed.map(item => (
               <li className="panel library-tile" key={item.id}>
                 <a href={`#calculator/${item.id}`} className="library-tile-link">
                   <span className={`icon-tile ${item.color}`}><item.icon size={20} aria-hidden="true" /></span>
