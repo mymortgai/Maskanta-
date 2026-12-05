@@ -1,11 +1,17 @@
-import type { ReactNode } from 'react'
-import { ArrowRight, Printer } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ArrowRight, Eye, Printer } from 'lucide-react'
 import { applicationSummary, borrowerIncome } from '../calculations/clientInput'
 import { formatMoney } from '../calculations/display'
 import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
 import { native } from '../storage/device'
 import type { Vault } from '../storage/useVault'
 import { crmOf, dayLabel, Locked } from './crmShared'
+
+const reportSections = [
+  ['overview', 'סיכום'],
+  ['borrowers', 'לווים והכנסות'],
+  ['eligibility', 'נתוני זכאות'],
+] as const
 
 type Fact = readonly [label: string, value?: string]
 
@@ -19,10 +25,14 @@ const cash = (amount?: number) => amount === undefined ? undefined : formatMoney
 const savedCash = (value?: string) => value?.trim() && Number.isFinite(Number(value)) ? cash(Number(value)) : undefined
 const availableFacts = (facts: Fact[]) => facts.filter(([, value]) => Boolean(value))
 
-export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId: string }) {
+export function ApplicationReport({ vault, clientId, preview }: { vault: Vault; clientId: string; preview: boolean }) {
+  const [section, setSection] = useState<(typeof reportSections)[number][0]>('overview')
   const crm = crmOf(vault)
   const client = crm?.clients.find(item => item.id === clientId)
-  const back = <a className="back" href={`#client/${clientId}/data`}><ArrowRight size={17} aria-hidden="true" /> לנתוני התיק</a>
+  const reportRoute = `#client/${clientId}/application-report`
+  const back = <a className="back" href={preview ? reportRoute : `#client/${clientId}/data`}>
+    <ArrowRight size={17} aria-hidden="true" /> {preview ? 'חזרה לסיכום הבקשה' : 'לנתוני התיק'}
+  </a>
   if (!crm) return <>{back}<h1>סיכום בקשת משכנתא</h1><Locked vault={vault} /></>
   if (!client) return <>{back}<h1>סיכום בקשת משכנתא</h1><p className="panel quiet">התיק לא נמצא.</p></>
   const hasIdentity = client.borrowers.some(borrower => borrower.identityNumber)
@@ -59,21 +69,31 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
     <>
       <div className="no-print">
         {back}
-        <header className="page-header"><h1>סיכום בקשת משכנתא</h1></header>
-        <div className="panel report-options">
-          {hasIdentity && <p>הדוח כולל מספרי תעודת זהות מלאים. יש לבדוק את התוכן לפני שמירה או שיתוף.</p>}
-          {(!profile?.phone && !profile?.email) && <p className="financing-hint">
-            אפשר להשלים את פרטי הקשר שיופיעו בדוח תחת <a className="inline-link" href="#settings">הגדרות ← עבודה עם תיקים ← פרופיל יועץ</a>.
-          </p>}
+        <header className="page-header"><h1>{preview ? 'תצוגה מקדימה' : 'סיכום בקשת משכנתא'}</h1></header>
+        {!preview && <div className="panel report-options application-preview-options">
+          <h2>{client.name}</h2>
           <button type="button" className="calculate-button" onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" /> הדפסה / שמירה כ־PDF
           </button>
-        </div>
-        <h2 className="report-preview-title">תצוגה מקדימה</h2>
+          <a className="application-preview-link" href={`${reportRoute}-preview`}>
+            <Eye size={18} aria-hidden="true" /> תצוגה מקדימה
+          </a>
+          {hasIdentity && <p>הדוח כולל מספרי זהות מלאים. בדוק את התוכן לפני שיתוף.</p>}
+          {(!profile?.phone && !profile?.email) && <a className="inline-link" href="#settings">השלמת פרטי קשר בפרופיל היועץ</a>}
+        </div>}
+        {preview && <div className="application-preview-nav" role="group" aria-label="חלקי הדוח">
+          {reportSections.map(([key, label]) => <button key={key} type="button" aria-pressed={section === key}
+            onClick={() => setSection(key)}>{label}</button>)}
+        </div>}
       </div>
-      <article className="report-sheet application-report" aria-label="סיכום הבקשה להדפסה">
+      <article className={`report-sheet application-report${preview ? '' : ' application-report-print-only'}`} data-preview-section={section} aria-label="סיכום הבקשה להדפסה">
         <ApplicationReportContent client={client} showFullIdentity brand={brand} masthead={masthead} />
       </article>
+      {preview && <div className="no-print application-preview-print">
+        <button type="button" className="calculate-button" onClick={() => window.print()}>
+          <Printer size={18} aria-hidden="true" /> שמירה כ־PDF
+        </button>
+      </div>}
     </>
   )
 }

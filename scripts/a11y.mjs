@@ -44,7 +44,7 @@ try {
   await page.fill('form input[maxlength="160"]', 'משימת בדיקה')
   await page.click('form button[type=submit]')
   await page.waitForSelector('.task-row')
-  const unlocked = [client, `${client}/data`, `${client}/mixes`, `${client}/proposal/requested`, `${client}/calculator/annuity`, `${client}/report`, `${client}/application-report`, 'settings', 'home', 'clients', 'calendar', 'tasks']
+  const unlocked = [client, `${client}/data`, `${client}/mixes`, `${client}/proposal/requested`, `${client}/calculator/annuity`, `${client}/report`, `${client}/application-report`, `${client}/application-report-preview`, 'settings', 'home', 'clients', 'calendar', 'tasks']
   for (const route of [...unlocked, ...routes]) {
     await go(route)
     await page.waitForSelector('h1', { state: 'attached' })

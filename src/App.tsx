@@ -162,7 +162,9 @@ export function App() {
   if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
     stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
   else if (section === 'client' && param && extra === 'report') screen = <Report vault={vault} clientId={param} />
-  else if (section === 'client' && param && extra === 'application-report') screen = <ApplicationReport vault={vault} clientId={param} />
+  else if (section === 'client' && param && (extra === 'application-report' || extra === 'application-report-preview')) {
+    screen = <ApplicationReport key={route} vault={vault} clientId={param} preview={extra === 'application-report-preview'} />
+  }
   else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
   else if (section === 'client' && param) screen = <ClientCase key={route} vault={vault} id={param} openEntry={openEntry}
     initialSection={extra === 'mixes' ? 'work' : extra === 'documents' ? 'documents' : extra === 'data' ? 'data' : undefined} />
