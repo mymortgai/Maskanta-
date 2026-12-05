@@ -111,7 +111,7 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.evaluate(() => { location.hash = 'clients/new' })
   await page.getByLabel('שם הלקוח', { exact: true }).fill('תיק שהועבר')
-  await page.getByLabel('סוג תיק').selectOption('shared')
+  await page.getByRole('combobox', { name: 'סוג תיק', exact: true }).selectOption('shared')
   await page.getByLabel('שלב בקבלת התיק').selectOption('submitted')
   await page.getByLabel('מה כבר נעשה').fill('התמהיל הוגש לבנק א׳')
   await page.getByLabel('משימה ראשונה באחריותי').fill('לקבל הצעה מבנק ב׳')

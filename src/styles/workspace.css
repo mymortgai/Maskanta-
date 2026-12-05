@@ -67,9 +67,8 @@
 .pipeline bdi { text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .stage-filter select { min-height: 40px; border: 1px solid var(--line); border-radius: 13px; background: #fff; color: inherit; padding-inline: 8px; }
-.new-client { margin-bottom: 14px; }
 .cancel-link { display: inline-flex; align-items: center; }
-.new-client .calculate-button, .meeting-form-actions .calculate-button { padding-inline: 18px; }
+.meeting-form-actions .calculate-button { padding-inline: 18px; }
 .locked-open { margin-top: 12px; }
 
 .case-header { margin-top: 4px; box-shadow: 0 3px 10px #12202f0a; }

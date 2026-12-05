@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronDown, ChevronLeft, Search, UserPlus } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, ClipboardList, Search, UserPlus } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, type Client, type Stage } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageChip } from './crmShared'
@@ -17,6 +17,7 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
   const today = localDate()
 
   if (!crm) return <><h1>לקוחות</h1><Locked vault={vault} /></>
+  if (adding) return <NewClient vault={vault} />
   const term = query.trim()
   const shown = sortClients(crm.clients, crm.tasks, today).filter(client =>
     (status === 'all' || (status === 'closed') === (client.stage === 'closed')) &&
@@ -27,9 +28,8 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
     <>
       <div className="title-row">
         <h1>לקוחות</h1>
-        {!adding && <a className="calculate-button clients-add" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>}
+        <a className="calculate-button clients-add" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
       </div>
-      {adding && <NewClient vault={vault} />}
       <div className="client-filters">
         <label className="search"><Search size={19} aria-hidden="true" />
           <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="חיפוש לקוח" placeholder="חיפוש לפי שם או טלפון" />
@@ -116,51 +116,67 @@ function NewClient({ vault }: { vault: Vault }) {
   }
 
   return (
-    <form className="panel calc-form new-client" onSubmit={create}>
-      <h2>לקוח חדש</h2>
-      <label className="calc-field">שם הלקוח
-        <input value={name} maxLength={80} onChange={event => setName(event.target.value)} required autoFocus />
-      </label>
-      <label className="calc-field">טלפון
-        <input type="tel" inputMode="tel" value={phone} maxLength={30} onChange={event => set({ phone: event.target.value })} />
-      </label>
-      <label className="calc-field">סוג תיק
-        <select value={shared ? 'shared' : 'mine'} onChange={event => setShared(event.target.value === 'shared')}>
-          <option value="mine">תיק שלי</option><option value="shared">תיק משותף</option>
-        </select>
-      </label>
-      {shared && <>
-        <label className="calc-field">שלב בקבלת התיק
-          <select value={receivedStage} onChange={event => setReceivedStage(event.target.value as Stage)}>
-            {stages.map(stage => <option key={stage} value={stage}>{stageLabels[stage]}</option>)}
-          </select>
-        </label>
-        <label className="calc-field">מה כבר נעשה
-          <textarea rows={3} value={context} maxLength={1000} onChange={event => setContext(event.target.value)} />
-        </label>
-        <label className="calc-field">משימה ראשונה באחריותי
-          <input value={taskTitle} maxLength={160} onChange={event => setTaskTitle(event.target.value)} />
-        </label>
-        <label className="calc-field">תאריך יעד למשימה
-          <input type="date" disabled={!taskTitle.trim()} value={due} onChange={event => setDue(event.target.value)} />
-        </label>
-        <label className="calc-field">שכר טרחה מוסכם
-          <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
-        </label>
-      </>}
-      <details className="overview-disclosure new-application">
-        <summary><strong>השלמת פרטי הבקשה (רשות)</strong><ChevronDown size={16} aria-hidden="true" /></summary>
-        <ApplicationEditor form={draft} canEditIdentity={native || vault.documentAccess} onChange={change => {
-          setFilledApplication(true)
-          set(change)
-        }} />
-      </details>
-      {problem && <p className="form-error" role="alert">{problem}</p>}
-      <div className="entry-actions">
-        <button className="calculate-button" type="submit" disabled={vault.busy || !name.trim()}>פתיחת תיק</button>
-        <a className="pill secondary-action cancel-link" href="#clients">ביטול</a>
-      </div>
-      {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
-    </form>
+    <>
+      <a className="back" href="#clients"><ArrowRight size={17} aria-hidden="true" /> ללקוחות</a>
+      <header className="new-client-header">
+        <div><h1>לקוח חדש</h1><p>אפשר לפתוח תיק עם שם ולהשלים פרטים בהמשך.</p></div>
+        <span className="icon-tile" aria-hidden="true"><UserPlus size={24} /></span>
+      </header>
+      <form className="new-client" onSubmit={create}>
+        <section className="panel calc-form new-client-contact" aria-labelledby="new-client-contact">
+          <h2 id="new-client-contact">פרטי קשר וסוג תיק</h2>
+          <div className="case-detail-fields">
+            <label className="calc-field">שם הלקוח
+              <input value={name} maxLength={80} onChange={event => setName(event.target.value)} required />
+            </label>
+            <label className="calc-field">טלפון
+              <input type="tel" inputMode="tel" value={phone} maxLength={30} onChange={event => set({ phone: event.target.value })} />
+            </label>
+          </div>
+          <label className="calc-field">סוג תיק
+            <select value={shared ? 'shared' : 'mine'} onChange={event => setShared(event.target.value === 'shared')}>
+              <option value="mine">תיק שלי</option><option value="shared">תיק משותף</option>
+            </select>
+          </label>
+        </section>
+        {shared && <section className="panel calc-form">
+          <h2>פרטי העברת התיק</h2>
+          <label className="calc-field">שלב בקבלת התיק
+            <select value={receivedStage} onChange={event => setReceivedStage(event.target.value as Stage)}>
+              {stages.map(stage => <option key={stage} value={stage}>{stageLabels[stage]}</option>)}
+            </select>
+          </label>
+          <label className="calc-field">מה כבר נעשה
+            <textarea rows={3} value={context} maxLength={1000} onChange={event => setContext(event.target.value)} />
+          </label>
+          <label className="calc-field">משימה ראשונה באחריותי
+            <input value={taskTitle} maxLength={160} onChange={event => setTaskTitle(event.target.value)} />
+          </label>
+          <label className="calc-field">תאריך יעד למשימה
+            <input type="date" disabled={!taskTitle.trim()} value={due} onChange={event => setDue(event.target.value)} />
+          </label>
+          <label className="calc-field">שכר טרחה מוסכם
+            <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
+          </label>
+        </section>}
+        <details className="overview-disclosure new-application">
+          <summary className="panel">
+            <span className="icon-tile mint"><ClipboardList size={19} aria-hidden="true" /></span>
+            <span><strong>השלמת פרטי הבקשה (רשות)</strong><small>עסקה, לווים, הכנסות וזכאות</small></span>
+            <ChevronDown className="new-application-chevron" size={18} aria-hidden="true" />
+          </summary>
+          <ApplicationEditor form={draft} canEditIdentity={native || vault.documentAccess} onChange={change => {
+            setFilledApplication(true)
+            set(change)
+          }} />
+        </details>
+        {problem && <p className="form-error" role="alert">{problem}</p>}
+        <div className="new-client-actions">
+          <button className="calculate-button" type="submit" disabled={vault.busy || !name.trim()}>פתיחת תיק</button>
+          <a className="pill secondary-action cancel-link" href="#clients">ביטול</a>
+        </div>
+        {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
+      </form>
+    </>
   )
 }

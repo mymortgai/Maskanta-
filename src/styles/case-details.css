@@ -29,8 +29,6 @@
 .case-overview-facts .application-totals div:last-child { grid-column: auto; }
 
 .application-editor, .application-read-content { display: grid; gap: 9px; min-width: 0; }
-.new-application { min-width: 0; border-top: 1px solid var(--line); }
-.new-application .application-editor > .panel { padding-inline: 10px; }
 .application-read-content > section, .application-read-content > .application-report-borrowers { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
 .application-read-content h3 { margin: 0 0 7px; }
 .case-data-reader .section-heading button, .case-edit-actions button { min-height: 44px; }
@@ -38,3 +36,23 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
   gap: 5px;
 }
+
+.new-client-header {
+  display: flex; justify-content: space-between; align-items: start; gap: 10px;
+  margin-block: 4px 12px; padding: 15px; border-radius: 16px;
+  color: #fff; background: linear-gradient(135deg, #0b6054, #142e47);
+}
+.new-client-header p { margin-top: 4px; color: #e0f4ed; font-size: .88rem; }
+.new-client-header .icon-tile { background: #ffffff26; color: #c2f0e4; }
+.new-client { display: grid; gap: 10px; }
+.new-client-contact input, .new-client-contact select { min-height: 44px; background: #f9fafb; }
+.new-client-contact .case-detail-fields { align-items: end; }
+.new-application { min-width: 0; }
+.new-application > summary { min-height: 60px; justify-content: start; gap: 9px; }
+.new-application > summary .icon-tile { width: 34px; height: 34px; }
+.new-application > summary > span:nth-child(2) { display: grid; gap: 2px; flex: 1; }
+.new-application .new-application-chevron { flex: none; }
+.new-application[open] > summary .icon-tile svg { transform: none; }
+.new-application .application-editor { margin-top: 8px; }
+.new-client-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.new-client-actions .calculate-button { margin: 0; }
