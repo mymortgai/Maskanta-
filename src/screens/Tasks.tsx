@@ -1,11 +1,11 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
-import { CalendarPlus, ChevronDown, ClipboardList, EllipsisVertical, ListFilter, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { CalendarPlus, ChevronDown, ClipboardList, EllipsisVertical, ListFilter, Pencil, Plus, Trash2 } from 'lucide-react'
 import { taskIcs } from '../storage/ics'
 import { writeFile } from '../storage/exportFile'
 import { stageTemplates } from '../storage/workspace'
 import type { Vault } from '../storage/useVault'
-import { localDate, newId, stageLabels, stages, taskGroup, taskStage, taskStatus, taskStatusLabels, withStatus,
-  type Client, type Stage, type Task, type TaskStatus } from '../storage/crm'
+import { addDays, localDate, newId, stageLabels, stages, taskActionDate, taskGroup, taskStage, taskStatus, taskStatusLabels, taskWaitingLabels, withStatus,
+  type Client, type Stage, type Task, type TaskStatus, type TaskWaiting } from '../storage/crm'
 import { clientName, crmOf, dayLabel, Locked, StageChip } from './crmShared'
 
 export function TaskRow({ task, vault, clients, today, showClient = true, compact = false, stage }: {
@@ -15,13 +15,38 @@ export function TaskRow({ task, vault, clients, today, showClient = true, compac
   const shared = clients.some(item => item.id === task.clientId && item.handoff)
   const late = !task.done && task.due !== undefined && task.due < today
   const status = taskStatus(task)
-  const due = task.due
+  const due = taskActionDate(task)
   const [calendarError, setCalendarError] = useState(false)
   const [workOpen, setWorkOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDetailsElement>(null)
   const workId = useId()
   const remove = () => vault.crm(crm => ({ ...crm, tasks: crm.tasks.filter(item => item.id !== task.id) }))
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function closeOutside(event: PointerEvent) {
+      if (menu.current && event.target instanceof Node && !menu.current.contains(event.target)) {
+        menu.current.open = false
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside, true)
+    return () => document.removeEventListener('pointerdown', closeOutside, true)
+  }, [menuOpen])
+
+  function startEditing() {
+    if (menu.current) menu.current.open = false
+    setConfirmDelete(false)
+    setEditing(true)
+  }
+  function finishEditing() {
+    setEditing(false)
+    const trigger = menu.current?.querySelector('summary') ?? editButton.current
+    trigger?.focus()
+  }
 
   async function exportTask(due: string) {
     setCalendarError(false)
@@ -42,6 +67,13 @@ export function TaskRow({ task, vault, clients, today, showClient = true, compac
           {client}{compact && shared && ' · תיק משותף'}{client && task.due && ' · '}
           {task.due && <span className={late ? 'late' : undefined}>{dayLabel(task.due)}</span>}
         </small>}
+        {(task.priority === 'urgent' || task.waitingFor) && <span className="task-row-tags">
+          {task.priority === 'urgent' && <small className="task-priority">דחופה</small>}
+          {task.waitingFor && <small className="task-waiting">ממתין ל{taskWaitingLabels[task.waitingFor]}
+            {task.followUp && <> · <span className={!task.done && task.followUp < today ? 'late' : undefined}>מעקב {dayLabel(task.followUp)}</span></>}
+          </small>}
+        </span>}
+        {task.note && <small className="task-note">{task.note}</small>}
         {stage && <span className="task-row-stage"><StageChip stage={stage} /></span>}
       </span>
       <select className="task-status" data-status={status} value={status} disabled={vault.busy}
@@ -51,7 +83,7 @@ export function TaskRow({ task, vault, clients, today, showClient = true, compac
         }}>
         {(Object.keys(taskStatusLabels) as TaskStatus[]).map(key => <option key={key} value={key}>{taskStatusLabels[key]}</option>)}
       </select>
-      {compact ? <details className="task-more" ref={menu} onKeyDown={event => {
+      {compact ? <details className="task-more" ref={menu} onToggle={event => setMenuOpen(event.currentTarget.open)} onKeyDown={event => {
         if (event.key === 'Escape' && menu.current?.open) {
           menu.current.open = false
           menu.current.querySelector('summary')?.focus()
@@ -61,16 +93,20 @@ export function TaskRow({ task, vault, clients, today, showClient = true, compac
           <EllipsisVertical size={18} aria-hidden="true" />
         </summary>
         <div className="task-more-actions panel">
+          <button type="button" disabled={vault.busy} onClick={startEditing}>עריכת משימה</button>
           {!task.done && due && <button type="button" onClick={() => {
             if (menu.current) menu.current.open = false
             void exportTask(due)
           }}>ייצוא ליומן</button>}
           <button type="button" disabled={vault.busy} onClick={() => {
             if (menu.current) menu.current.open = false
+            setEditing(false)
             setConfirmDelete(true)
           }}>מחיקת משימה</button>
         </div>
       </details> : <>
+        <button type="button" className="icon-button quiet-button" ref={editButton} disabled={vault.busy}
+          aria-label={`עריכת משימה: ${task.title}`} onClick={startEditing}><Pencil size={17} aria-hidden="true" /></button>
         {!task.done && due && <button type="button" className="icon-button quiet-button"
           aria-label={`ייצוא ליומן: ${task.title}`} title="ייצוא ליומן · 09:00 בתאריך היעד"
           onClick={() => void exportTask(due)}>
@@ -81,6 +117,10 @@ export function TaskRow({ task, vault, clients, today, showClient = true, compac
           <Trash2 size={17} aria-hidden="true" />
         </button>
       </>}
+      {editing && <div className="task-work task-edit">
+        <TaskForm vault={vault} clients={clients} clientId={showClient ? undefined : task.clientId}
+          task={task} onSaved={finishEditing} onCancel={finishEditing} />
+      </div>}
       {confirmDelete && <div className="saved-confirm task-work">
         <p>למחוק את המשימה ״{task.title}״?</p>
         <div className="entry-actions">
@@ -148,35 +188,68 @@ function TaskWork({ task, vault, inline = false }: { task: Task; vault: Vault; i
 }
 
 export function AddTask({ vault, clients, clientId, onAdded }: { vault: Vault; clients: Client[]; clientId?: string; onAdded?: () => void }) {
-  const [title, setTitle] = useState('')
-  const [due, setDue] = useState(localDate())
-  const [client, setClient] = useState(clientId ?? '')
-  const stageOf = (id: string) => clients.find(item => item.id === id)?.stage ?? ''
-  const [stage, setStage] = useState<Stage | ''>(() => stageOf(clientId ?? ''))
+  return <TaskForm vault={vault} clients={clients} clientId={clientId} onSaved={onAdded} />
+}
 
-  async function add(event: FormEvent<HTMLFormElement>) {
+function TaskForm({ vault, clients, clientId, task, onSaved, onCancel }: {
+  vault: Vault; clients: Client[]; clientId?: string; task?: Task; onSaved?: () => void; onCancel?: () => void
+}) {
+  const titleInput = useRef<HTMLInputElement>(null)
+  const editing = Boolean(task)
+  useEffect(() => { if (editing) titleInput.current?.focus() }, [editing])
+  const [title, setTitle] = useState(task?.title ?? '')
+  const today = localDate()
+  const tomorrow = addDays(today, 1)
+  const [priority, setPriority] = useState<Task['priority'] | ''>(task?.priority ?? '')
+  const [note, setNote] = useState(task?.note ?? '')
+  const [waitingFor, setWaitingFor] = useState<TaskWaiting | ''>(task?.waitingFor ?? '')
+  const [followUp, setFollowUp] = useState(task?.followUp ?? '')
+  const [due, setDue] = useState(task ? task.due ?? '' : localDate())
+  const [client, setClient] = useState(clientId ?? task?.clientId ?? '')
+  const stageOf = (id: string) => clients.find(item => item.id === id)?.stage ?? ''
+  const [stage, setStage] = useState<Stage | ''>(() => task ? taskStage(task, stageTemplates(vault.data?.workspace)) ?? '' : stageOf(clientId ?? ''))
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!title.trim()) return
-    const task: Task = { id: newId(), title: title.trim(), done: false, created: Date.now(),
-      ...due && { due }, ...(clientId ?? client) && { clientId: clientId ?? client }, ...stage && { stage } }
-    if (await vault.crm(crm => ({ ...crm, tasks: [task, ...crm.tasks] }))) {
-      setTitle('')
-      onAdded?.()
+    const fields = {
+      title: title.trim(), due: due || undefined, clientId: (clientId ?? client) || undefined, stage: stage || undefined,
+      priority: priority || undefined, note: note.trim() || undefined, waitingFor: waitingFor || undefined,
+      followUp: waitingFor && followUp ? followUp : undefined,
     }
+    const saved = await vault.crm(crm => ({
+      ...crm,
+      tasks: task ? crm.tasks.map(item => item.id === task.id ? { ...item, ...fields } : item)
+        : [{ id: newId(), done: false, created: Date.now(), ...fields }, ...crm.tasks],
+    }))
+    if (!saved) return
+    if (!task) {
+      setTitle('')
+      setPriority('')
+      setNote('')
+      setWaitingFor('')
+      setFollowUp('')
+    }
+    onSaved?.()
   }
 
   return (
-    <form className="panel add-task" onSubmit={add}>
-      <label className="calc-field add-task-title">משימה חדשה
-        <input value={title} maxLength={160} onChange={event => setTitle(event.target.value)} required />
+    <form className="panel add-task" onSubmit={save}>
+      <label className="calc-field add-task-title">{task ? 'שם המשימה' : 'משימה חדשה'}
+        <input ref={titleInput} value={title} maxLength={160} onChange={event => setTitle(event.target.value)} required />
       </label>
+      <div className="task-date-presets" role="group" aria-label="תאריך יעד מהיר">
+        {[[today, 'היום'], [tomorrow, 'מחר'], ['', 'ללא יעד']].map(([value, label]) =>
+          <button key={label} type="button" className="pill" aria-pressed={due === value}
+            onClick={() => setDue(value)}>{label}</button>)}
+      </div>
       <label className="calc-field">תאריך יעד
         <input type="date" value={due} onChange={event => setDue(event.target.value)} />
       </label>
       {!clientId && <label className="calc-field">לקוח
         <select value={client} onChange={event => { setClient(event.target.value); setStage(stageOf(event.target.value)) }}>
           <option value="">ללא לקוח</option>
-          {clients.filter(item => item.stage !== 'closed').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {clients.filter(item => item.stage !== 'closed' || item.id === task?.clientId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>}
       <label className="calc-field">שלב
@@ -185,14 +258,42 @@ export function AddTask({ vault, clients, clientId, onAdded }: { vault: Vault; c
           {stages.map(item => <option key={item} value={item}>{stageLabels[item]}</option>)}
         </select>
       </label>
+      <details className="task-extra-fields" open={Boolean(task?.priority || task?.note || task?.waitingFor)}>
+        <summary>פרטים נוספים</summary>
+        <div className="task-extra-grid">
+          <label className="calc-field">עדיפות
+            <select value={priority} onChange={event => setPriority(event.target.value === 'urgent' ? 'urgent' : '')}>
+              <option value="">רגילה</option><option value="urgent">דחופה</option>
+            </select>
+          </label>
+          <label className="calc-field">ממתין ל…
+            <select value={waitingFor} onChange={event => {
+              const value = event.target.value as TaskWaiting | ''
+              setWaitingFor(value)
+              if (!value) setFollowUp('')
+            }}>
+              <option value="">ללא המתנה</option>
+              {Object.entries(taskWaitingLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          {waitingFor && <label className="calc-field add-task-title">תאריך מעקב
+            <input type="date" value={followUp} onChange={event => setFollowUp(event.target.value)} />
+          </label>}
+          <label className="calc-field add-task-title">הערה קצרה
+            <textarea rows={2} maxLength={300} value={note} onChange={event => setNote(event.target.value)} />
+          </label>
+        </div>
+      </details>
       <button className="calculate-button add-task-submit" type="submit" disabled={vault.busy || !title.trim()}>
-        <Plus size={18} aria-hidden="true" /> הוספה
+        {task ? 'שמירת משימה' : <><Plus size={18} aria-hidden="true" /> הוספה</>}
       </button>
+      {onCancel && <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={onCancel}>ביטול עריכה</button>}
     </form>
   )
 }
 
-const byDue = (a: Task, b: Task) => (a.due ?? '\uffff').localeCompare(b.due ?? '\uffff') || b.created - a.created
+const byDue = (a: Task, b: Task) => (taskActionDate(a) ?? '\uffff').localeCompare(taskActionDate(b) ?? '\uffff') ||
+  Number(b.priority === 'urgent') - Number(a.priority === 'urgent') || b.created - a.created
 
 const views = { urgent: 'להיום ובאיחור', open: 'כל הפתוחות', done: 'בוצעו' } as const
 type TaskView = keyof typeof views

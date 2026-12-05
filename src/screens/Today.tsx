@@ -2,7 +2,7 @@ import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ListChecks, MapPi
 import { backupAge, backupDue, documentsDueForReview } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import type { Vault } from '../storage/useVault'
-import { attention, localDate, meetingTypes, pipeline, stageLabels, taskGroup } from '../storage/crm'
+import { attention, localDate, meetingTypes, pipeline, stageLabels, taskActionDate, taskGroup } from '../storage/crm'
 import { clientName, crmOf, Locked, StageChip } from './crmShared'
 import { TaskRow } from './Tasks'
 
@@ -42,7 +42,8 @@ export function Today({ vault }: { vault: Vault }) {
 function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<ReturnType<typeof crmOf>>; today: string }) {
   const meetings = crm.meetings.filter(item => item.date === today).sort((a, b) => a.time.localeCompare(b.time))
   const tasks = crm.tasks.filter(task => !task.done && ['overdue', 'today'].includes(taskGroup(task, today)))
-    .sort((a, b) => (a.due ?? '').localeCompare(b.due ?? ''))
+    .sort((a, b) => (taskActionDate(a) ?? '').localeCompare(taskActionDate(b) ?? '') ||
+      Number(b.priority === 'urgent') - Number(a.priority === 'urgent'))
   const flagged = crm.clients.flatMap(client => {
     const reason = attention(client, crm.tasks, today)
     return reason ? [{ client, reason }] : []

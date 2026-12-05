@@ -101,9 +101,12 @@ export type Meeting = {
 }
 // A task's status is open, in progress or done. `done` stays the source of truth for older data;
 // `progress` marks a task the advisor is working on. `stage` files the task under a case stage.
+export const taskWaitingLabels = { client: 'לקוח', bank: 'בנק', partner: 'יועץ שותף', other: 'גורם אחר' } as const
+export type TaskWaiting = keyof typeof taskWaitingLabels
 export type Task = {
   id: string; clientId?: string; title: string; due?: string; done: boolean; created: number
   stage?: Stage; progress?: boolean
+  priority?: 'urgent'; note?: string; waitingFor?: TaskWaiting; followUp?: string
   checklist?: { id: string; title: string; done: boolean }[]
   outcome?: string
 }
@@ -319,11 +322,17 @@ export const taskGroupLabels: Record<TaskGroup, string> = {
   overdue: 'באיחור', today: 'היום', week: 'השבוע', later: 'בהמשך', none: 'ללא תאריך',
 }
 
-export function taskGroup(task: Pick<Task, 'due'>, today = localDate()): TaskGroup {
-  if (!task.due) return 'none'
-  if (task.due < today) return 'overdue'
-  if (task.due === today) return 'today'
-  return task.due <= addDays(today, 7) ? 'week' : 'later'
+export function taskActionDate(task: Pick<Task, 'due' | 'followUp'>): string | undefined {
+  const { due, followUp } = task
+  return followUp && (!due || followUp < due) ? followUp : due
+}
+
+export function taskGroup(task: Pick<Task, 'due' | 'followUp'>, today = localDate()): TaskGroup {
+  const date = taskActionDate(task)
+  if (!date) return 'none'
+  if (date < today) return 'overdue'
+  if (date === today) return 'today'
+  return date <= addDays(today, 7) ? 'week' : 'later'
 }
 
 const staleDays = 14
@@ -331,7 +340,7 @@ const staleDays = 14
 // Why an open case needs the advisor's attention, or undefined when it does not.
 export function attention(client: Client, tasks: Task[], today = localDate(), now = Date.now()): string | undefined {
   if (client.stage === 'closed') return
-  if (tasks.some(task => task.clientId === client.id && !task.done && task.due && task.due < today)) return 'משימה באיחור'
+  if (tasks.some(task => task.clientId === client.id && !task.done && taskGroup(task, today) === 'overdue')) return 'משימה באיחור'
   if (client.nextDate && client.nextDate < today) return 'הצעד הבא עבר'
   if (client.nextDate === today) return 'צעד להיום'
   if (!client.nextStep.trim() && !(client.handoff && tasks.some(task => task.clientId === client.id && !task.done))) return 'אין צעד הבא'
@@ -419,6 +428,9 @@ function isTask(value: unknown) {
     Boolean(value.title.trim()) && optional(value.due, date) && typeof value.done === 'boolean' && time(value.created) &&
     optional(value.stage, item => stages.includes(item as Stage)) && optional(value.progress, item => item === true) &&
     optional(value.outcome, item => text(item, 1000)) &&
+    optional(value.priority, item => item === 'urgent') && optional(value.note, item => text(item, 300)) &&
+    optional(value.waitingFor, item => typeof item === 'string' && Object.hasOwn(taskWaitingLabels, item)) &&
+    optional(value.followUp, item => value.waitingFor !== undefined && date(item)) &&
     optional(value.checklist, items => Array.isArray(items) && items.length <= 20 &&
       items.every(item => record(item) && id(item.id) && text(item.title, 160) && Boolean(item.title.trim()) && typeof item.done === 'boolean') &&
       unique(items))
