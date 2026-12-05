@@ -29,6 +29,8 @@
 
 כש־Cloudflare מציע הגדרה כ־**Worker** (Build command: `npm run build`, Deploy command: `npx wrangler deploy`), הקובץ `wrangler.jsonc` מגיש את `dist` ומפעיל את נתיב `/api/bank-rate` לקריאת ריבית ציבורית מבנק ישראל. ב־Cloudflare Pages אותו נתיב מופעל מתיקיית `functions`. כל דחיפה לענף שהוגדר כ־Production branch (בהגדרות **Settings → Builds**) מפרסמת גרסה חדשה, וכל ענף אחר מקבל כתובת תצוגה נפרדת. אם מופיעה שגיאה על קריאת פרטי הארגון ב־GitHub, מאשרים לאפליקציית Cloudflare Workers and Pages גישה לארגון (Settings → GitHub Apps) ומחברים את המאגר מחדש. גרסת Node נקבעת ב־`.node-version`, וכותרות האבטחה (CSP, חסימת הטמעה במסגרת) ב־`public/_headers`. נתוני הלקוחות לא נמצאים בשרת, רק קוד האפליקציה. באחסון סטטי בלבד, בלי הנתיב הזה, יוצג הערך הרשמי האחרון שנכלל בגרסה או שנשמר במכשיר. `.github/workflows/pages.yml` מיועד ל־GitHub Pages, למקרה שהמאגר יהפוך ציבורי.
 
+ב־Cloudflare Workers Builds, הפקודה `npm run build` מריצה לינט ובדיקות יחידה לפני הבנייה. כישלון באחת הבדיקות עוצר את הפרסום. בדיקות הדפדפן (כולל כספת המסמכים) רצות ב־GitHub Actions, ולכן יש לוודא שהן עברו בענף הבדיקה לפני שמקדמים שינוי לענף הפרסום.
+
 ב־Workers Builds אפשר להפעיל בניות לענפי בדיקה תחת **Settings → Builds → Previews Base**. אחרי דחיפה לענף בדיקה, חפשו את הבנייה לפי שם הענף ופתחו את כתובת ה־Preview שלה לבדיקת הטלפון. בדיקת ריבית בווב דורשת שגם `/api/bank-rate` יענה בכתובת התצוגה.
 
 ## משימות לפי שלב (0.30.0)
