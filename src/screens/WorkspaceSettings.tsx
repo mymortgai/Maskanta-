@@ -168,7 +168,7 @@ export function ProfileSettings({ vault }: { vault: Vault }) {
 export function LockSettings({ vault }: { vault: Vault }) {
   return (
     <CalculatorCard title="אבטחה ונעילה" icon={LockKeyhole} color="mint">
-      <p className="financing-hint">כל הנתונים מוצפנים בדפדפן הזה בלבד, ושום דבר לא נשלח לשרת. לא שומרים מספר תעודת זהות, כרטיס אשראי, חשבון בנק או מסמכים רגישים.</p>
+      <p className="financing-hint">כל הנתונים מוצפנים בדפדפן הזה בלבד, ושום דבר לא נשלח לשרת. מסמכי PDF המצורפים לתיק בגרסת האתר נשמרים בכספת המקומית.</p>
       <button type="button" className="pill secondary-action" disabled={vault.busy || !vault.data} onClick={vault.lock}>נעילה עכשיו</button>
     </CalculatorCard>
   )

@@ -30,7 +30,7 @@ export type MeetingType = keyof typeof meetingTypes
 
 export type Borrower = { name: string; income: string; employment: Employment; commitments: string }
 export type LogItem = { at: number; text: string }
-export type DocumentItem = { id: string; title: string; received: boolean; at?: number }
+export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment }
 export type Client = {
   id: string
   name: string
@@ -45,7 +45,7 @@ export type Client = {
   notes: string
   borrowers: Borrower[]
   log: LogItem[]
-  // Which documents arrived, without the files themselves (sensitive documents are not stored).
+  // Checklist and encrypted file references.
   documents?: DocumentItem[]
   created: number
   updated: number
@@ -192,8 +192,15 @@ export function correctStage(crm: Crm, clientId: string, stage: Stage, now = Dat
 }
 
 // The attachment ids the data still refers to; any other stored file can be removed.
-export function attachmentsInUse(crm: Pick<Crm, 'proposals'>) {
-  return new Set(crm.proposals.flatMap(item => item.file ? [item.file.id] : []))
+export function attachments(crm: { clients?: Client[]; proposals?: Proposal[] }): Attachment[] {
+  return [
+    ...(crm.proposals ?? []).flatMap(item => item.file ? [item.file] : []),
+    ...(crm.clients ?? []).flatMap(client => (client.documents ?? []).flatMap(item => item.file ? [item.file] : [])),
+  ]
+}
+
+export function attachmentsInUse(crm: Parameters<typeof attachments>[0]) {
+  return new Set(attachments(crm).map(file => file.id))
 }
 
 export function requestedMix(crm: Crm, clientId: string) {
@@ -336,7 +343,7 @@ function isClient(value: unknown) {
     optional(value.handoff, item => record(item) && stages.includes(item.receivedStage as Stage) &&
       text(item.context, 1000) && text(item.feeAgreement, 160)) &&
     optional(value.documents, items => Array.isArray(items) && items.length <= 60 && items.every(item => record(item) && id(item.id) &&
-      text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time)))
+      text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time) && optional(item.file, isAttachment)) && unique(items))
 }
 
 function isMeeting(value: unknown) {
@@ -360,12 +367,16 @@ function unique(items: { id: string }[]) {
   return new Set(items.map(item => item.id)).size === items.length
 }
 
+function isAttachment(file: unknown) {
+  return record(file) && typeof file.id === 'string' && /^[a-f0-9]{16,64}$/.test(file.id) && text(file.name, 120) &&
+    typeof file.size === 'number' && Number.isInteger(file.size) && file.size > 0 && time(file.added)
+}
+
 function isProposal(value: unknown, validMix: (mix: unknown) => boolean) {
   return record(value) && id(value.id) && id(value.clientId) && text(value.bank, 60) &&
     Object.hasOwn(proposalStatuses, String(value.status)) && optional(value.sent, date) && optional(value.received, date) &&
     optional(value.validUntil, date) && text(value.notes, 2000) && time(value.updated) && optional(value.mix, validMix) &&
-    optional(value.file, file => record(file) && typeof file.id === 'string' && /^[a-f0-9]{16,64}$/.test(file.id) && text(file.name, 120) &&
-      typeof file.size === 'number' && Number.isInteger(file.size) && file.size > 0 && time(file.added))
+    optional(value.file, isAttachment)
 }
 
 export function validCrm(value: Record<string, unknown>, validMix: (mix: unknown) => boolean = () => false) {

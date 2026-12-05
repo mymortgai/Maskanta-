@@ -1,6 +1,6 @@
 import { KeyRound, ShieldCheck } from 'lucide-react'
 import { backupAge, backupDue } from '../storage/workspace'
-import { minPasscode } from '../storage/webVault'
+import { minNewPasscode } from '../storage/webVault'
 import { CalculatorCard } from './CalculatorSections'
 import { useRef, useState } from 'react'
 import { encryptBackup, maxBackupSize, openBackup, type BackupFiles } from '../storage/backup'
@@ -25,10 +25,10 @@ export function PasscodeSettings({ vault }: { vault: Vault }) {
   const [confirm, setConfirm] = useState('')
   const [done, setDone] = useState(false)
   if (native || !vault.data) return null
-  const ready = passcode.length >= minPasscode && passcode === confirm
+  const ready = passcode.length >= minNewPasscode && passcode === confirm
   return (
     <CalculatorCard title="קוד נעילה" icon={KeyRound} color="blue">
-      <p className="financing-hint">הנתונים ננעלים אחרי 5 דקות שהאפליקציה ברקע, ובלחיצה על המנעול בכותרת.</p>
+      <p className="financing-hint">הכספת ננעלת אחרי 5 דקות ללא פעילות או בלחיצה על המנעול. בחר ביטוי סיסמה של 12 תווים לפחות.</p>
       <form className="calc-form" onSubmit={async event => {
         event.preventDefault()
         if (ready && await vault.changePasscode(passcode)) { setPasscode(''); setConfirm(''); setDone(true) }
@@ -123,7 +123,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
         }} />}
       </>}
       {pending && <div className="saved-confirm">
-        <p>בגיבוי נמצאו {pending.data.clients?.length ?? 0} לקוחות, {pending.data.entries.length} חישובים ו־{Object.keys(pending.files).length} קובצי הצעות. ייבוא יחליף את כל הנתונים הנוכחיים ({data.clients?.length ?? 0} לקוחות, {data.entries.length} חישובים).</p>
+        <p>בגיבוי נמצאו {pending.data.clients?.length ?? 0} לקוחות, {pending.data.entries.length} חישובים ו־{Object.keys(pending.files).length} קבצים מצורפים. ייבוא יחליף את כל הנתונים הנוכחיים ({data.clients?.length ?? 0} לקוחות, {data.entries.length} חישובים).</p>
         <div className="entry-actions">
           <button className="pill secondary-action" disabled={disabled} onClick={() => void perform(async () => {
             if (await vault.replace(pending.data, pending.files)) {
@@ -183,7 +183,12 @@ export function DangerZone({ vault }: { vault: Vault }) {
             }
             void perform(async () => {
               if (confirmation === 'export') {
-                if (await writeFile('Mashkanta-PRO-data.json', JSON.stringify(data, null, 2))) setMessage('קובץ הנתונים יוצא.')
+                const plain = {
+                  ...data,
+                  clients: data.clients?.map(client => ({ ...client, documents: client.documents?.map(item => ({ ...item, file: undefined })) })),
+                  proposals: data.proposals?.map(offer => ({ ...offer, file: undefined })),
+                }
+                if (await writeFile('Mashkanta-PRO-data.json', JSON.stringify(plain, null, 2))) setMessage('קובץ הנתונים יוצא.')
               } else if (await vault.erase()) {
                 vault.lock()
               }

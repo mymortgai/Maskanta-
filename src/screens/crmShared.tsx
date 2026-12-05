@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { LockKeyhole } from 'lucide-react'
-import { minPasscode } from '../storage/webVault'
+import { minNewPasscode, minPasscode } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { native } from '../storage/device'
 import { stageLabels, stages, type Client, type Crm, type Stage } from '../storage/crm'
@@ -50,7 +50,7 @@ function PasscodeLock({ vault, standalone = false }: { vault: Vault; standalone?
   const [forgot, setForgot] = useState(false)
   const creating = vault.exists === false
   const mismatch = creating && confirm.length > 0 && confirm !== passcode
-  const ready = passcode.length >= minPasscode && (!creating || confirm === passcode)
+  const ready = passcode.length >= (creating ? minNewPasscode : minPasscode) && (!creating || confirm === passcode)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,7 +67,7 @@ function PasscodeLock({ vault, standalone = false }: { vault: Vault; standalone?
       <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>
       <Heading>{creating ? 'יצירת קוד נעילה' : 'הנתונים נעולים'}</Heading>
       <p>{creating
-        ? `הלקוחות, היומן והמשימות יישמרו מוצפנים בדפדפן הזה בלבד. בחר קוד של ${minPasscode} תווים לפחות. בלי הקוד אי אפשר לשחזר את הנתונים, אלא מגיבוי.`
+        ? `הלקוחות, היומן והמשימות יישמרו מוצפנים בדפדפן הזה בלבד. בחר ביטוי סיסמה של ${minNewPasscode} תווים לפחות. בלי הקוד אי אפשר לשחזר את הנתונים, אלא מגיבוי.`
         : 'הזן את קוד הנעילה כדי לפתוח את הנתונים.'}</p>
       <label className="calc-field">קוד נעילה
         <input type="password" autoComplete={creating ? 'new-password' : 'current-password'}

@@ -8,6 +8,7 @@ const fileStore = 'files'
 const recordKey = 'main'
 export const passcodeIterations = 600_000
 export const minPasscode = 6
+export const minNewPasscode = 12
 
 type Stored = { format: 'mashkanta-web-vault-v1'; salt: string; iv: string; data: string; iterations: number }
 
@@ -22,7 +23,8 @@ const decode = (text: string) => Uint8Array.from(atob(text), character => charac
 
 function openDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const opening = indexedDB.open(database, 2)
+    // Older builds clean up files using offer references only. Block their writes after upgrade.
+    const opening = indexedDB.open(database, 3)
     opening.onupgradeneeded = () => {
       const db = opening.result
       if (!db.objectStoreNames.contains(store)) db.createObjectStore(store)
@@ -60,7 +62,6 @@ function request<T>(operation: (store: IDBObjectStore) => IDBRequest<T>, mode: I
 }
 
 const readStored = () => request<Stored | undefined>(items => items.get(recordKey), 'readonly')
-const writeStored = (value: Stored) => request(items => items.put(value, recordKey), 'readwrite')
 
 export async function vaultExists() {
   return Boolean(await readStored())
@@ -72,10 +73,10 @@ async function derive(passcode: string, salt: Uint8Array<ArrayBuffer>, iteration
     { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 }
 
-export type WebKey = { key: CryptoKey; salt: string; iterations: number }
+export type WebKey = { key: CryptoKey; salt: string; iterations: number; revision?: string }
 
 export async function createKey(passcode: string): Promise<WebKey> {
-  if (passcode.length < minPasscode) throw new RangeError(`קוד הנעילה צריך לכלול לפחות ${minPasscode} תווים.`)
+  if (passcode.length < minNewPasscode) throw new RangeError(`קוד הנעילה צריך לכלול לפחות ${minNewPasscode} תווים.`)
   const salt = crypto.getRandomValues(new Uint8Array(16))
   return { key: await derive(passcode, salt, passcodeIterations), salt: encode(salt), iterations: passcodeIterations }
 }
@@ -87,7 +88,7 @@ async function encryptVault(key: WebKey, value: unknown): Promise<Stored> {
 }
 
 export async function writeVault(key: WebKey, value: unknown) {
-  await writeStored(await encryptVault(key, value))
+  await commitEncrypted(key, await encryptVault(key, value), () => {})
 }
 
 export async function openVault(passcode: string): Promise<{ key: WebKey; value: unknown }> {
@@ -101,7 +102,7 @@ export async function openVault(passcode: string): Promise<{ key: WebKey; value:
   } catch {
     throw new Error('קוד הנעילה שגוי.')
   }
-  return { key: { key, salt: stored.salt, iterations: stored.iterations }, value: JSON.parse(decoder.decode(plain)) }
+  return { key: { key, salt: stored.salt, iterations: stored.iterations, revision: stored.iv }, value: JSON.parse(decoder.decode(plain)) }
 }
 
 export async function eraseVault() {
@@ -123,40 +124,69 @@ async function encryptAttachment(key: WebKey, id: string, bytes: Uint8Array<Arra
   return { iv: iv.buffer, data }
 }
 
-export async function writeAttachment(key: WebKey, id: string, bytes: Uint8Array<ArrayBuffer>) {
-  const encrypted = await encryptAttachment(key, id, bytes)
-  await request(items => items.put(encrypted, id), 'readwrite', fileStore)
+// A stale tab must reopen before it can overwrite a more recent encrypted revision.
+async function commitEncrypted(
+  key: WebKey, encrypted: Stored, checkSession: () => void,
+  changeFiles?: (files: IDBObjectStore) => void, previousKey = key,
+) {
+  const expected = previousKey.revision
+  let conflict: unknown
+  try {
+    await transact(changeFiles ? [store, fileStore] : store, 'readwrite', tx => {
+      const vault = tx.objectStore(store)
+      const current = vault.get(recordKey)
+      current.onsuccess = () => {
+        try {
+          checkSession()
+          if (current.result?.iv !== expected) throw new Error('הכספת השתנתה בחלון אחר. נעל ופתח אותה שוב לפני שמירה.')
+          changeFiles?.(tx.objectStore(fileStore))
+          vault.put(encrypted, recordKey)
+        } catch (error) {
+          conflict = error
+          tx.abort()
+        }
+      }
+      return () => undefined
+    })
+  } catch (error) {
+    throw conflict ?? error
+  }
+  key.revision = encrypted.iv
+}
+
+// Commit file bytes, their references, and deletions together.
+export async function writeVaultFiles(
+  key: WebKey, value: unknown, used: ReadonlySet<string>, checkSession: () => void,
+  attachment?: { id: string; bytes: Uint8Array<ArrayBuffer> },
+) {
+  const encryptedVault = await encryptVault(key, value)
+  const encrypted = attachment && await encryptAttachment(key, attachment.id, attachment.bytes)
+  await commitEncrypted(key, encryptedVault, checkSession, files => {
+    const keys = files.getAllKeys()
+    keys.onsuccess = () => {
+      for (const id of keys.result) if (!used.has(String(id))) files.delete(id)
+    }
+    if (attachment && encrypted) files.put(encrypted, attachment.id)
+  })
 }
 
 // Prepare ciphertext before starting the transaction, since IndexedDB may close it while awaiting crypto.
 export async function replaceWebVault(
-  key: WebKey, value: unknown, files: Iterable<readonly [string, Uint8Array<ArrayBuffer>]>, checkSession: () => void,
+  key: WebKey, value: unknown, files: Iterable<readonly [string, Uint8Array<ArrayBuffer>]>, checkSession: () => void, previousKey = key,
 ) {
   const encryptedVault = await encryptVault(key, value)
   const encryptedFiles = new Map<string, StoredFile>()
   for (const [id, bytes] of files) encryptedFiles.set(id, await encryptAttachment(key, id, bytes))
-  await transact([store, fileStore], 'readwrite', tx => {
-    checkSession()
-    const attachments = tx.objectStore(fileStore)
+  await commitEncrypted(key, encryptedVault, checkSession, attachments => {
     attachments.clear()
     for (const [id, encrypted] of encryptedFiles) attachments.put(encrypted, id)
-    tx.objectStore(store).put(encryptedVault, recordKey)
-    return () => undefined
-  })
+  }, previousKey)
 }
 
 export async function readAttachment(key: WebKey, id: string) {
   const stored = await request<StoredFile | undefined>(items => items.get(id), 'readonly', fileStore)
   if (!stored) throw new Error('הקובץ לא נמצא בדפדפן הזה.')
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(stored.iv), additionalData: encoder.encode(id) }, key.key, stored.data))
-}
-
-export async function deleteAttachment(id: string) {
-  await request(items => items.delete(id), 'readwrite', fileStore)
-}
-
-export async function attachmentIds() {
-  return (await request(items => items.getAllKeys(), 'readonly', fileStore)).map(String)
 }
 
 // Asks the browser not to evict the data under storage pressure (granted automatically for installed apps on most browsers).

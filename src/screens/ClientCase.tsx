@@ -12,6 +12,8 @@ import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { Proposals } from './Proposals'
 import { ClientMessage } from './ClientMessage'
+import { native } from '../storage/device'
+import { DocumentPreview } from './DocumentPreview'
 
 const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
 type Section = keyof typeof sections
@@ -370,6 +372,9 @@ function Log({ vault, client }: { vault: Vault; client: Client }) {
 
 function Documents({ vault, client }: { vault: Vault; client: Client }) {
   const [title, setTitle] = useState('')
+  const [preview, setPreview] = useState<{ id: string; bytes: Uint8Array<ArrayBuffer> }>()
+  const [removing, setRemoving] = useState<string>()
+  const [replacing, setReplacing] = useState<string>()
   const items = client.documents
   const received = items?.filter(item => item.received).length ?? 0
   const save = (documents: DocumentItem[], note?: string) => update(vault, client.id, item => {
@@ -387,7 +392,11 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
     <div className="case-section">
       <section className="panel">
         <h2>מסמכים מהלקוח</h2>
-        <p className="quiet-text">רק סימון שהמסמך התקבל. הקבצים עצמם לא נשמרים באפליקציה.</p>
+        <p className="quiet-text">{native ? 'אפשר לסמן שהמסמך התקבל. צירוף PDF זמין בגרסת האתר.'
+          : 'אפשר לסמן שהמסמך התקבל או לצרף PDF עד 10MB. הקבצים נשמרים מוצפנים בדפדפן הזה ונכללים בגיבוי מוצפן.'}</p>
+        {!native && !vault.documentAccess && <p className="quiet-text">
+          לצירוף ולצפייה ב־PDF יש לבחור קוד של לפחות 12 תווים בהגדרות, תחת גיבוי ואבטחה. <a className="inline-link" href="#settings">להגדרות</a>
+        </p>}
         {!items ? <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => void save(documentChecklist(client), 'נפתחה רשימת מסמכים')}>
           יצירת רשימה לפי סוג התעסוקה</button> : <>
           <p className="doc-progress"><strong>התקבלו <bdi>{received}</bdi> מתוך <bdi>{items.length}</bdi></strong></p>
@@ -396,13 +405,49 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
           </div>
           <ul className="doc-list">{items.map(item => <li key={item.id}>
             <label className="mix-check">
-              <input type="checkbox" checked={item.received} disabled={vault.busy} onChange={event => void save(
+              <input type="checkbox" checked={item.received} disabled={vault.busy || Boolean(item.file)} onChange={event => void save(
                 items.map(doc => doc.id === item.id ? { ...doc, received: event.target.checked, at: event.target.checked ? Date.now() : undefined } : doc),
                 event.target.checked ? `התקבל מסמך: ${item.title}` : undefined)} />
               <span>{item.title}{item.received && item.at && <small> · {new Date(item.at).toLocaleDateString('he-IL')}</small>}</span>
             </label>
             <button type="button" className="icon-button quiet-button" aria-label={`הסרת ${item.title}`} disabled={vault.busy}
-              onClick={() => void save(items.filter(doc => doc.id !== item.id))}><Trash2 size={16} aria-hidden="true" /></button>
+              onClick={() => item.file ? setRemoving(item.id) : void save(items.filter(doc => doc.id !== item.id))}>
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+            {!native && vault.documentAccess && <div className="document-actions">
+              {item.file && <button type="button" className="pill secondary-action" disabled={vault.busy}
+                onClick={async () => {
+                  const file = item.file
+                  if (!file) return
+                  const bytes = await vault.readFile(file.id)
+                  if (bytes) setPreview({ id: file.id, bytes })
+                }}>צפייה ב־PDF</button>}
+              {item.file && replacing !== item.id
+                ? <button type="button" className="pill secondary-action" disabled={vault.busy}
+                    onClick={() => setReplacing(item.id)}>החלפת PDF</button>
+                : <label className="pill secondary-action file-pick">
+                  {item.file ? 'בחירת PDF חלופי' : 'צירוף PDF'}
+                  <input type="file" accept="application/pdf,.pdf" className="visually-hidden" disabled={vault.busy}
+                    onChange={event => {
+                      const selected = event.target.files?.[0]
+                      event.target.value = ''
+                      if (!selected) return
+                      setPreview(undefined)
+                      void vault.attachDocument(client.id, item.id, selected).then(saved => { if (saved) setReplacing(undefined) })
+                    }} />
+                </label>}
+            </div>}
+            {removing === item.id && <div className="saved-confirm document-actions">
+              <p>להסיר את המסמך ואת קובץ ה־PDF מהתיק?</p>
+              <button type="button" className="pill secondary-action" disabled={vault.busy}
+                onClick={async () => {
+                  if (await save(items.filter(doc => doc.id !== item.id), 'הוסר מסמך מהתיק')) {
+                    setRemoving(undefined)
+                    setPreview(undefined)
+                  }
+                }}>אישור הסרה</button>
+              <button type="button" className="pill secondary-action" onClick={() => setRemoving(undefined)}>ביטול</button>
+            </div>}
           </li>)}</ul>
         </>}
         <form className="inline-add" onSubmit={add}>
@@ -410,6 +455,7 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
           <button className="pill secondary-action" type="submit" disabled={vault.busy || !title.trim()}><Plus size={16} aria-hidden="true" />הוספה</button>
         </form>
       </section>
+      {preview && items?.some(item => item.file?.id === preview.id) && <DocumentPreview key={preview.id} bytes={preview.bytes} onClose={() => setPreview(undefined)} />}
     </div>
   )
 }

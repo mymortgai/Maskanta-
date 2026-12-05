@@ -14,7 +14,7 @@ try {
   const link = name => page.getByRole('link', { name, exact: true })
 
   await page.goto('http://localhost:4175/#home')
-  for (const index of [0, 1]) await page.locator('.lock-form input[autocomplete="new-password"]').nth(index).fill('test-only')
+  for (const index of [0, 1]) await page.locator('.lock-form input[autocomplete="new-password"]').nth(index).fill('test-passphrase')
   await button('יצירה ופתיחה').click()
   await link('לקוח חדש').waitFor()
   await link('לקוח חדש').click()
@@ -121,7 +121,7 @@ try {
   await page.getByLabel('קוד נעילה', { exact: true }).fill('wrong-code')
   await button('פתיחה').click()
   await page.getByText('קוד הנעילה שגוי.', { exact: true }).waitFor()
-  await page.getByLabel('קוד נעילה', { exact: true }).fill('test-only')
+  await page.getByLabel('קוד נעילה', { exact: true }).fill('test-passphrase')
   await button('פתיחה').click()
   await page.getByRole('heading', { name: 'תיק שהועבר' }).waitFor()
   assert.equal(page.url(), currentRoute)

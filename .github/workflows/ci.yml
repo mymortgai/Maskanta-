@@ -24,6 +24,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run a11y
       - run: npm run test:flow
+      - run: npm run test:documents
       - uses: actions/upload-artifact@v4
         with:
           name: web-app
