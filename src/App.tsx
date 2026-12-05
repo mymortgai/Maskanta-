@@ -17,7 +17,7 @@ import { Calendar } from './screens/Calendar'
 import { Tasks } from './screens/Tasks'
 import { proposalTarget } from './screens/Proposals'
 import { Report } from './screens/Report'
-import { crmOf, Locked } from './screens/crmShared'
+import { crmOf, Locked, LockScreen } from './screens/crmShared'
 import { stages, type Stage } from './storage/crm'
 
 type CalculatorDraft = Extract<EntryData, { kind: 'calculator' }>
@@ -68,6 +68,7 @@ function readFavorites() {
 export function App() {
   const [route, setRoute] = useState(readRoute)
   const vault = useVault()
+  const unlocked = Boolean(vault.data)
   const [openedCalculator, setOpenedCalculator] = useState<Opened<CalculatorDraft>>()
   const [openedMix, setOpenedMix] = useState<Opened<MixDraft>>()
   const [recents, setRecents] = useState<RecentCalculation[]>([])
@@ -100,7 +101,7 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
     main.current?.focus({ preventScroll: true })
-  }, [route])
+  }, [route, unlocked])
 
   function toggleFavorite(id: CalculatorItem['id']) {
     setFavorites(previous => {
@@ -153,6 +154,8 @@ export function App() {
     })
   }
 
+  if (!native && !vault.data) return <LockScreen vault={vault} update={update} />
+
   const [section, param, extra] = route.split('/')
   let screen: ReactNode = <Today vault={vault} />
   if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
@@ -186,9 +189,8 @@ export function App() {
           </a>
           <div className="header-actions">
             {vault.data && <button className="icon-button" onClick={vault.lock} aria-label="נעילת הנתונים"><LockKeyholeOpen size={21} /></button>}
-            {!vault.data && (native
-              ? <button className="icon-button" onClick={() => void vault.unlock()} disabled={vault.busy} aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></button>
-              : <a className="icon-button" href="#home" aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></a>)}
+            {!vault.data && native && <button className="icon-button" onClick={() => void vault.unlock()}
+              disabled={vault.busy} aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></button>}
             <a href="#settings" className="icon-button" aria-label="הגדרות"
               aria-current={route === 'settings' ? 'page' : undefined}><SettingsIcon size={22} /></a>
           </div>

@@ -44,8 +44,7 @@ try {
   await page.click('form button[type=submit]')
   await page.waitForSelector('.task-row')
   const unlocked = [client, `${client}/mixes`, `${client}/proposal/requested`, `${client}/calculator/annuity`, `${client}/report`, 'settings', 'home', 'clients', 'calendar', 'tasks']
-  for (const [index, route] of [...unlocked, ...routes].entries()) {
-    if (index === unlocked.length) await page.click('[aria-label="נעילת הנתונים"]')
+  for (const route of [...unlocked, ...routes]) {
     await go(route)
     await page.waitForSelector('h1', { state: 'attached' })
     await page.waitForTimeout(200)

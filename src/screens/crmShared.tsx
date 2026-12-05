@@ -11,6 +11,24 @@ export function crmOf(vault: Vault): Crm | undefined {
   return { clients: data.clients ?? [], meetings: data.meetings ?? [], tasks: data.tasks ?? [], proposals: data.proposals ?? [] }
 }
 
+export function LockScreen({ vault, update }: { vault: Vault; update?: () => void }) {
+  return (
+    <main className="lock-screen">
+      <div className="lock-screen-content">
+        <div className="brand lock-brand">
+          <span className="brand-icon"><LockKeyhole size={21} aria-hidden="true" /></span>
+          <span>משכנתא <bdi>PRO</bdi></span>
+        </div>
+        {update && <div className="update-bar" role="status">
+          <span>גרסה חדשה זמינה.</span>
+          <button type="button" className="pill secondary-action" onClick={update}>עדכון עכשיו</button>
+        </div>}
+        <PasscodeLock vault={vault} standalone />
+      </div>
+    </main>
+  )
+}
+
 export function Locked({ vault }: { vault: Vault }) {
   if (!native) return <PasscodeLock vault={vault} />
   return (
@@ -26,7 +44,8 @@ export function Locked({ vault }: { vault: Vault }) {
   )
 }
 
-function PasscodeLock({ vault }: { vault: Vault }) {
+function PasscodeLock({ vault, standalone = false }: { vault: Vault; standalone?: boolean }) {
+  const Heading = standalone ? 'h1' : 'h2'
   const [passcode, setPasscode] = useState('')
   const [confirm, setConfirm] = useState('')
   const [forgot, setForgot] = useState(false)
@@ -47,16 +66,16 @@ function PasscodeLock({ vault }: { vault: Vault }) {
   return (
     <form className="panel lock-form" onSubmit={submit}>
       <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>
-      <h2>{creating ? 'יצירת קוד נעילה' : 'הנתונים נעולים'}</h2>
+      <Heading>{creating ? 'יצירת קוד נעילה' : 'הנתונים נעולים'}</Heading>
       <p>{creating
         ? `הלקוחות, היומן והמשימות יישמרו מוצפנים בדפדפן הזה בלבד. בחר קוד של ${minPasscode} תווים לפחות. בלי הקוד אי אפשר לשחזר את הנתונים, אלא מגיבוי.`
         : 'הזן את קוד הנעילה כדי לפתוח את הנתונים.'}</p>
       <label className="calc-field">קוד נעילה
-        <input type="password" inputMode={/^\d*$/.test(passcode) ? 'numeric' : 'text'} autoComplete={creating ? 'new-password' : 'current-password'}
+        <input type="password" autoComplete={creating ? 'new-password' : 'current-password'}
           value={passcode} maxLength={128} onChange={event => setPasscode(event.target.value)} />
       </label>
       {creating && <label className="calc-field">אימות הקוד
-        <input type="password" inputMode={/^\d*$/.test(passcode) ? 'numeric' : 'text'} autoComplete="new-password"
+        <input type="password" autoComplete="new-password"
           value={confirm} maxLength={128} aria-invalid={mismatch} onChange={event => setConfirm(event.target.value)} />
       </label>}
       {mismatch && <p className="form-error">הקודים אינם זהים.</p>}
