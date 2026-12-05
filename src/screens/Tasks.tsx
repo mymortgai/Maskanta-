@@ -1,6 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { CalendarPlus, ChevronDown, ListChecks, Plus, Trash2 } from 'lucide-react'
-import { CalculatorDisclosure } from './CalculatorSections'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { CalendarPlus, ChevronDown, EllipsisVertical, Plus, Trash2 } from 'lucide-react'
 import { taskIcs } from '../storage/ics'
 import { writeFile } from '../storage/exportFile'
 import { stageTemplates } from '../storage/workspace'
@@ -9,8 +8,8 @@ import { localDate, newId, stageLabels, stages, taskGroup, taskStage, taskStatus
   type Client, type Stage, type Task, type TaskStatus } from '../storage/crm'
 import { clientName, crmOf, dayLabel, Locked } from './crmShared'
 
-export function TaskRow({ task, vault, clients, today, showClient = true }: {
-  task: Task; vault: Vault; clients: Client[]; today: string; showClient?: boolean
+export function TaskRow({ task, vault, clients, today, showClient = true, compact = false }: {
+  task: Task; vault: Vault; clients: Client[]; today: string; showClient?: boolean; compact?: boolean
 }) {
   const client = showClient ? clientName(clients, task.clientId) : undefined
   const shared = clients.some(item => item.id === task.clientId && item.handoff)
@@ -18,6 +17,11 @@ export function TaskRow({ task, vault, clients, today, showClient = true }: {
   const status = taskStatus(task)
   const due = task.due
   const [calendarError, setCalendarError] = useState(false)
+  const [workOpen, setWorkOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const menu = useRef<HTMLDetailsElement>(null)
+  const workId = useId()
+  const remove = () => vault.crm(crm => ({ ...crm, tasks: crm.tasks.filter(item => item.id !== task.id) }))
 
   async function exportTask(due: string) {
     setCalendarError(false)
@@ -28,11 +32,14 @@ export function TaskRow({ task, vault, clients, today, showClient = true }: {
     }
   }
   return (
-    <li className={`task-row${task.done ? ' done' : ''}`}>
+    <li className={`task-row${task.done ? ' done' : ''}${compact ? ' task-row-compact' : ''}`}>
       <span className="row-main">
-        <span>{task.title}</span>
+        {compact && shared
+          ? <button type="button" className="task-title-button" aria-expanded={workOpen} aria-controls={workId}
+              onClick={() => setWorkOpen(!workOpen)}>{task.title}<ChevronDown size={14} aria-hidden="true" /></button>
+          : <span>{task.title}</span>}
         {(client || task.due) && <small>
-          {client}{client && task.due && ' · '}
+          {client}{compact && shared && ' · תיק משותף'}{client && task.due && ' · '}
           {task.due && <span className={late ? 'late' : undefined}>{dayLabel(task.due)}</span>}
         </small>}
       </span>
@@ -43,22 +50,52 @@ export function TaskRow({ task, vault, clients, today, showClient = true }: {
         }}>
         {(Object.keys(taskStatusLabels) as TaskStatus[]).map(key => <option key={key} value={key}>{taskStatusLabels[key]}</option>)}
       </select>
-      {!task.done && due && <button type="button" className="icon-button quiet-button"
-        aria-label={`ייצוא ליומן: ${task.title}`} title="ייצוא ליומן · 09:00 בתאריך היעד"
-        onClick={() => void exportTask(due)}>
-        <CalendarPlus size={17} aria-hidden="true" />
-      </button>}
-      <button className="icon-button quiet-button" disabled={vault.busy} aria-label={`מחיקת המשימה ${task.title}`}
-        onClick={() => void vault.crm(crm => ({ ...crm, tasks: crm.tasks.filter(item => item.id !== task.id) }))}>
-        <Trash2 size={17} aria-hidden="true" />
-      </button>
-      {shared && <TaskWork key={task.id} task={task} vault={vault} />}
+      {compact ? <details className="task-more" ref={menu} onKeyDown={event => {
+        if (event.key === 'Escape' && menu.current?.open) {
+          menu.current.open = false
+          menu.current.querySelector('summary')?.focus()
+        }
+      }}>
+        <summary className="icon-button quiet-button" aria-label={`פעולות: ${task.title}`}>
+          <EllipsisVertical size={18} aria-hidden="true" />
+        </summary>
+        <div className="task-more-actions panel">
+          {!task.done && due && <button type="button" onClick={() => {
+            if (menu.current) menu.current.open = false
+            void exportTask(due)
+          }}>ייצוא ליומן</button>}
+          <button type="button" disabled={vault.busy} onClick={() => {
+            if (menu.current) menu.current.open = false
+            setConfirmDelete(true)
+          }}>מחיקת משימה</button>
+        </div>
+      </details> : <>
+        {!task.done && due && <button type="button" className="icon-button quiet-button"
+          aria-label={`ייצוא ליומן: ${task.title}`} title="ייצוא ליומן · 09:00 בתאריך היעד"
+          onClick={() => void exportTask(due)}>
+          <CalendarPlus size={17} aria-hidden="true" />
+        </button>}
+        <button className="icon-button quiet-button" disabled={vault.busy} aria-label={`מחיקת המשימה ${task.title}`}
+          onClick={() => void remove()}>
+          <Trash2 size={17} aria-hidden="true" />
+        </button>
+      </>}
+      {confirmDelete && <div className="saved-confirm task-work">
+        <p>למחוק את המשימה ״{task.title}״?</p>
+        <div className="entry-actions">
+          <button type="button" className="pill secondary-action mix-remove" disabled={vault.busy} onClick={() => void remove()}>אישור מחיקה</button>
+          <button type="button" className="pill secondary-action" onClick={() => setConfirmDelete(false)}>ביטול</button>
+        </div>
+      </div>}
+      {shared && (compact
+        ? <div className="task-work" id={workId} hidden={!workOpen}><TaskWork task={task} vault={vault} inline /></div>
+        : <TaskWork key={task.id} task={task} vault={vault} />)}
       {calendarError && <small className="form-error task-export-error" role="alert">ייצוא המשימה ליומן נכשל.</small>}
     </li>
   )
 }
 
-function TaskWork({ task, vault }: { task: Task; vault: Vault }) {
+function TaskWork({ task, vault, inline = false }: { task: Task; vault: Vault; inline?: boolean }) {
   const [step, setStep] = useState('')
   const [outcome, setOutcome] = useState<string>()
   const checklist = task.checklist ?? []
@@ -67,9 +104,7 @@ function TaskWork({ task, vault }: { task: Task; vault: Vault }) {
     return vault.crm(crm => ({ ...crm, tasks: crm.tasks.map(item => item.id === task.id ? change(item) : item) }))
   }
 
-  return <details className="overview-disclosure task-work">
-    <summary><strong>צעדים ותוצאה{checklist.length > 0 && <> · <bdi>{checklist.filter(item => item.done).length}/{checklist.length}</bdi></>}</strong>
-      <ChevronDown size={16} aria-hidden="true" /></summary>
+  const fields = (
     <div className="calc-form">
       {checklist.map(item => <div key={item.id} className="task-checklist-row">
         <label className="mix-check">
@@ -102,10 +137,16 @@ function TaskWork({ task, vault }: { task: Task; vault: Vault }) {
         <button className="pill secondary-action" type="submit" disabled={vault.busy || outcome === undefined}>שמירת תוצאה</button>
       </form>
     </div>
+  )
+  if (inline) return fields
+  return <details className="overview-disclosure task-work">
+    <summary><strong>צעדים ותוצאה{checklist.length > 0 && <> · <bdi>{checklist.filter(item => item.done).length}/{checklist.length}</bdi></>}</strong>
+      <ChevronDown size={16} aria-hidden="true" /></summary>
+    {fields}
   </details>
 }
 
-export function AddTask({ vault, clients, clientId }: { vault: Vault; clients: Client[]; clientId?: string }) {
+export function AddTask({ vault, clients, clientId, onAdded }: { vault: Vault; clients: Client[]; clientId?: string; onAdded?: () => void }) {
   const [title, setTitle] = useState('')
   const [due, setDue] = useState(localDate())
   const [client, setClient] = useState(clientId ?? '')
@@ -117,7 +158,10 @@ export function AddTask({ vault, clients, clientId }: { vault: Vault; clients: C
     if (!title.trim()) return
     const task: Task = { id: newId(), title: title.trim(), done: false, created: Date.now(),
       ...due && { due }, ...(clientId ?? client) && { clientId: clientId ?? client }, ...stage && { stage } }
-    if (await vault.crm(crm => ({ ...crm, tasks: [task, ...crm.tasks] }))) setTitle('')
+    if (await vault.crm(crm => ({ ...crm, tasks: [task, ...crm.tasks] }))) {
+      setTitle('')
+      onAdded?.()
+    }
   }
 
   return (
@@ -149,58 +193,70 @@ export function AddTask({ vault, clients, clientId }: { vault: Vault; clients: C
 
 const byDue = (a: Task, b: Task) => (a.due ?? '\uffff').localeCompare(b.due ?? '\uffff') || b.created - a.created
 
-function counts(tasks: Task[]) {
-  const open = tasks.filter(task => taskStatus(task) === 'open').length
-  const progress = tasks.filter(task => taskStatus(task) === 'progress').length
-  const parts = [open && `${open} ${open === 1 ? 'פתוחה' : 'פתוחות'}`, progress && `${progress} בטיפול`].filter(Boolean)
-  return parts.length ? parts.join(' · ') : 'ללא'
-}
-
-// One stage: its tasks grouped by client, nearest due date first.
-function StageTasks({ tasks, vault, clients, today }: { tasks: Task[]; vault: Vault; clients: Client[]; today: string }) {
-  const groups = new Map<string, Task[]>()
-  for (const task of [...tasks].sort(byDue)) groups.set(task.clientId ?? '', [...groups.get(task.clientId ?? '') ?? [], task])
-  if (!tasks.length) return <p className="financing-hint">אין משימות בשלב הזה.</p>
-  return <>{[...groups].map(([clientId, items]) => <div className="stage-client" key={clientId}>
-    <h3>{clientId ? <a href={`#client/${clientId}`}>{clientName(clients, clientId) ?? 'לקוח'}</a> : 'ללא לקוח'}</h3>
-    <ul className="row-list">{items.map(task =>
-      <TaskRow key={task.id} task={task} vault={vault} clients={clients} today={today} showClient={false} />)}</ul>
-  </div>)}</>
-}
+const views = { urgent: 'להיום ובאיחור', open: 'כל הפתוחות', done: 'בוצעו' } as const
+type TaskView = keyof typeof views
 
 export function Tasks({ vault }: { vault: Vault }) {
-  const [showDone, setShowDone] = useState(false)
+  const [view, setView] = useState<TaskView>('urgent')
+  const [adding, setAdding] = useState(false)
+  const [stage, setStage] = useState('')
+  const addButton = useRef<HTMLButtonElement>(null)
   const crm = crmOf(vault)
   const today = localDate()
   const templates = stageTemplates(vault.data?.workspace)
+
   if (!crm) return <><h1>משימות</h1><Locked vault={vault} /></>
-  const visible = crm.tasks.filter(task => showDone || !task.done)
-  const urgent = crm.tasks.filter(task => !task.done && ['overdue', 'today'].includes(taskGroup(task, today))).sort(byDue)
-  const sections: [string, string, Task[]][] = [
-    ...stages.map(stage => [stage, stageLabels[stage], visible.filter(task => taskStage(task, templates) === stage)] as [string, string, Task[]]),
-    ['general', 'כללי', visible.filter(task => !taskStage(task, templates))],
-  ]
+  const visible = crm.tasks.filter(task => {
+    if (view === 'done') return task.done
+    if (task.done) return false
+    const group = taskGroup(task, today)
+    return view === 'open' || group === 'overdue' || group === 'today'
+  }).sort(byDue)
+  const stageKeys = new Set(visible.map(task => taskStage(task, templates) ?? 'general'))
+  const effectiveStage = stageKeys.has(stage as Stage | 'general') ? stage : ''
+  const filtered = effectiveStage ? visible.filter(task => (taskStage(task, templates) ?? 'general') === effectiveStage) : visible
+  const groups = view === 'urgent'
+    ? [{ label: 'באיחור', tasks: filtered.filter(task => taskGroup(task, today) === 'overdue') },
+      { label: 'היום', tasks: filtered.filter(task => taskGroup(task, today) === 'today') }]
+    : [{ label: '', tasks: filtered }]
+
   return (
     <>
-      <h1>משימות</h1>
-      <AddTask vault={vault} clients={crm.clients} />
-      {urgent.length > 0 && <section className="section">
-        <h2 className="late">להיום ובאיחור · <bdi>{urgent.length}</bdi></h2>
-        <ul className="row-list panel">{urgent.map(task =>
-          <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} />)}</ul>
-      </section>}
-      <section className="section stage-tasks">
-        <h2>לפי שלב</h2>
-        {sections.filter(([key, , tasks]) => key !== 'general' || tasks.length > 0).map(([key, label, tasks]) =>
-          <CalculatorDisclosure key={key} title={label} icon={ListChecks} color="blue" summary={counts(tasks)}>
-            <StageTasks tasks={tasks} vault={vault} clients={crm.clients} today={today} />
-          </CalculatorDisclosure>)}
-      </section>
-      {crm.tasks.some(task => task.done) && <section className="section">
-        <button className="pill secondary-action" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-          {showDone ? 'הסתרת משימות שבוצעו' : 'הצגת משימות שבוצעו'}
+      <div className="title-row tasks-header">
+        <h1>משימות</h1>
+        <button ref={addButton} type="button" className="calculate-button quick-action tasks-add"
+          aria-expanded={adding} aria-controls="tasks-add-form" onClick={() => setAdding(!adding)}>
+          {adding ? 'סגירת טופס' : <><Plus size={18} aria-hidden="true" />משימה</>}
         </button>
-      </section>}
+      </div>
+      <div id="tasks-add-form" hidden={!adding}>
+        {adding && <AddTask vault={vault} clients={crm.clients} onAdded={() => {
+          setView('open')
+          setStage('')
+          setAdding(false)
+          addButton.current?.focus()
+        }} />}
+      </div>
+      <div className="task-filters" role="group" aria-label="תצוגת משימות">
+        {(Object.keys(views) as TaskView[]).map(key => <button key={key} type="button" className="pill"
+          aria-pressed={view === key} onClick={() => { setView(key); setStage('') }}>{views[key]}</button>)}
+      </div>
+      {stageKeys.size > 0 && <label className="task-stage-filter">לפי שלב
+        <select value={effectiveStage} onChange={event => setStage(event.target.value)}>
+          <option value="">כל השלבים</option>
+          {stages.filter(key => stageKeys.has(key)).map(key => <option key={key} value={key}>{stageLabels[key]}</option>)}
+          {stageKeys.has('general') && <option value="general">כללי</option>}
+        </select>
+      </label>}
+      {filtered.length === 0 && <p className="panel quiet section">{view === 'urgent' ? 'אין משימות להיום או באיחור.'
+        : view === 'done' ? 'אין משימות שבוצעו.' : 'אין משימות פתוחות.'}</p>}
+      {groups.filter(group => group.tasks.length > 0).map(group => (
+        <section key={group.label} className="task-list-group">
+          {group.label && <h2 className={group.label === 'באיחור' ? 'late' : undefined}>{group.label}</h2>}
+          <ul className="row-list task-list">{group.tasks.map(task =>
+            <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} compact />)}</ul>
+        </section>
+      ))}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </>
   )

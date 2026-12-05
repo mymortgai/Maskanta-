@@ -40,6 +40,7 @@ try {
   await page.click('form button[type=submit]')
   await page.waitForURL(/#client\//)
   await go('tasks')
+  await page.getByRole('button', { name: 'משימה', exact: true }).click()
   await page.fill('form input[maxlength="160"]', 'משימת בדיקה')
   await page.click('form button[type=submit]')
   await page.waitForSelector('.task-row')
