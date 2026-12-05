@@ -28,7 +28,31 @@ export const meetingTypes = {
 } as const
 export type MeetingType = keyof typeof meetingTypes
 
-export type Borrower = { name: string; income: string; employment: Employment; commitments: string }
+export type Borrower = {
+  name: string
+  income: string
+  employment: Employment
+  commitments: string
+  identityNumber?: string
+  phone?: string
+  email?: string
+  address?: string
+  employer?: string
+  jobTitle?: string
+  employmentStart?: string
+  payslips?: string[]
+  usePayslipAverage?: boolean
+  additionalIncome?: { source: string; amount: string }[]
+}
+export type Application = {
+  purpose?: string
+  dealType?: string
+  propertyLocation?: string
+  equity?: string
+  marriageDate?: string
+  childrenUnder21?: string
+  eligibilityNotes?: string
+}
 export type LogItem = { at: number; text: string }
 export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment }
 export type Client = {
@@ -40,6 +64,7 @@ export type Client = {
   loan: string
   price: string
   recognizedValue?: string
+  application?: Application
   handoff?: { receivedStage: Stage; context: string; feeAgreement: string }
   nextStep: string
   nextDate?: string
@@ -329,15 +354,33 @@ const time = (value: unknown) => typeof value === 'number' && Number.isSafeInteg
 const date = (value: unknown) => typeof value === 'string' && validDate(value)
 const optional = (value: unknown, check: (value: unknown) => boolean) => value === undefined || check(value)
 
+const caseAmount = (value: unknown) => typeof value === 'string' && /^\d{0,12}$/.test(value)
+
 function isBorrower(value: unknown) {
   return record(value) && text(value.name, 80) && text(value.income, 30) && text(value.commitments, 30) &&
-    Object.hasOwn(employmentLabels, String(value.employment))
+    Object.hasOwn(employmentLabels, String(value.employment)) &&
+    optional(value.identityNumber, entry => typeof entry === 'string' && /^\d{9}$/.test(entry)) &&
+    optional(value.phone, entry => text(entry, 30)) && optional(value.email, entry => text(entry, 120)) &&
+    optional(value.address, entry => text(entry, 160)) && optional(value.employer, entry => text(entry, 100)) &&
+    optional(value.jobTitle, entry => text(entry, 100)) && optional(value.employmentStart, date) &&
+    optional(value.payslips, items => Array.isArray(items) && items.length === 3 && items.every(caseAmount)) &&
+    optional(value.usePayslipAverage, entry => typeof entry === 'boolean') &&
+    optional(value.additionalIncome, items => Array.isArray(items) && items.length <= 10 &&
+      items.every(item => record(item) && text(item.source, 100) && caseAmount(item.amount)))
+}
+
+function isApplication(value: unknown) {
+  return record(value) && optional(value.purpose, entry => text(entry, 100)) &&
+    optional(value.dealType, entry => text(entry, 100)) && optional(value.propertyLocation, entry => text(entry, 160)) &&
+    optional(value.equity, caseAmount) && optional(value.marriageDate, date) &&
+    optional(value.childrenUnder21, entry => typeof entry === 'string' && /^\d{0,2}$/.test(entry)) &&
+    optional(value.eligibilityNotes, entry => text(entry, 500))
 }
 
 function isClient(value: unknown) {
   return record(value) && id(value.id) && text(value.name, 80) && Boolean(value.name.trim()) && text(value.phone, 30) &&
     stages.includes(value.stage as Stage) && optional(value.closedAt, time) && text(value.loan, 30) && text(value.price, 30) && text(value.nextStep, 160) &&
-    optional(value.recognizedValue, item => text(item, 12) && /^(?:[1-9]\d{0,11})?$/.test(item)) && optional(value.nextDate, date) && text(value.notes, 4000) && time(value.created) && time(value.updated) &&
+    optional(value.application, isApplication) && optional(value.recognizedValue, item => text(item, 12) && /^(?:[1-9]\d{0,11})?$/.test(item)) && optional(value.nextDate, date) && text(value.notes, 4000) && time(value.created) && time(value.updated) &&
     Array.isArray(value.borrowers) && value.borrowers.length >= 1 && value.borrowers.length <= maxBorrowers &&
     value.borrowers.every(isBorrower) && Array.isArray(value.log) && value.log.length <= maxLog &&
     value.log.every(item => record(item) && time(item.at) && text(item.text, 500)) &&

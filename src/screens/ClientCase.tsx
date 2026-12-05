@@ -5,7 +5,7 @@ import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
 import {
   correctStage, documentChecklist, employmentLabels, localDate, logged, maxBorrowers, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
-  type Borrower, type Client, type DocumentItem, type Crm, type Employment, type Stage,
+  type Application, type Borrower, type Client, type DocumentItem, type Crm, type Employment, type Stage,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
@@ -14,6 +14,7 @@ import { Proposals } from './Proposals'
 import { ClientMessage } from './ClientMessage'
 import { native } from '../storage/device'
 import { DocumentPreview } from './DocumentPreview'
+import { ApplicationTotals, BorrowerApplicationFields, caseAmountInput } from './ApplicationFields'
 
 const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
 type Section = keyof typeof sections
@@ -199,18 +200,30 @@ const emptyBorrower: Borrower = { name: '', income: '', employment: 'salaried', 
 
 function Details({ vault, client }: { vault: Vault; client: Client }) {
   const [form, setForm] = useState(client)
+  const [borrowerKeys, setBorrowerKeys] = useState(() => client.borrowers.map(() => newId()))
+  const [problem, setProblem] = useState('')
   const [removing, setRemoving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const set = (change: Partial<Client>) => { setSaved(false); setForm({ ...form, ...change }) }
+  const set = (change: Partial<Client>) => { setSaved(false); setProblem(''); setForm({ ...form, ...change }) }
   const setBorrower = (index: number, change: Partial<Borrower>) =>
     set({ borrowers: form.borrowers.map((item, position) => position === index ? { ...item, ...change } : item) })
-  const amount = (value: string) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12)
+  const setApplication = (change: Partial<Application>) => set({ application: { ...form.application, ...change } })
+  const amount = caseAmountInput
+  const application = form.application ?? {}
   const grouped = (value: string) => value && Number(value).toLocaleString('en-US')
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!form.name.trim()) return
-    if (await update(vault, client.id, item => logged({ ...item, ...form, name: form.name.trim(), stage: item.stage, closedAt: item.closedAt, log: item.log }, 'הנתונים עודכנו'))) setSaved(true)
+    const invalidIdentity = form.borrowers.findIndex(borrower => borrower.identityNumber && !/^\d{9}$/.test(borrower.identityNumber))
+    if (invalidIdentity !== -1) {
+      setProblem(`מספר תעודת הזהות של לווה ${invalidIdentity + 1} צריך לכלול 9 ספרות.`)
+      return
+    }
+    const { phone, price, recognizedValue, loan, borrowers, application, handoff } = form
+    if (await update(vault, client.id, item => logged({
+      ...item, name: form.name.trim(), phone, price, recognizedValue, loan, borrowers, application, handoff,
+    }, 'הנתונים עודכנו'))) setSaved(true)
   }
 
   async function remove() {
@@ -246,6 +259,21 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
           </div>
         </div>
       </section>
+      <details className="panel overview-disclosure">
+        <summary><strong>מטרת ההלוואה ופרטי הנכס</strong><ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="mix-fields">
+          {([['purpose', 'מטרת ההלוואה', 100], ['dealType', 'סוג עסקה', 100],
+            ['propertyLocation', 'מיקום הנכס', 160]] as const).map(([key, label, maxLength]) =>
+            <label className="calc-field" key={key}>{label}
+              <input value={application[key] ?? ''} maxLength={maxLength}
+                onChange={event => setApplication({ [key]: event.target.value })} />
+            </label>)}
+          <label className="calc-field">הון עצמי זמין (₪)
+            <input value={grouped(application.equity ?? '')} inputMode="numeric"
+              onChange={event => setApplication({ equity: amount(event.target.value) })} />
+          </label>
+        </div>
+      </details>
       {form.handoff && <section className="panel calc-form">
         <h2>פרטי העברת התיק</h2>
         <label className="calc-field">מה כבר נעשה
@@ -258,7 +286,7 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
         </label>
       </section>}
       {form.borrowers.map((borrower, index) => (
-        <fieldset className="panel calc-form borrower" key={index}>
+        <fieldset className="panel calc-form borrower" key={borrowerKeys[index]}>
           <legend>לווה {index + 1}</legend>
           <div className="mix-fields">
             <label className="calc-field">שם<input value={borrower.name} maxLength={80} onChange={event => setBorrower(index, { name: event.target.value })} /></label>
@@ -267,15 +295,45 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
                 {(Object.keys(employmentLabels) as Employment[]).map(item => <option key={item} value={item}>{employmentLabels[item]}</option>)}
               </select>
             </label>
-            <label className="calc-field">הכנסה נטו לחודש (₪)<input inputMode="numeric" value={grouped(borrower.income)} onChange={event => setBorrower(index, { income: amount(event.target.value) })} /></label>
+            <label className="calc-field">הכנסה נטו לחודש (₪)<input inputMode="numeric" disabled={borrower.usePayslipAverage} value={grouped(borrower.income)} onChange={event => setBorrower(index, { income: amount(event.target.value) })} /></label>
             <label className="calc-field">התחייבויות לחודש (₪)<input inputMode="numeric" value={grouped(borrower.commitments)} onChange={event => setBorrower(index, { commitments: amount(event.target.value) })} /></label>
           </div>
+          <BorrowerApplicationFields borrower={borrower} canEditIdentity={native || vault.documentAccess}
+            onChange={change => setBorrower(index, change)} />
           {form.borrowers.length > 1 && <button type="button" className="pill secondary-action mix-remove"
-            onClick={() => set({ borrowers: form.borrowers.filter((_, position) => position !== index) })}>הסרת לווה</button>}
+            onClick={() => {
+              setBorrowerKeys(keys => keys.filter((_, position) => position !== index))
+              set({ borrowers: form.borrowers.filter((_, position) => position !== index) })
+            }}>הסרת לווה</button>}
         </fieldset>
       ))}
       {form.borrowers.length < maxBorrowers && <button type="button" className="pill secondary-action mix-add-track"
-        onClick={() => set({ borrowers: [...form.borrowers, emptyBorrower] })}><Plus size={17} aria-hidden="true" /> הוספת לווה</button>}
+        onClick={() => {
+          setBorrowerKeys(keys => [...keys, newId()])
+          set({ borrowers: [...form.borrowers, emptyBorrower] })
+        }}><Plus size={17} aria-hidden="true" /> הוספת לווה</button>}
+      <details className="panel overview-disclosure">
+        <summary><strong>נתוני זכאות (רשות)</strong><ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="calc-form">
+          <div className="mix-fields">
+            <label className="calc-field">תאריך נישואין
+              <input type="date" value={application.marriageDate ?? ''}
+                onChange={event => setApplication({ marriageDate: event.target.value || undefined })} />
+            </label>
+            <label className="calc-field">מספר ילדים מתחת לגיל 21
+              <input inputMode="numeric" value={application.childrenUnder21 ?? ''} maxLength={2}
+                onChange={event => setApplication({ childrenUnder21: amount(event.target.value).slice(0, 2) })} />
+            </label>
+          </div>
+          <label className="calc-field">הערות זכאות, למשל שירות או מצב משפחתי
+            <textarea rows={2} maxLength={500} value={application.eligibilityNotes ?? ''}
+              onChange={event => setApplication({ eligibilityNotes: event.target.value })} />
+          </label>
+        </div>
+      </details>
+      <ApplicationTotals client={form} />
+      {problem && <p role="alert" className="form-error">{problem}</p>}
+      {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
       <button className="calculate-button" type="submit" disabled={vault.busy || !form.name.trim()}>שמירת נתונים</button>
       {saved && <p role="status" className="financing-hint">הנתונים נשמרו.</p>}
       <section className="panel danger-zone">

@@ -185,7 +185,11 @@ export function DangerZone({ vault }: { vault: Vault }) {
               if (confirmation === 'export') {
                 const plain = {
                   ...data,
-                  clients: data.clients?.map(client => ({ ...client, documents: client.documents?.map(item => ({ ...item, file: undefined })) })),
+                  clients: data.clients?.map(client => ({
+                    ...client,
+                    borrowers: client.borrowers.map(borrower => ({ ...borrower, identityNumber: undefined })),
+                    documents: client.documents?.map(item => ({ ...item, file: undefined })),
+                  })),
                   proposals: data.proposals?.map(offer => ({ ...offer, file: undefined })),
                 }
                 if (await writeFile('Mashkanta-PRO-data.json', JSON.stringify(plain, null, 2))) setMessage('קובץ הנתונים יוצא.')

@@ -23,3 +23,7 @@
 .document-actions p { width: 100%; }
 .document-preview canvas { display: block; max-width: 100%; height: auto; margin-inline: auto; background: #fff; }
 .document-preview canvas[hidden] { display: none; }
+
+.application-extra { border-top: 1px solid var(--line); }
+.application-identity, .application-income { margin-top: 8px; padding: 9px; background: #f4f6f8; border-radius: 10px; }
+.case-overview-facts .application-totals div:last-child { grid-column: auto; }

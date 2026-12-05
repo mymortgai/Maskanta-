@@ -290,3 +290,20 @@ test('document review follows the most recent closure and needs an attached PDF'
   const reclosed = moveStage(reopened, client.id, 'closed', today, later)
   assert.equal(documentsDueForReview(reclosed.clients[0], days, later), false)
 })
+
+test('application summary counts the selected payslip average once and keeps missing totals blank', async () => {
+  const { applicationSummary, clientInput } = await import('../src/calculations/clientInput.ts')
+  const client = {
+    ...blankClient('תיק בדיקה', now), price: '2200000', recognizedValue: '2000000', loan: '1500000',
+    borrowers: [
+      { name: 'לווה א׳', employment: 'salaried', income: '10000', commitments: '500',
+        payslips: ['12000', '13000', '14000'], usePayslipAverage: true, additionalIncome: [{ source: 'שכירות', amount: '1000' }] },
+      { name: 'לווה ב׳', employment: 'salaried', income: '8000', commitments: '0' },
+    ],
+  }
+  assert.deepEqual(applicationSummary(client), { income: 22000, commitments: 500, available: 21500, financingRatio: 75 })
+  assert.deepEqual(clientInput(client, ['income', 'commitments']), { income: '22,000', commitments: '500' })
+  client.borrowers[0].payslips[0] = ''
+  assert.equal(applicationSummary(client).income, undefined)
+  assert.equal(applicationSummary(client).available, undefined)
+})
