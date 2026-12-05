@@ -32,14 +32,42 @@
   .report-sheet section { break-inside: avoid; }
 }
 
-.application-report { overflow-wrap: anywhere; }
-.application-report .report-advisor img { width: 52px; height: auto; max-height: none; }
-.application-report .report-facts div { background: #edf7f3; }
-.application-report-borrowers { display: grid; gap: 8px; }
-.application-report-borrower { border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
-.application-report-borrower h4 { margin: 0; font-size: .94rem; color: var(--teal); }
+.application-report { overflow-wrap: anywhere; gap: 18px; }
+.application-masthead {
+  display: flex; justify-content: space-between; align-items: start; gap: 10px;
+  padding: 14px; border-radius: 10px;
+  color: #fff; background: #122645; border-inline-start: 5px solid #18877b;
+}
+.application-masthead h2 { font-size: 1.45rem; line-height: 1.2; margin-block: 3px 5px; }
+.application-masthead-kind { color: #bce9df; font-weight: 700; }
+.application-signature { display: grid; justify-items: end; gap: 2px; text-align: end; font-size: .76rem; min-width: 0; }
+.application-signature img { width: 48px; height: auto; border-radius: 4px; }
+.application-report h3 { margin: 0 0 7px; padding-bottom: 4px; border-bottom: 2px solid #18877b; }
+.application-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); margin: 0; }
+.application-metrics > div { padding: 9px; border-inline-start: 2px solid #18877b; background: #f3f7fa; }
+.application-metrics dt, .application-facts dt { font-size: .78rem; color: #43566e; }
+.application-metrics dd { margin: 4px 0 0; font-weight: 800; color: #122645; font-size: 1.02rem; }
+.application-income-metrics > div:last-child { background: #e4f4ef; }
+.application-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+.application-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; padding: 5px 0; border-bottom: 1px solid #dce4ec; }
+.application-facts dd { margin: 0; font-weight: 700; }
+.application-report-borrowers { display: grid; gap: 9px; }
+.application-report-borrowers > h3 { margin-bottom: 0; }
+.application-report-borrower h4 { margin: 0 0 2px; padding: 6px 9px; background: #e6edf4; color: #122645; font-size: .94rem; }
+.application-report-borrower .application-facts { padding-inline: 9px; }
 .application-report-link { justify-self: start; }
+@media screen and (max-width: 420px) {
+  .application-facts { grid-template-columns: 1fr; }
+}
 @media print {
-  .application-report .application-report-table { break-inside: auto; }
-  .application-report tr, .application-report .report-facts div { break-inside: avoid; }
+  .application-report { gap: 8px; }
+  .application-masthead, .application-metrics > div, .application-report-borrower h4 { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .application-report .application-report-table, .application-report .application-report-borrower { break-inside: auto; }
+  .application-report h3, .application-report h4 { break-after: avoid; }
+  .application-report tr, .application-facts > div, .application-metrics > div { break-inside: avoid; }
+  .application-masthead { padding: 11px; }
+  .application-report h3 { margin-bottom: 5px; }
+  .application-report-borrowers { gap: 6px; }
+  .application-facts > div { padding-block: 3px; }
+  .application-report .report-foot { padding-top: 6px; }
 }

@@ -8,8 +8,8 @@ import { crmOf, dayLabel, Locked } from './crmShared'
 
 type Fact = readonly [label: string, value?: string]
 
-function Facts({ facts }: { facts: Fact[] }) {
-  return <dl className="report-facts">{facts.map(([label, value]) => (
+function Facts({ facts, className = "application-facts" }: { facts: Fact[]; className?: string }) {
+  return <dl className={className}>{facts.map(([label, value]) => (
     <div key={label}><dt>{label}</dt><dd><bdi>{value ?? '—'}</bdi></dd></div>
   ))}</dl>
 }
@@ -41,6 +41,8 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
     ['מיקום הנכס', application?.propertyLocation],
     ['מחיר החוזה', savedCash(client.price)],
     ['שווי מוכר לבנק', savedCash(client.recognizedValue)],
+  ])
+  const financing = availableFacts([
     ['משכנתא מבוקשת', savedCash(client.loan)],
     ['הון עצמי זמין', savedCash(application?.equity)],
     [client.recognizedValue ? 'שיעור מימון לפי שווי מוכר' : 'שיעור מימון לפי מחיר חוזה',
@@ -73,21 +75,24 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
         <h2 className="report-preview-title">תצוגה מקדימה</h2>
       </div>
       <article className="report-sheet application-report" aria-label="סיכום הבקשה להדפסה">
-        <header className="report-head">
+        <header className="application-masthead">
           <div>
-            <p className="report-kind">סיכום בקשת משכנתא</p>
+            <p className="application-masthead-kind">סיכום בקשת משכנתא</p>
             <h2>{client.name}</h2>
             {client.phone && <p><bdi>{client.phone}</bdi></p>}
             <p>{issued}</p>
           </div>
-          <div className="report-advisor">
+          <div className="application-signature">
             <img src="./binyamin-logo.png" alt="בנימין, יועץ משכנתאות ופיננסי" width={280} height={364} />
             {profile?.name && <strong>{profile.name}</strong>}
             {profile?.phone && <bdi>{profile.phone}</bdi>}
             {profile?.email && <bdi>{profile.email}</bdi>}
           </div>
         </header>
-        {deal.length > 0 && <section><h3>פרטי העסקה והמשכנתא המבוקשת</h3><Facts facts={deal} /></section>}
+        {financing.length > 0 && <section className="application-financing" aria-label="נתוני מימון מרכזיים">
+          <Facts facts={financing} className="application-metrics" />
+        </section>}
+        {deal.length > 0 && <section><h3>פרטי העסקה והנכס</h3><Facts facts={deal} /></section>}
         <div className="application-report-borrowers">
           <h3>פרטי הלווים</h3>
           {client.borrowers.map((borrower, index) => <section className="application-report-borrower" key={index}>
@@ -118,7 +123,7 @@ export function ApplicationReport({ vault, clientId }: { vault: Vault; clientId:
         </section>}
         <section>
           <h3>סיכום הכנסות והתחייבויות</h3>
-          <Facts facts={[
+          <Facts className="application-metrics application-income-metrics" facts={[
             ['סך הכנסות נטו', cash(summary.income)], ['סך התחייבויות', cash(summary.commitments)],
             ['סך הכנסה פנויה', cash(summary.available)],
           ]} />
