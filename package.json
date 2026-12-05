@@ -10,18 +10,22 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "node --test tests/*.test.mjs",
-    "check": "npm run lint && npm test && npm run build && npm run a11y && npm run test:flow && npm run test:documents",
+    "check": "npm run lint && npm test && npm run build && npm run a11y && npm run test:flow && npm run test:documents && npm run test:import",
     "a11y": "node scripts/a11y.mjs",
     "test:flow": "node scripts/client-flow.mjs",
-    "test:documents": "node scripts/document-flow.mjs"
+    "test:documents": "node scripts/document-flow.mjs",
+    "test:import": "node scripts/application-import-flow.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.10",
     "@capacitor/core": "^7.6.10",
+    "@tesseract.js-data/heb": "1.0.0",
     "lucide-react": "^1.77.0",
     "pdfjs-dist": "6.5.438",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.10",

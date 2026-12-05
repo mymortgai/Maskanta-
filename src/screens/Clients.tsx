@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, ChevronDown, ChevronLeft, ClipboardList, Search, UserPlus } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, type Client, type Stage } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageChip } from './crmShared'
 import { ApplicationEditor, applicationIdentityProblem } from './ApplicationEditor'
+import { ApplicationPdfImport } from './ApplicationPdfImport'
+import { mergeApplicationImport } from '../calculations/applicationImport'
 import { native } from '../storage/device'
 
 type Status = 'open' | 'closed' | 'all'
@@ -82,6 +84,9 @@ function NewClient({ vault }: { vault: Vault }) {
   const [draft, setDraft] = useState(() => blankClient(''))
   const [problem, setProblem] = useState('')
   const [filledApplication, setFilledApplication] = useState(false)
+  const [importRevision, setImportRevision] = useState(0)
+  const applicationDetails = useRef<HTMLDetailsElement>(null)
+  const canEditIdentity = native || vault.documentAccess
   const { name, phone } = draft
   const set = (change: Partial<Client>) => { setProblem(''); setDraft(current => ({ ...current, ...change })) }
   function setName(nextName: string) {
@@ -123,6 +128,12 @@ function NewClient({ vault }: { vault: Vault }) {
         <span className="icon-tile" aria-hidden="true"><UserPlus size={24} /></span>
       </header>
       <form className="new-client" onSubmit={create}>
+        <ApplicationPdfImport canEditIdentity={canEditIdentity} onApply={(proposals, recognized) => {
+          set(mergeApplicationImport(draft, proposals, canEditIdentity, recognized))
+          setFilledApplication(true)
+          setImportRevision(current => current + 1)
+          if (applicationDetails.current) applicationDetails.current.open = true
+        }} />
         <section className="panel calc-form new-client-contact" aria-labelledby="new-client-contact">
           <h2 id="new-client-contact">פרטי קשר וסוג תיק</h2>
           <div className="case-detail-fields">
@@ -159,13 +170,13 @@ function NewClient({ vault }: { vault: Vault }) {
             <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
           </label>
         </section>}
-        <details className="overview-disclosure new-application">
+        <details ref={applicationDetails} className="overview-disclosure new-application">
           <summary className="panel">
             <span className="icon-tile mint"><ClipboardList size={19} aria-hidden="true" /></span>
             <span><strong>השלמת פרטי הבקשה (רשות)</strong><small>עסקה, לווים, הכנסות וזכאות</small></span>
             <ChevronDown className="new-application-chevron" size={18} aria-hidden="true" />
           </summary>
-          <ApplicationEditor form={draft} canEditIdentity={native || vault.documentAccess} onChange={change => {
+          <ApplicationEditor key={importRevision} form={draft} canEditIdentity={canEditIdentity} onChange={change => {
             setFilledApplication(true)
             set(change)
           }} />

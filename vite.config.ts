@@ -2,7 +2,7 @@ import { readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 
-// Writes dist/sw.js with every built file precached, so the installed app opens offline.
+// Writes dist/sw.js with app assets precached, so the installed app opens offline.
 // The cache name changes with each build, which lets the app offer the new version.
 function serviceWorker(): Plugin {
   let outDir = 'dist'
@@ -15,7 +15,7 @@ function serviceWorker(): Plugin {
       const walk = (folder: string) => readdirSync(folder).forEach(name => {
         const path = join(folder, name)
         if (statSync(path).isDirectory()) walk(path)
-        else if (!/\.(map|html)$/.test(name) && name !== 'sw.js' && name !== 'LICENSE' && !name.startsWith('_')) files.push(relative(outDir, path).replaceAll('\\', '/'))
+        else if (!/^(?:worker\.min-|tesseract-core-lstm\.wasm-|heb\.traineddata\.gz$)/.test(name) && !/\.(map|html)$/.test(name) && name !== 'sw.js' && name !== 'LICENSE' && !name.startsWith('_')) files.push(relative(outDir, path).replaceAll('\\', '/'))
       })
       walk(outDir)
       const version = `mashkanta-${Date.now().toString(36)}`
@@ -37,4 +37,8 @@ self.addEventListener('fetch', event => {
   }
 }
 
-export default defineConfig({ base: './', build: { target: ['chrome83', 'safari15'] }, plugins: [serviceWorker()] })
+export default defineConfig({ base: './', build: {
+  target: ['chrome83', 'safari15'],
+  rollupOptions: { output: { assetFileNames: asset =>
+    asset.names.includes('heb.traineddata.gz') ? 'assets/ocr-[hash]/[name][extname]' : 'assets/[name]-[hash][extname]' } },
+}, plugins: [serviceWorker()] })

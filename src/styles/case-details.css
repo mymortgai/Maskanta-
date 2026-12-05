@@ -56,3 +56,82 @@
 .new-application .application-editor { margin-top: 8px; }
 .new-client-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .new-client-actions .calculate-button { margin: 0; }
+
+.application-import h2 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.application-import p {
+  margin: 0;
+}
+
+.application-import-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-block-size: 2.75rem;
+  padding: .65rem .8rem;
+  border: 1px solid currentColor;
+  border-radius: .65rem;
+  color: var(--teal);
+  cursor: pointer;
+}
+
+.application-import-picker input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.application-import-picker:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.application-import-fields {
+  display: grid;
+  border-block: 1px solid var(--line);
+}
+
+.application-import-fields label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(48%);
+  align-items: center;
+  gap: .55rem;
+  min-block-size: 2.75rem;
+  padding: .55rem .25rem;
+  cursor: pointer;
+}
+
+.application-import-fields label + label {
+  border-block-start: 1px solid var(--line);
+}
+
+.application-import-fields small {
+  display: block;
+}
+
+.application-import-fields bdi {
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.application-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.application-import-actions .calculate-button {
+  flex: 1 0 auto;
+  width: auto;
+  margin: 0;
+}
