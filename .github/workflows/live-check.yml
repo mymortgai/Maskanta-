@@ -1,0 +1,21 @@
+name: Live site check
+
+# After a push to the production branch, waits for Cloudflare to publish it and checks the live site.
+on:
+  push:
+    branches: [ccr-6e23b343-hm2zdj]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Check the published site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+      - run: node scripts/live-check.mjs https://maskanta.benny-ambaw1955.workers.dev "$(node -p "require('./package.json').version")"
