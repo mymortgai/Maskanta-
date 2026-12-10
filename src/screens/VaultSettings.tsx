@@ -92,7 +92,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   return (
     <CalculatorCard title="גיבוי ושחזור" icon={ShieldCheck} color="mint" id="backup">
       <p className={backupDue(data.workspace, true) ? 'calc-warning' : 'financing-hint'}><strong>{lastBackupText(data)}</strong></p>
-      <p className="financing-hint">ללא גיבוי חיצוני, הלקוחות והנתונים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד.</p>
+      <p className="financing-hint">ללא גיבוי חיצוני, הלקוחות והנתונים עלולים ללכת לאיבוד אם הטלפון מתקלקל. שמור את סיסמת הגיבוי בנפרד. הגיבוי כולל מספרי זהות ומסמכי לקוחות, לכן שמור אותו במקום בטוח ואל תשלח אותו בוואטסאפ או במייל.</p>
       {!cryptoAvailable && <p>גיבוי מוצפן זמין רק בדפדפן מעודכן ובחיבור מאובטח (https).</p>}
       {cryptoAvailable && <>
         <label className="calc-field">סיסמת גיבוי

@@ -1,8 +1,8 @@
 import { validDate } from './preferences.ts'
 import type { DraftTrack } from '../types.ts'
 
-// Client cases, meetings and tasks. Personal identifiers (ID numbers, card and bank
-// account numbers) are deliberately not part of the model.
+// Client cases, meetings and tasks. Borrowers' ID numbers and client documents are stored,
+// encrypted in this browser only; card and bank account numbers are not part of the model.
 
 export const stages = [
   'first-meeting', 'feasibility', 'mix', 'submitted', 'offers', 'negotiation', 'approval', 'closed',
