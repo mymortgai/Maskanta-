@@ -1,4 +1,4 @@
-import { readdirSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -9,6 +9,10 @@ function serviceWorker(): Plugin {
   return {
     name: 'mashkanta-service-worker',
     apply: 'build',
+    transformIndexHtml() {
+      const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+      return [{ tag: 'meta', attrs: { name: 'maskanta-version', content: version }, injectTo: 'head' }]
+    },
     configResolved(config) { outDir = config.build.outDir },
     closeBundle() {
       const files: string[] = []
