@@ -21,7 +21,12 @@ function serviceWorker(): Plugin {
       const version = `mashkanta-${Date.now().toString(36)}`
       writeFileSync(join(outDir, 'sw.js'), `const cache = ${JSON.stringify(version)}
 const files = ${JSON.stringify(['./', ...files.map(file => './' + file)])}
-self.addEventListener('install', event => event.waitUntil(caches.open(cache).then(store => store.addAll(files))))
+// Each file is cached on its own: one failed download must not block the whole update.
+self.addEventListener('install', event => event.waitUntil(caches.open(cache).then(store =>
+  Promise.allSettled(files.map(file => fetch(file, { cache: 'no-store' }).then(response => {
+    if (!response.ok) throw new Error(file)
+    return store.put(file, response)
+  }))))))
 self.addEventListener('activate', event => event.waitUntil(caches.keys()
   .then(keys => Promise.all(keys.filter(key => key !== cache).map(key => caches.delete(key)))).then(() => self.clients.claim())))
 self.addEventListener('message', event => { if (event.data === 'update') self.skipWaiting() })
