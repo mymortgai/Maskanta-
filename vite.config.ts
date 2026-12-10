@@ -37,10 +37,25 @@ self.addEventListener('message', event => { if (event.data === 'update') self.sk
 self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
-  const page = request.mode === 'navigate'
-  event.respondWith(caches.open(cache).then(store => store.match(page ? './' : request, { ignoreVary: true })
-    .then(found => found ?? fetch(request))))
+  if (request.mode === 'navigate') {
+    event.respondWith(navigate(request))
+    return
+  }
+  event.respondWith(caches.open(cache).then(store => store.match(request, { ignoreVary: true }))
+    .then(found => found ?? fetch(request)))
 })
+
+async function navigate(request) {
+  let response
+  try {
+    response = await fetch(request, { cache: 'no-store' })
+    if (response.status < 500) return response
+  } catch {
+    // Offline navigations use the app shell saved with this worker's assets.
+  }
+  const store = await caches.open(cache)
+  return await store.match('./') ?? response ?? Response.error()
+}
 `)
     },
   }

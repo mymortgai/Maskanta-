@@ -2,7 +2,7 @@
 export function registerServiceWorker(onUpdate: (apply: () => void) => void) {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js').then(registration => {
+    void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(registration => {
       const offer = (worker: ServiceWorker | null) => {
         if (worker && navigator.serviceWorker.controller) onUpdate(() => worker.postMessage('update'))
       }
@@ -18,8 +18,11 @@ export function registerServiceWorker(onUpdate: (apply: () => void) => void) {
         if (!controlled) controlled = true
         else if (!reloading) { reloading = true; window.location.reload() }
       })
-      // Installed apps can stay open for days: look for a new version when the app comes back to the foreground.
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void registration.update() })
+      const checkForUpdate = () => { void registration.update().catch(() => undefined) }
+      if (navigator.serviceWorker.controller) checkForUpdate()
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdate()
+      })
     }, () => undefined)
   })
 }
