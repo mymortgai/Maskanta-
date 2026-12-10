@@ -295,7 +295,39 @@ function TaskForm({ vault, clients, clientId, task, onSaved, onCancel }: {
 const byDue = (a: Task, b: Task) => (taskActionDate(a) ?? '\uffff').localeCompare(taskActionDate(b) ?? '\uffff') ||
   Number(b.priority === 'urgent') - Number(a.priority === 'urgent') || b.created - a.created
 
-const views = { urgent: 'להיום ובאיחור', open: 'כל הפתוחות', done: 'בוצעו' } as const
+function stageSummary(tasks: Task[]) {
+  const progress = tasks.filter(task => taskStatus(task) === 'progress').length
+  const open = tasks.length - progress
+  return [open && `${open} ${open === 1 ? 'פתוחה' : 'פתוחות'}`, progress && `${progress} בטיפול`].filter(Boolean).join(' · ')
+}
+
+// Open tasks grouped by case stage, then by client. Only stages that have tasks are shown.
+function StageGroups({ tasks, vault, clients, today, templates }: {
+  tasks: Task[]; vault: Vault; clients: Client[]; today: string; templates: ReturnType<typeof stageTemplates>
+}) {
+  const sections = [...stages, 'general' as const]
+    .map(key => ({ key, label: key === 'general' ? 'כללי' : stageLabels[key],
+      tasks: tasks.filter(task => (taskStage(task, templates) ?? 'general') === key) }))
+    .filter(section => section.tasks.length > 0)
+  return <>{sections.map(section => {
+    const byClient = new Map<string, Task[]>()
+    for (const task of section.tasks) byClient.set(task.clientId ?? '', [...byClient.get(task.clientId ?? '') ?? [], task])
+    return <details key={section.key} className="panel task-stage-group" open>
+      <summary>
+        <strong>{section.label}</strong>
+        <span className="task-stage-count">{stageSummary(section.tasks)}</span>
+        <ChevronDown className="calculator-chevron" size={18} aria-hidden="true" />
+      </summary>
+      {[...byClient].map(([clientId, items]) => <div className="task-stage-client" key={clientId}>
+        <h3>{clientId ? <a href={`#client/${clientId}`}>{clientName(clients, clientId) ?? 'לקוח'}</a> : 'ללא לקוח'}</h3>
+        <ul className="row-list task-list">{items.map(task =>
+          <TaskRow key={task.id} task={task} vault={vault} clients={clients} today={today} showClient={false} compact />)}</ul>
+      </div>)}
+    </details>
+  })}</>
+}
+
+const views = { urgent: 'להיום ובאיחור', open: 'כל הפתוחות', stage: 'לפי שלב', done: 'בוצעו' } as const
 type TaskView = keyof typeof views
 
 export function Tasks({ vault }: { vault: Vault }) {
@@ -313,7 +345,7 @@ export function Tasks({ vault }: { vault: Vault }) {
     if (view === 'done') return task.done
     if (task.done) return false
     const group = taskGroup(task, today)
-    return view === 'open' || group === 'overdue' || group === 'today'
+    return view === 'open' || view === 'stage' || group === 'overdue' || group === 'today'
   }).sort(byDue)
   const stageKeys = new Set(visible.map(task => taskStage(task, templates) ?? 'general'))
   const effectiveStage = stageKeys.has(stage as Stage | 'general') ? stage : ''
@@ -343,7 +375,7 @@ export function Tasks({ vault }: { vault: Vault }) {
         {(Object.keys(views) as TaskView[]).map(key => <button key={key} type="button" className="pill"
           aria-pressed={view === key} onClick={() => selectView(key)}>{views[key]}</button>)}
       </div>
-      {stageKeys.size > 0 && <label className="task-stage-filter"><span><ListFilter size={16} aria-hidden="true" />סינון לפי שלב</span>
+      {view !== 'stage' && stageKeys.size > 0 && <label className="task-stage-filter"><span><ListFilter size={16} aria-hidden="true" />סינון לפי שלב</span>
         <select value={effectiveStage} onChange={event => setStage(event.target.value)}>
           <option value="">כל השלבים</option>
           {stages.filter(key => stageKeys.has(key)).map(key => <option key={key} value={key}>{stageLabels[key]}</option>)}
@@ -357,7 +389,8 @@ export function Tasks({ vault }: { vault: Vault }) {
         {view === 'urgent' && crm.tasks.some(task => !task.done) &&
           <button type="button" className="pill secondary-action" onClick={() => selectView('open')}>הצגת המשימות הפתוחות</button>}
       </div>}
-      {groups.filter(group => group.tasks.length > 0).map(group => (
+      {view === 'stage' && <StageGroups tasks={visible} vault={vault} clients={crm.clients} today={today} templates={templates} />}
+      {view !== 'stage' && groups.filter(group => group.tasks.length > 0).map(group => (
         <section key={group.label} className="task-list-group">
           {group.label && <h2 className={group.label === 'באיחור' ? 'late' : undefined}>{group.label}</h2>}
           <ul className="row-list task-list">{group.tasks.map(task =>

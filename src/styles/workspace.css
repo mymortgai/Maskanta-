@@ -205,8 +205,8 @@
 
 .tasks-add { margin: 0; padding-inline: 14px; color: #fff; }
 #tasks-add-form > form { margin-bottom: 12px; }
-.task-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
-.task-filters .pill { min-height: 42px; padding-inline: 3px; border-color: transparent; border-radius: 10px; font-size: .82rem; font-weight: 700; }
+.task-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+.task-filters .pill { min-height: 42px; padding-inline: 3px; line-height: 1.15; border-color: transparent; border-radius: 10px; font-size: .82rem; font-weight: 700; }
 .task-filters .pill[aria-pressed="true"] { border-color: #b9dcd1; background: #e3f3ee; color: var(--teal); }
 .task-stage-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--muted); font-size: .85rem; }
 .task-stage-filter span { display: flex; align-items: center; gap: 5px; }
@@ -291,3 +291,15 @@
 .task-row-tags .task-priority { background: #fff1d7; color: #704500; font-weight: 700; }
 .task-row-tags .task-waiting { background: #edf5f7; color: #334f62; }
 .task-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.task-stage-group { margin-top: 10px; padding-block: 4px; }
+.task-stage-group summary { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none; }
+.task-stage-group summary::-webkit-details-marker { display: none; }
+.task-stage-group summary strong { flex: 1; font-size: 1rem; }
+.task-stage-count { color: var(--muted); font-size: .82rem; }
+.task-stage-group[open] .calculator-chevron { transform: rotate(180deg); }
+.task-stage-client { margin-top: 6px; padding-bottom: 4px; }
+.task-stage-client + .task-stage-client { border-top: 1px solid var(--line); padding-top: 6px; }
+.task-stage-client h3 { margin: 2px 0; font-size: .85rem; color: var(--muted); }
+.task-stage-client h3 a { color: inherit; }
+.task-stage-group .task-list { padding-inline: 0; border: 0; border-radius: 0; background: none; }
