@@ -1,6 +1,6 @@
 {
   "name": "mashkanta-pro",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,8 +17,6 @@
     "test:import": "node scripts/application-import-flow.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^7.6.10",
-    "@capacitor/core": "^7.6.10",
     "@tesseract.js-data/heb": "1.0.0",
     "lucide-react": "^1.77.0",
     "pdfjs-dist": "6.5.438",
@@ -28,7 +26,6 @@
     "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.6.10",
     "@eslint/js": "^10.0.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

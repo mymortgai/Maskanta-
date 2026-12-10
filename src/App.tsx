@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, CalendarDays, ListChecks, LockKeyhole, LockKeyholeOpen, Settings as SettingsIcon, Sun, Users, Wrench } from 'lucide-react'
+import { ArrowRight, CalendarDays, ListChecks, LockKeyholeOpen, Settings as SettingsIcon, Sun, Users, Wrench } from 'lucide-react'
 import { calculators, type Calculator as CalculatorItem } from './catalog'
 import { caseCalculator, CalculatorDetails } from './screens/Calculators'
 import { CalculatorLibrary, type RecentCalculation } from './screens/CalculatorLibrary'
 import { Settings } from './screens/Workspace'
 import { Saved } from './screens/Saved'
 import { useVault } from './storage/useVault'
-import { native } from './storage/device'
 import type { Entry, EntryData } from './storage/cases'
 import { Mixes } from './screens/Mixes'
 import { defaultTrack } from './screens/MixTracks'
@@ -155,7 +154,7 @@ export function App() {
     })
   }
 
-  if (!native && !vault.data) return <LockScreen vault={vault} update={update} />
+  if (!vault.data) return <LockScreen vault={vault} update={update} />
 
   const [section, param, extra] = route.split('/')
   let screen: ReactNode = <Today vault={vault} />
@@ -193,8 +192,6 @@ export function App() {
           </a>
           <div className="header-actions">
             {vault.data && <button className="icon-button" onClick={vault.lock} aria-label="נעילת הנתונים"><LockKeyholeOpen size={21} /></button>}
-            {!vault.data && native && <button className="icon-button" onClick={() => void vault.unlock()}
-              disabled={vault.busy} aria-label="פתיחת הנתונים"><LockKeyhole size={21} /></button>}
             <a href="#settings" className="icon-button" aria-label="הגדרות"
               aria-current={route === 'settings' ? 'page' : undefined}><SettingsIcon size={22} /></a>
           </div>

@@ -6,7 +6,6 @@ import { crmOf, dayLabel, Locked, money, StageChip } from './crmShared'
 import { ApplicationEditor, applicationIdentityProblem } from './ApplicationEditor'
 import { ApplicationPdfImport } from './ApplicationPdfImport'
 import { mergeApplicationImport } from '../calculations/applicationImport'
-import { native } from '../storage/device'
 
 type Status = 'open' | 'closed' | 'all'
 const statusLabels: Record<Status, string> = { open: 'פתוחים', closed: 'סגורים', all: 'הכול' }
@@ -87,7 +86,7 @@ function NewClient({ vault }: { vault: Vault }) {
   const [filledApplication, setFilledApplication] = useState(false)
   const [importRevision, setImportRevision] = useState(0)
   const applicationDetails = useRef<HTMLDetailsElement>(null)
-  const canEditIdentity = native || vault.documentAccess
+  const canEditIdentity = vault.documentAccess
   const { name, phone } = draft
   const set = (change: Partial<Client>) => { setProblem(''); setDraft(current => ({ ...current, ...change })) }
   function setName(nextName: string) {

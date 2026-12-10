@@ -2,7 +2,6 @@ import { Landmark, RefreshCw, Scale, SlidersHorizontal } from 'lucide-react'
 import { CalculatorCard, CalculatorDisclosure } from './CalculatorSections'
 import { useEffect, useState, type FormEvent } from 'react'
 import { directiveUrl, rateUrl, useBankData } from '../storage/BankData'
-import { native } from '../storage/device'
 import { staleDays } from '../storage/bankParse'
 import { limitFields, type LimitKey, type Preferences } from '../storage/preferences'
 import type { Vault } from '../storage/useVault'
@@ -32,7 +31,7 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
       </div>
       <p className="financing-hint" role="status">{status[bank.state]}</p>
       {stale !== undefined && <p className="calc-warning">הריבית לא אומתה מול בנק ישראל במשך {stale} ימים. בדוק את הריבית העדכנית באתר בנק ישראל.</p>}
-      {(native || /^https?:$/.test(location.protocol)) && <button className="pill secondary-action settings-refresh" type="button" onClick={bank.refresh}
+      {/^https?:$/.test(location.protocol) && <button className="pill secondary-action settings-refresh" type="button" onClick={bank.refresh}
         disabled={bank.state === 'checking'}><RefreshCw size={16} aria-hidden="true" />בדיקה עכשיו</button>}
     </CalculatorCard>
     <CalculatorDisclosure title="מגבלות משכנתא" icon={Scale} color="blue" summary="הוראה 329">
@@ -42,7 +41,7 @@ export function CalculationSettings({ vault }: { vault: Vault }) {
       </div>
       {bank.limits && <dl className="bank-values">{limitKeys.map(key =>
         <div key={key}><dt>{limitFields[key]}</dt><dd><bdi>{bank.limits?.[key]}</bdi></dd></div>)}</dl>}
-      {!native && <p className="financing-hint">בגרסת הווב מוצג נוסח ההוראה שאומת בזמן הכנת הגרסה.</p>}
+      {<p className="financing-hint">בגרסת הווב מוצג נוסח ההוראה שאומת בזמן הכנת הגרסה.</p>}
       <p className="financing-hint">הבדיקות מכסות את המגבלות המפורטות כאן. תנאים וחריגים מופיעים בהוראה הרשמית.</p>
     </CalculatorDisclosure>
     {!bank.limits && <p className="panel settings-warning" role="status">הנוסח שזוהה ממתין לאימות. בדיקות המגבלות מושעות עד לאימותו.</p>}

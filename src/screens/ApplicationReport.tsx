@@ -3,7 +3,6 @@ import { ArrowRight, Eye, Printer } from 'lucide-react'
 import { applicationSummary, borrowerIncome } from '../calculations/clientInput'
 import { formatMoney } from '../calculations/display'
 import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
-import { native } from '../storage/device'
 import type { Vault } from '../storage/useVault'
 import { crmOf, dayLabel, Locked } from './crmShared'
 import { AdvisorReportBrand } from './AdvisorReportBrand'
@@ -37,7 +36,7 @@ export function ApplicationReport({ vault, clientId, preview }: { vault: Vault; 
   if (!crm) return <>{back}<h1>סיכום בקשת משכנתא</h1><Locked vault={vault} /></>
   if (!client) return <>{back}<h1>סיכום בקשת משכנתא</h1><p className="panel quiet">התיק לא נמצא.</p></>
   const hasIdentity = client.borrowers.some(borrower => borrower.identityNumber)
-  if (hasIdentity && !native && !vault.documentAccess) return <>
+  if (hasIdentity && !vault.documentAccess) return <>
     {back}<h1>סיכום בקשת משכנתא</h1>
     <p className="panel">הדוח כולל מספרי זהות. יש לפתוח את הכספת עם קוד בן 12 תווים לפחות כדי להציג אותו.</p>
     <a className="back" href="#settings">להגדרות</a>

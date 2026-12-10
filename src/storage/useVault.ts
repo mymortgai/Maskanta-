@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { blankVault, readVault, type Entry, type EntryData, type VaultData } from './cases'
 import type { Preferences } from './preferences'
-import { deviceVault, native } from './device'
 import { attachments, attachmentsInUse, logged, newId, type Crm } from './crm.ts'
 import type { Workspace } from './workspace.ts'
 import {
@@ -39,13 +38,12 @@ export function useVault() {
   }, [update])
 
   useEffect(() => {
-    if (native) return
     void vaultExists().then(setExists, () => setExists(false))
   }, [])
 
   const unlocked = data !== undefined
   useEffect(() => {
-    if (native || !unlocked) return
+    if (!unlocked) return
     const idleTime = autoLockMinutes * 60_000
     let timer: number
     let lastActivity = Date.now()
@@ -70,14 +68,6 @@ export function useVault() {
     }
   }, [unlocked, close])
 
-  useEffect(() => {
-    if (!native) return
-    const listener = deviceVault.addListener('locked', () => {
-      if (active.current || inFlight.current) close()
-    })
-    return () => { void listener.then(handle => handle.remove()) }
-  }, [close])
-
   async function run<T>(operation: (version: number) => Promise<T>): Promise<T | undefined> {
     if (inFlight.current) return
     inFlight.current = true
@@ -97,22 +87,15 @@ export function useVault() {
     if (version !== lockVersion.current) throw new Error('הנתונים ננעלו. יש לפתוח אותם מחדש.')
   }
 
-  async function open(version: number) {
+  async function open() {
     if (active.current) return active.current
-    if (!native) throw new Error('יש להזין את קוד הנעילה.')
-    await deviceVault.unlock()
-    const result = await deviceVault.read()
-    const next = result.data ? readVault(JSON.parse(result.data)) : blankVault
-    checkVersion(version)
-    update(next)
-    return next
+    throw new Error('יש להזין את קוד הנעילה.')
   }
 
   async function commit(next: VaultData, version: number, attachment?: { id: string; bytes: Uint8Array<ArrayBuffer> }) {
     checkVersion(version)
     readVault(next)
-    if (native) await deviceVault.write({ data: JSON.stringify(next) })
-    else if (webKey.current) await writeVaultFiles(webKey.current, next, attachmentsInUse(next), () => checkVersion(version), attachment)
+    if (webKey.current) await writeVaultFiles(webKey.current, next, attachmentsInUse(next), () => checkVersion(version), attachment)
     else throw new Error('יש להזין את קוד הנעילה.')
     checkVersion(version)
     update(next)
@@ -132,7 +115,7 @@ export function useVault() {
 
   function save(title: string, entryData: EntryData, clientId?: string) {
     return run(async version => {
-      const current = await open(version)
+      const current = await open()
       const entry: Entry = { id: newId(), title: title.trim(), data: entryData, updated: Date.now(), ...clientId && { clientId } }
       await commit({ ...current, entries: [entry, ...current.entries] }, version)
       return entry
@@ -141,7 +124,7 @@ export function useVault() {
 
   function rename(entry: Entry, title: string) {
     return run(async version => {
-      const current = await open(version)
+      const current = await open()
       await commit({ ...current, entries: current.entries.map(item => item.id === entry.id
         ? { ...item, title: title.trim(), updated: Date.now() } : item) }, version)
       return true
@@ -150,7 +133,7 @@ export function useVault() {
 
   function remove(entry: Entry) {
     return run(async version => {
-      const current = await open(version)
+      const current = await open()
       await commit({ ...current, entries: current.entries.filter(item => item.id !== entry.id) }, version)
       return true
     })
@@ -160,15 +143,15 @@ export function useVault() {
     data, documentAccess, busy, error, lockedVersion, save, rename, remove,
     // Applies a change to clients, meetings and tasks as one encrypted write.
     crm: (change: (crm: Crm) => Crm) => run(async version => {
-      const current = await open(version)
+      const current = await open()
       const next = change({ clients: current.clients ?? [], meetings: current.meetings ?? [], tasks: current.tasks ?? [], proposals: current.proposals ?? [] })
       await commit({ ...current, ...next }, version)
       return true
     }),
     // Web app: attaches the bank's PDF to an offer, encrypted under the vault key.
     attachOffer: (proposalId: string, name: string, bytes: Uint8Array<ArrayBuffer>) => run(async version => {
-      const current = await open(version)
-      if (native || !webKey.current) throw new Error('יש לפתוח את הנתונים.')
+      const current = await open()
+      if (!webKey.current) throw new Error('יש לפתוח את הנתונים.')
       const proposal = current.proposals?.find(item => item.id === proposalId)
       if (!proposal) throw new Error('ההצעה לא נמצאה.')
       const file = pdfMetadata(name, bytes)
@@ -180,7 +163,7 @@ export function useVault() {
       return true
     }),
     attachDocument: (clientId: string, documentId: string, selected: File) => run(async version => {
-      const current = await open(version)
+      const current = await open()
       if (!webKey.current || !documentAccess) throw new Error('יש לעדכן את סיסמת הכספת לפני שמירת מסמכים.')
       const client = current.clients?.find(item => item.id === clientId)
       const doc = client?.documents?.find(item => item.id === documentId)
@@ -208,24 +191,23 @@ export function useVault() {
     }),
     // Every attached file, decrypted, for an encrypted backup.
     files: () => run(async () => {
-      if (native || !webKey.current) return {} as BackupFiles
+      if (!webKey.current) return {} as BackupFiles
       const files: BackupFiles = {}
       for (const id of attachmentsInUse(active.current ?? {})) files[id] = await readAttachment(webKey.current, id)
       return files
     }),
     // Advisor settings: banks, stage tasks, profile and the last backup time.
     workspace: (change: (workspace: Workspace) => Workspace) => run(async version => {
-      const current = await open(version)
+      const current = await open()
       await commit({ ...current, workspace: change(current.workspace ?? {}) }, version)
       return true
     }),
     savePreferences: (preferences: Preferences) => run(async version => {
-      const current = await open(version)
+      const current = await open()
       await commit({ ...current, preferences }, version)
       return true
     }),
-    unlock: () => run(open),
-    // Web app only: whether a vault exists here, and opening or creating it with the passcode.
+    // Whether a vault exists here, and opening or creating it with the passcode.
     exists,
     unlockWith: (passcode: string) => run(async version => {
       const { key, value } = await openVault(passcode)
@@ -269,39 +251,30 @@ export function useVault() {
       setExists(false)
       return true
     }),
-    lock: () => {
-      close()
-      if (native) void deviceVault.lock().catch(() => setError('לא ניתן לנעול את מסד הנתונים.'))
-    },
+    lock: close,
     replace: (next: VaultData, files: BackupFiles = {}) => run(async version => {
       const current = active.current
       if (!current) throw new Error('יש לפתוח את הנתונים לפני הייבוא.')
       // A restore replaces clients, meetings and tasks too, even when the backup predates them.
       const restored = { ...current, clients: [], meetings: [], tasks: [], proposals: [], workspace: undefined, ...next }
-      if (native && attachmentsInUse(restored).size) throw new Error('יש לשחזר גיבוי עם קבצים מצורפים בגרסת האתר.')
-      if (native) await commit(restored, version)
-      else {
-        const key = webKey.current
-        if (!key) throw new Error('יש להזין את קוד הנעילה.')
-        readVault(restored)
-        const listedFiles = attachments(restored)
-        const restoredFiles = new Map<string, Uint8Array<ArrayBuffer>>()
-        for (const file of listedFiles) {
-          if (!Object.hasOwn(files, file.id) || files[file.id].byteLength !== file.size) {
-            throw new Error('קובץ מצורף חסר או אינו תואם לנתוני הגיבוי.')
-          }
-          restoredFiles.set(file.id, files[file.id])
+      const key = webKey.current
+      if (!key) throw new Error('יש להזין את קוד הנעילה.')
+      readVault(restored)
+      const restoredFiles = new Map<string, Uint8Array<ArrayBuffer>>()
+      for (const file of attachments(restored)) {
+        if (!Object.hasOwn(files, file.id) || files[file.id].byteLength !== file.size) {
+          throw new Error('קובץ מצורף חסר או אינו תואם לנתוני הגיבוי.')
         }
-        await replaceWebVault(key, restored, restoredFiles, () => checkVersion(version))
-        checkVersion(version)
-        update(restored)
+        restoredFiles.set(file.id, files[file.id])
       }
+      await replaceWebVault(key, restored, restoredFiles, () => checkVersion(version))
+      checkVersion(version)
+      update(restored)
       return true
     }),
     erase: () => run(async version => {
       if (!active.current) throw new Error('יש לפתוח את הנתונים לפני המחיקה.')
-      if (native) await deviceVault.clear()
-      else if (webKey.current) {
+      if (webKey.current) {
         await replaceWebVault(webKey.current, blankVault, [], () => checkVersion(version))
       }
       checkVersion(version)

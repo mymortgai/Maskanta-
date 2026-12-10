@@ -12,7 +12,6 @@ import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { Proposals } from './Proposals'
 import { ClientMessage } from './ClientMessage'
-import { native } from '../storage/device'
 import { DocumentPreview } from './DocumentPreview'
 import { ApplicationEditor, applicationIdentityProblem } from './ApplicationEditor'
 import { ApplicationReportContent } from './ApplicationReport'
@@ -295,7 +294,7 @@ function EditDetails({ vault, client, onDone }: { vault: Vault; client: Client; 
             onChange={event => form.handoff && set({ handoff: { ...form.handoff, feeAgreement: event.target.value } })} />
         </label>
       </section>}
-      <ApplicationEditor form={form} canEditIdentity={native || vault.documentAccess} onChange={set} />
+      <ApplicationEditor form={form} canEditIdentity={vault.documentAccess} onChange={set} />
       {problem && <p role="alert" className="form-error">{problem}</p>}
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
       <div className="entry-actions case-edit-actions">
@@ -406,9 +405,8 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
     <div className="case-section">
       <section className="panel">
         <h2>מסמכים מהלקוח</h2>
-        <p className="quiet-text">{native ? 'אפשר לסמן שהמסמך התקבל. צירוף PDF זמין בגרסת האתר.'
-          : 'אפשר לסמן שהמסמך התקבל או לצרף PDF עד 10MB. הקבצים נשמרים מוצפנים בדפדפן הזה ונכללים בגיבוי מוצפן.'}</p>
-        {!native && !vault.documentAccess && <p className="quiet-text">
+        <p className="quiet-text">{'אפשר לסמן שהמסמך התקבל או לצרף PDF עד 10MB. הקבצים נשמרים מוצפנים בדפדפן הזה ונכללים בגיבוי מוצפן.'}</p>
+        {!vault.documentAccess && <p className="quiet-text">
           לצירוף ולצפייה ב־PDF יש לבחור קוד של לפחות 12 תווים בהגדרות, תחת גיבוי ואבטחה. <a className="inline-link" href="#settings">להגדרות</a>
         </p>}
         {!items ? <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => void save(documentChecklist(client), 'נפתחה רשימת מסמכים')}>
@@ -428,7 +426,7 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
               onClick={() => item.file ? setRemoving(item.id) : void save(items.filter(doc => doc.id !== item.id))}>
               <Trash2 size={16} aria-hidden="true" />
             </button>
-            {!native && vault.documentAccess && <div className="document-actions">
+            {vault.documentAccess && <div className="document-actions">
               {item.file && <button type="button" className="pill secondary-action" disabled={vault.busy}
                 onClick={async () => {
                   const file = item.file

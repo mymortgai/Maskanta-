@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { LockKeyhole } from 'lucide-react'
 import { minNewPasscode, minPasscode } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
-import { native } from '../storage/device'
 import { stageLabels, stages, type Client, type Crm, type Stage } from '../storage/crm'
 
 export function crmOf(vault: Vault): Crm | undefined {
@@ -29,18 +28,7 @@ export function LockScreen({ vault, update }: { vault: Vault; update?: () => voi
 }
 
 export function Locked({ vault }: { vault: Vault }) {
-  if (!native) return <PasscodeLock vault={vault} />
-  return (
-    <section className="panel empty">
-      <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>
-      <h2>הנתונים נעולים</h2>
-      <p>הלקוחות, היומן והמשימות מוצפנים במכשיר.</p>
-      <button className="pill secondary-action locked-open" disabled={vault.busy} onClick={() => void vault.unlock()}>
-        פתיחה באמצעות אימות המכשיר
-      </button>
-      {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
-    </section>
-  )
+  return <PasscodeLock vault={vault} />
 }
 
 function PasscodeLock({ vault, standalone = false }: { vault: Vault; standalone?: boolean }) {

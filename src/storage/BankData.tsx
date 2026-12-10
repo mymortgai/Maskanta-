@@ -1,8 +1,6 @@
-import { registerPlugin } from '@capacitor/core'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { native } from './device'
-import { validDate, type Limits } from './preferences'
-import { isBankRate, rateSelector, pdfPath, PageStructureError, readDirectiveDetails, readRateText } from './bankParse.ts'
+import type { Limits } from './preferences'
+import { isBankRate } from './bankParse.ts'
 
 export const bankSource = 'בנק ישראל'
 export const rateUrl = 'https://www.boi.org.il/'
@@ -24,56 +22,7 @@ function limitsFor(directive: Directive): Limits | undefined {
     source: 'בנק ישראל · הוראה 329', date: directive.published }
 }
 
-const bridge = registerPlugin<{
-  readCache(): Promise<{ data: string }>
-  writeCache(options: { data: string }): Promise<void>
-  ratePage(): Promise<{ html: string }>
-  directivePage(): Promise<{ html: string }>
-  directiveHash(options: { path: string }): Promise<{ sha256: string }>
-}>('BankData')
-
-const hashPattern = /^[a-f0-9]{64}$/
 const checkInterval = 15 * 60 * 1000
-
-function parsePage(html: string) {
-  // Template content is inert, including images and iframes in the source page.
-  const template = document.createElement('template')
-  template.innerHTML = html
-  return template.content
-}
-
-async function fetchRate(): Promise<Rate> {
-  const { html } = await bridge.ratePage()
-  const nodes = parsePage(html).querySelectorAll(rateSelector)
-  return { value: readRateText([...nodes].map(node => node.textContent ?? '')), checkedAt: new Date().toISOString() }
-}
-
-async function fetchDirective(previous: Directive, force: boolean): Promise<Directive> {
-  const { html } = await bridge.directivePage()
-  const page = parsePage(html)
-  const { path, published } = readDirectiveDetails(page.querySelector('.download-button[href]')?.getAttribute('href') ?? '',
-    page.querySelector('.supregItemDetails')?.textContent ?? '')
-  const sameDocument = previous.path === path && previous.published === published
-  if (!force && sameDocument && previous.sha256 && Date.now() - Date.parse(previous.checkedAt) < 6 * 60 * 60 * 1000) {
-    return previous
-  }
-  try {
-    const { sha256 } = await bridge.directiveHash({ path })
-    if (!hashPattern.test(sha256)) throw new Error('Invalid document digest')
-    return { path, published, sha256, checkedAt: new Date().toISOString() }
-  } catch (error) {
-    if (sameDocument) throw error
-    return { path, published, checkedAt: new Date().toISOString() }
-  }
-}
-
-function readSaved(data: string): Snapshot {
-  const { rate, directive } = JSON.parse(data) as Snapshot
-  if (!isBankRate(rate) || !Number.isFinite(Date.parse(directive.checkedAt)) ||
-    !pdfPath.test(directive.path) || !validDate(directive.published) ||
-    (directive.sha256 !== undefined && !hashPattern.test(directive.sha256))) throw new Error('Invalid bank data cache')
-  return { rate, directive }
-}
 
 type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'changed'
 type BankData = Snapshot & { limits?: Limits; state: CheckState; refresh: () => void }
@@ -112,56 +61,27 @@ export function useBankData() {
 
 export function BankDataProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(() => {
-    const rate = native ? undefined : readWebRate()
+    const rate = readWebRate()
     return rate ? { ...bundled, rate } : bundled
   })
   const [state, setState] = useState<CheckState>(() => snapshot.rate === bundled.rate ? 'bundled' : 'cached')
   const latest = useRef(snapshot)
-  const initialized = useRef(false)
   const running = useRef(false)
-  const check = useCallback(async (force: boolean) => {
-    if (running.current || (!native && !/^https?:$/.test(location.protocol))) return
+  const check = useCallback(async () => {
+    if (running.current || !/^https?:$/.test(location.protocol)) return
     running.current = true
     setState('checking')
     try {
-      if (!native) {
-        const rate = await fetchWebRate()
-        if (Date.parse(rate.checkedAt) < Date.parse(latest.current.rate.checkedAt)) {
-          setState('cached')
-          return
-        }
-        const next = { ...latest.current, rate }
-        latest.current = next
-        setSnapshot(next)
-        try { localStorage.setItem(webRateKey, JSON.stringify(rate)) } catch { /* use the in-memory rate */ }
-        setState('checked')
+      const rate = await fetchWebRate()
+      if (Date.parse(rate.checkedAt) < Date.parse(latest.current.rate.checkedAt)) {
+        setState('cached')
         return
       }
-      if (!initialized.current) {
-        try {
-          const { data } = await bridge.readCache()
-          if (data) {
-            latest.current = readSaved(data)
-            setSnapshot(latest.current)
-          }
-        } catch {
-          // Use the bundled official values if the on-device cache is unavailable.
-        }
-        initialized.current = true
-      }
-      const previous = latest.current
-      const [rate, directive] = await Promise.allSettled([fetchRate(), fetchDirective(previous.directive, force)])
-      const next = {
-        rate: rate.status === 'fulfilled' ? rate.value : previous.rate,
-        directive: directive.status === 'fulfilled' ? directive.value : previous.directive,
-      }
+      const next = { ...latest.current, rate }
       latest.current = next
       setSnapshot(next)
-      if (rate.status === 'fulfilled' || directive.status === 'fulfilled') {
-        await bridge.writeCache({ data: JSON.stringify(next) })
-      }
-      const changed = [rate, directive].some(item => item.status === 'rejected' && item.reason instanceof PageStructureError)
-      setState(changed ? 'changed' : rate.status === 'fulfilled' && directive.status === 'fulfilled' ? 'checked' : 'cached')
+      try { localStorage.setItem(webRateKey, JSON.stringify(rate)) } catch { /* use the in-memory rate */ }
+      setState('checked')
     } catch {
       setState('cached')
     } finally {
@@ -170,7 +90,7 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
   }, [])
   useEffect(() => {
     const whenVisible = () => {
-      if (document.visibilityState === 'visible') void check(false)
+      if (document.visibilityState === 'visible') void check()
     }
     whenVisible()
     window.addEventListener('online', whenVisible)
@@ -183,7 +103,7 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
     }
   }, [check])
 
-  return <BankContext.Provider value={{ ...snapshot, state, limits: limitsFor(snapshot.directive), refresh: () => void check(true) }}>
+  return <BankContext.Provider value={{ ...snapshot, state, limits: limitsFor(snapshot.directive), refresh: () => void check() }}>
     {children}
   </BankContext.Provider>
 }

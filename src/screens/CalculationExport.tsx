@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { native } from '../storage/device'
 import { writeFile } from '../storage/exportFile'
 import type { Vault } from '../storage/useVault'
 
@@ -18,10 +17,6 @@ export function CalculationExport({ filename, report, vault }: {
     setError('')
     setMessage('')
     try {
-      if (native && !vault.data && !await vault.unlock()) {
-        setError('פתיחת הנתונים נדרשת לפני בחירת יעד לקובץ.')
-        return
-      }
       if (await writeFile(filename, JSON.stringify(report, null, 2))) {
         setConfirm(false)
         setMessage('קובץ החישוב נוצר.')

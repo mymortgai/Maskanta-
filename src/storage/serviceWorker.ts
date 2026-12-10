@@ -1,8 +1,6 @@
-import { native } from './device'
-
 // Registers the offline service worker of the installed web app and reports when a newer version is ready.
 export function registerServiceWorker(onUpdate: (apply: () => void) => void) {
-  if (native || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('./sw.js').then(registration => {
       const offer = (worker: ServiceWorker | null) => {

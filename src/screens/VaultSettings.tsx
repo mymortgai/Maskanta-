@@ -5,7 +5,6 @@ import { CalculatorCard } from './CalculatorSections'
 import { useRef, useState } from 'react'
 import { encryptBackup, maxBackupSize, openBackup, type BackupFiles } from '../storage/backup'
 import type { VaultData } from '../storage/cases'
-import { deviceVault, native } from '../storage/device'
 import { writeFile } from '../storage/exportFile'
 import type { Vault } from '../storage/useVault'
 
@@ -24,7 +23,7 @@ export function PasscodeSettings({ vault }: { vault: Vault }) {
   const [passcode, setPasscode] = useState('')
   const [confirm, setConfirm] = useState('')
   const [done, setDone] = useState(false)
-  if (native || !vault.data) return null
+  if (!vault.data) return null
   const ready = passcode.length >= minNewPasscode && passcode === confirm
   return (
     <CalculatorCard title="קוד נעילה" icon={KeyRound} color="blue">
@@ -87,14 +86,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
   }
 
   function readBackup() {
-    if (!native) {
-      picker.current?.click()
-      return
-    }
-    void perform(async () => {
-      const { content } = await deviceVault.chooseFile()
-      if (content !== undefined) await stageImport(content)
-    })
+    picker.current?.click()
   }
 
   return (
@@ -113,7 +105,7 @@ function BackupActions({ vault, data }: { vault: Vault; data: VaultData }) {
           <button className="pill secondary-action" disabled={disabled || !password || Boolean(pending)}
             onClick={readBackup}>בחירת גיבוי לייבוא</button>
         </div>
-        {!native && <input type="file" hidden ref={picker} accept=".json,application/json" onChange={event => {
+        {<input type="file" hidden ref={picker} accept=".json,application/json" onChange={event => {
           const file = event.target.files?.[0]
           event.target.value = ''
           if (file) void perform(async () => {

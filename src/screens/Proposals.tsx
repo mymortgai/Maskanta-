@@ -1,7 +1,6 @@
 import { bankList } from '../storage/workspace'
 import { useState, type FormEvent } from 'react'
 import { Check, FileText, Layers, Paperclip, Pencil, Send, Trash2, X } from 'lucide-react'
-import { native } from '../storage/device'
 import { maxAttachment } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { formatMoney } from '../calculations/display'
@@ -112,7 +111,7 @@ function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; off
       {left !== undefined && offer.status !== 'declined' && left <= 3 &&
         <p className="calc-warning">{left < 0 ? 'תוקף ההצעה פג.' : left === 0 ? 'ההצעה בתוקף עד היום.' : `נותרו ${left} ימים לתוקף ההצעה.`}</p>}
       {offer.status !== 'waiting' && offer.mix && <MixFacts mix={offer.mix} summary={summary} />}
-      {!native && <OfferFile vault={vault} offer={offer} />}
+      {<OfferFile vault={vault} offer={offer} />}
       {receiving ? <form className="calc-form" onSubmit={async event => {
         event.preventDefault()
         if (await vault.crm(crm => receiveOffer(crm, offer.id, validUntil || undefined))) window.location.hash = editor(client, offer.id).slice(1)

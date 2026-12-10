@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { EntryData } from '../storage/cases'
 import type { Vault } from '../storage/useVault'
-import { native } from '../storage/device'
 import { blankClient } from '../storage/crm'
 
 const newClient = 'new'
@@ -40,7 +39,7 @@ export function SaveEntry({ vault, data, client }: { vault: Vault; data: EntryDa
       {editing ? <form className="calc-form" onSubmit={save}>
         <label className="calc-field">שם החישוב<input value={title} maxLength={80}
           onChange={event => setTitle(event.target.value)} required /></label>
-        {!native && !vault.data && <p>כדי לשמור יש לפתוח קודם את הנתונים עם קוד הנעילה (במסך „היום”).</p>}
+        {!vault.data && <p>כדי לשמור יש לפתוח קודם את הנתונים עם קוד הנעילה (במסך „היום”).</p>}
         {client ? <p>יישמר בתיק של {client.name}.</p> : vault.data ? <>
           <label className="calc-field">שיוך לתיק לקוח
             <select value={clientId} onChange={event => setClientId(event.target.value)}>
