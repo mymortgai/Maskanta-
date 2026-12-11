@@ -19,3 +19,5 @@ jobs:
         with:
           node-version: 22.18
       - run: node scripts/live-check.mjs https://maskanta.benny-ambaw1955.workers.dev "$(node -p "require('./package.json').version")"
+      - name: Check GitHub Pages
+        run: node scripts/live-check.mjs https://mymortgai.github.io/Maskanta-/ "$(node -p "require('./package.json').version")"
