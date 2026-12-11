@@ -1,9 +1,11 @@
 name: Deploy web app
 
-# Publishes the installable web app (dist) to GitHub Pages from main, or on demand.
-# Requires Settings → Pages → Source: GitHub Actions. On a free organization plan Pages needs a public repository.
-# The app is hosted on Cloudflare Pages; this workflow runs only on demand.
+# Publishes the installable web app (dist) to GitHub Pages on every push to the production branch.
+# Requires a public repository, Settings → Pages → Source: GitHub Actions, and the production branch
+# allowed under Settings → Environments → github-pages → Deployment branches.
 on:
+  push:
+    branches: [ccr-6e23b343-hm2zdj]
   workflow_dispatch:
 
 permissions:

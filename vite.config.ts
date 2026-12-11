@@ -11,7 +11,14 @@ function serviceWorker(): Plugin {
     apply: 'build',
     transformIndexHtml() {
       const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
-      return [{ tag: 'meta', attrs: { name: 'maskanta-version', content: version }, injectTo: 'head' }]
+      // GitHub Pages sends no security headers, so the built page carries its own policy.
+      // frame-ancestors cannot be set from a meta tag; Cloudflare still sends it as a header.
+      const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+        "font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      return [
+        { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' },
+        { tag: 'meta', attrs: { name: 'maskanta-version', content: version }, injectTo: 'head' },
+      ]
     },
     configResolved(config) { outDir = config.build.outDir },
     closeBundle() {

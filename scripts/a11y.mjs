@@ -16,7 +16,8 @@ const server = await preview({ preview: { port: 4174, strictPort: true }, logLev
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 let failures = 0
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  // The page's own CSP blocks inline scripts; axe is injected as one, so the audit bypasses it.
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, bypassCSP: true })
   // Unlocked screens: open the in-memory vault and add a client with a meeting and a task.
   // A fresh browser: the lock screen asks to create a passcode, which opens the encrypted vault.
   await page.goto('http://localhost:4174/#home')

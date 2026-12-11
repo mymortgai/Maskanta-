@@ -16,6 +16,9 @@
 
 ### פרסום (Hosting)
 
+**כתובת ראשית: GitHub Pages** – `https://mymortgai.github.io/Maskanta-/`. כל דחיפה לענף `ccr-6e23b343-hm2zdj` מפרסמת אותה דרך `.github/workflows/pages.yml`. הכתובת של Cloudflare (`maskanta.benny-ambaw1955.workers.dev`) ממשיכה לעבוד, אבל חלק מספקי הסלולר חוסמים כתובות `workers.dev`. מדיניות האבטחה (CSP) נכתבת גם כתגית meta בעמוד, כי GitHub Pages לא שולח כותרות. נתוני הריבית העדכניים מגיעים רק מהכתובת של Cloudflare; ב־GitHub Pages מוצג הערך הרשמי שנכלל בגרסה.
+
+
 האפליקציה מתפרסמת ב־**Cloudflare Pages**, והמאגר נשאר פרטי. הגדרה חד־פעמית:
 
 1. נרשמים ב־[dash.cloudflare.com](https://dash.cloudflare.com/sign-up) (חינם).
