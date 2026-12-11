@@ -55,7 +55,8 @@ async function waitForPublication() {
 try {
   const files = await waitForPublication()
   await get('manifest.webmanifest', /(?:manifest\+json|application\/json)/i)
-  await get('api/bank-rate', /application\/json/i)
+  // GitHub Pages serves files only; the rate API exists on the Cloudflare Worker.
+  if (!base.hostname.endsWith('github.io')) await get('api/bank-rate', /application\/json/i)
   for (const file of files) await get(file)
 } catch (error) {
   console.error(error.message)
