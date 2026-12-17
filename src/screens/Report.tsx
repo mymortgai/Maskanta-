@@ -98,19 +98,33 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
           </dl>
         </section>}
 
-        {showOffers && report.offers.length > 0 && <Offers offers={report.offers} />}
+        {showOffers && report.offers.length > 0 && <Offers offers={report.offers} rates={report.rates} />}
 
         {note.trim() && <section><h3>הערות</h3><p className="report-note">{note.trim()}</p></section>}
 
         <footer className="report-foot">
-          <p>החישוב הוא סימולציה בתרחיש בסיס{report.requested ? ` (מדד שנתי ${percent(report.requested.index)}, ריביות ללא שינוי)` : ''}, לפני עמלות וביטוחים. הוא אינו הצעה או אישור בנקאי, והתנאים הסופיים נקבעים בבנק.</p>
+          <p>החישוב הוא סימולציה בתרחיש בסיס{report.requested ? ` (מדד שנתי ${percent(report.requested.index)}, ריביות ללא שינוי)` : ''}{report.offers.some(offer => offer.extra !== undefined) ? '. העלות הכוללת כוללת את העמלות והביטוחים שהוזנו' : ', לפני עמלות וביטוחים'}. הוא אינו הצעה או אישור בנקאי, והתנאים הסופיים נקבעים בבנק.</p>
         </footer>
       </article>
     </>
   )
 }
 
-function Offers({ offers }: { offers: ReportColumn[] }) {
+const rateText = (cell?: { rate: number; margin?: number }) => !cell || !Number.isFinite(cell.rate) ? '—'
+  : `${percent(Number(cell.rate.toFixed(2)))}${cell.margin !== undefined ? ` (P${cell.margin >= 0 ? '+' : '−'}${Math.abs(cell.margin).toFixed(2)})` : ''}`
+
+function Offers({ offers, rates }: { offers: ReportColumn[]; rates?: ReturnType<typeof caseReport>['rates'] }) {
+  const lowest = (value: (offer: ReportColumn) => number | undefined) => {
+    const known = offers.map(value).filter((item): item is number => item !== undefined)
+    return known.length > 1 ? Math.min(...known) : undefined
+  }
+  const row = (label: string, value: (offer: ReportColumn) => number | undefined) => {
+    const best = lowest(value)
+    return <tr><th scope="row">{label}</th>{offers.map(offer => {
+      const result = value(offer)
+      return <td key={offer.id} className={result !== undefined && result === best ? 'best' : undefined}><bdi>{result === undefined ? '—' : money(result)}</bdi></td>
+    })}</tr>
+  }
   return (
     <section>
       <h3>השוואת הצעות הבנקים</h3>
@@ -125,12 +139,32 @@ function Offers({ offers }: { offers: ReportColumn[] }) {
               </td>
             ))}</tr>
           })}
+          {row('החזר מרבי בתרחיש קיצון', offer => offer.stressPeak)}
+          {offers.some(offer => offer.extra !== undefined) && <>
+            {row('עמלות וביטוחים', offer => offer.extra)}
+            {row('עלות כוללת', offer => offer.totalCost)}
+          </>}
           {offers.some(offer => offer.validUntil) && <tr><th scope="row">בתוקף עד</th>{offers.map(offer => (
             <td key={offer.id}>{offer.validUntil ? dayLabel(offer.validUntil, { day: 'numeric', month: 'numeric', year: '2-digit' }) : '—'}</td>
           ))}</tr>}
         </tbody>
       </table>
       {offers.some(offer => offer.chosen) && <p className="report-small">✓ ההצעה שנבחרה.</p>}
+      <p className="report-small">תרחיש קיצון: פריים עולה ב־2% ומדד 3% בשנה, מהשנה השנייה.</p>
+      {rates && <>
+        <h3>ריביות לפי מסלול</h3>
+        <table className="report-table">
+          <thead><tr><th scope="col">מסלול</th>{rates.columns.map(column => <th scope="col" key={column.id}>{column.bank}</th>)}</tr></thead>
+          <tbody>{rates.rows.map(item => <tr key={item.key}><th scope="row">{item.label}</th>{item.cells.map((cell, index) => (
+            <td key={rates.columns[index].id} className={!rates.columns[index].requested && cell && cell.rate === item.best ? 'best' : undefined}>
+              <bdi>{rateText(cell)}</bdi></td>
+          ))}</tr>)}</tbody>
+        </table>
+      </>}
+      {offers.some(offer => offer.conditions) && <>
+        <h3>תנאי הבנקים</h3>
+        <ul className="report-list">{offers.filter(offer => offer.conditions).map(offer => <li key={offer.id}><strong>{offer.bank}:</strong> {offer.conditions}</li>)}</ul>
+      </>}
     </section>
   )
 }

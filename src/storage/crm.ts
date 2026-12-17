@@ -197,8 +197,12 @@ export type Proposal = {
   mix?: ProposalMix
   // The bank's offer document, kept encrypted apart from the vault.
   file?: Attachment
+  // One-off costs and the monthly insurance quoted with the offer, and its conditions.
+  costs?: OfferCosts
+  conditions?: string
   updated: number
 }
+export type OfferCosts = { opening?: string; appraisal?: string; insurance?: string }
 export type Attachment = { id: string; name: string; size: number; added: number }
 export type Crm = { clients: Client[]; meetings: Meeting[]; tasks: Task[]; proposals: Proposal[] }
 
@@ -548,7 +552,9 @@ function isProposal(value: unknown, validMix: (mix: unknown) => boolean) {
   return record(value) && id(value.id) && id(value.clientId) && text(value.bank, 60) &&
     Object.hasOwn(proposalStatuses, String(value.status)) && optional(value.sent, date) && optional(value.received, date) &&
     optional(value.validUntil, date) && text(value.notes, 2000) && time(value.updated) && optional(value.mix, validMix) &&
-    optional(value.file, isAttachment)
+    optional(value.file, isAttachment) && optional(value.conditions, item => text(item, 500)) &&
+    optional(value.costs, item => record(item) && optional(item.opening, caseAmount) && optional(item.appraisal, caseAmount) &&
+      optional(item.insurance, caseAmount))
 }
 
 export function validCrm(value: Record<string, unknown>, validMix: (mix: unknown) => boolean = () => false) {

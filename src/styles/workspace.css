@@ -310,3 +310,10 @@
 .feasibility-notes svg { flex: none; margin-top: 2px; }
 .feasibility-ok { color: var(--teal); }
 .feasibility-warn { color: #a6232d; }
+
+.compare-leaders { margin: 0 0 8px; padding-inline-start: 18px; display: grid; gap: 2px; }
+.compare-conditions { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+.compare-flags { margin-top: 10px; }
+.compare-flags p { display: flex; gap: 6px; align-items: flex-start; margin: 0; }
+.offer-terms { margin-top: 8px; }
+.offer-terms .financing-hint { margin: 0 0 6px; }

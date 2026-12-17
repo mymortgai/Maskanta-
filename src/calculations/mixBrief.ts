@@ -41,9 +41,11 @@ export function mixBrief(client: Client, mix: { total: string; index: string; tr
   const ceiling = amountOf(preferences.maxPayment)
   const summary = mix && summarizeMix(mix)
   const shares = mix && trackShares(mix)
+  const asks: string[] = []
+  if (desired !== undefined && ceiling !== undefined && desired > ceiling) asks.push('ההחזר הרצוי גבוה מההחזר המקסימלי שהלקוח הגדיר.')
+  if (allowed !== undefined && Math.max(desired ?? 0, ceiling ?? 0) > allowed) asks.push('ההחזר שהלקוח ביקש גבוה מההחזר המרבי לפי ההכנסה הפנויה.')
+  // Warnings about the mix itself, also used for each bank's offer.
   const warnings: string[] = []
-  if (desired !== undefined && ceiling !== undefined && desired > ceiling) warnings.push('ההחזר הרצוי גבוה מההחזר המקסימלי שהלקוח הגדיר.')
-  if (allowed !== undefined && Math.max(desired ?? 0, ceiling ?? 0) > allowed) warnings.push('ההחזר שהלקוח ביקש גבוה מההחזר המרבי לפי ההכנסה הפנויה.')
   if (summary && ceiling !== undefined && summary.first > ceiling) warnings.push('ההחזר הראשון בתמהיל גבוה מההחזר המקסימלי שהלקוח הגדיר.')
   if (summary && allowed !== undefined && summary.first > allowed) warnings.push('ההחזר הראשון בתמהיל גבוה מההחזר המרבי לפי ההכנסה הפנויה.')
   if (shares && preferences.avoidIndexed && shares.indexed > 0) warnings.push('התמהיל כולל מסלולים צמודי מדד, והלקוח ביקש להימנע מהם.')
@@ -57,5 +59,5 @@ export function mixBrief(client: Client, mix: { total: string; index: string; tr
     !preferences.termYears && 'תקופה רצויה',
     !preferences.risk && 'העדפת סיכון',
   ].filter((item): item is string => Boolean(item))
-  return { preferences, allowed, desired, ceiling, first: summary?.first, shares, warnings, missing }
+  return { preferences, allowed, desired, ceiling, first: summary?.first, shares, mixWarnings: warnings, warnings: [...asks, ...warnings], missing }
 }

@@ -20,6 +20,7 @@
 .report-table td.best { font-weight: 800; color: #0b6b58; }
 .report-note { white-space: pre-wrap; line-height: 1.6; }
 .report-small, .report-foot { font-size: .76rem; color: #4f6076; line-height: 1.5; }
+.report-list { margin: 0; padding-inline-start: 18px; display: grid; gap: 3px; font-size: .86rem; line-height: 1.5; }
 .report-foot { border-top: 1px solid #dfe6ee; padding-top: 10px; }
 
 @media print {

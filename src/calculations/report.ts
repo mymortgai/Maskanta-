@@ -4,11 +4,12 @@ import { financingValue } from './clientInput.ts'
 import { financing } from './mortgage.ts'
 import { trackTypes } from './schedule.ts'
 import { requestedMix, type Client, type Crm, type Proposal } from '../storage/crm.ts'
+import { offerColumns, rateRows } from './offerComparison.ts'
 
 export const repaymentLabels = { annuity: 'שפיצר', equal: 'קרן שווה', balloon: 'בלון' } as const
 
 export type ReportTrack = { type: string; amount: number; share: number; rate: number; months: number; repayment: string }
-export type ReportColumn = { id: string; bank: string; chosen: boolean; validUntil?: string; summary: NonNullable<ReturnType<typeof summarizeMix>> }
+export type ReportColumn = ReturnType<typeof offerColumns>[number]
 
 export function reportTracks(mix: NonNullable<Proposal['mix']>): ReportTrack[] {
   const total = readNumber(mix.total)
@@ -22,18 +23,18 @@ export function reportTracks(mix: NonNullable<Proposal['mix']>): ReportTrack[] {
 export function caseReport(client: Client, crm: Crm) {
   const requested = requestedMix(crm, client.id)
   const summary = requested?.mix && summarizeMix(requested.mix)
-  const offers: ReportColumn[] = crm.proposals
-    .filter(item => item.clientId === client.id && item.bank && (item.status === 'received' || item.status === 'chosen'))
-    .flatMap(item => {
-      const result = item.mix && summarizeMix(item.mix)
-      return result ? [{ id: item.id, bank: item.bank, chosen: item.status === 'chosen', validUntil: item.validUntil, summary: result }] : []
-    })
+  const offers: ReportColumn[] = offerColumns(undefined, crm.proposals
+    .filter(item => item.clientId === client.id && item.bank && (item.status === 'received' || item.status === 'chosen')))
+  // The rates table sets the requested mix beside the offers, so the client sees where each bank moved.
+  const rateColumns = offerColumns(requested, crm.proposals
+    .filter(item => item.clientId === client.id && item.bank && (item.status === 'received' || item.status === 'chosen')))
   const price = Number(client.price)
   const loan = Number(client.loan)
   const recognized = Number(financingValue(client))
   return {
     requested: requested?.mix && summary ? { tracks: reportTracks(requested.mix), summary, index: readNumber(requested.mix.index) || 0 } : undefined,
     offers,
+    rates: rateColumns.length > 1 ? { columns: rateColumns, rows: rateRows(rateColumns) } : undefined,
     ltv: [price, recognized, loan].every(Number.isFinite) && price >= 0 && recognized > 0 && loan > 0
       ? financing(price, recognized, loan, 0).ltv
       : undefined,

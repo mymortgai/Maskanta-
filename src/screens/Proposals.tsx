@@ -1,13 +1,16 @@
 import { bankList } from '../storage/workspace'
-import { useState, type FormEvent } from 'react'
-import { Check, FileText, Layers, Paperclip, Pencil, Send, Trash2, X } from 'lucide-react'
+import { Fragment, useState, type FormEvent } from 'react'
+import { Check, CircleAlert, FileText, Layers, Paperclip, Pencil, Send, Trash2, X } from 'lucide-react'
 import { maxAttachment } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
-import { formatMoney } from '../calculations/display'
+import { formatMoney, groupDigits } from '../calculations/display'
+import { leaders, offerColumns, rateRows, type OfferColumn } from '../calculations/offerComparison'
+import { mixBrief } from '../calculations/mixBrief'
+import { useBankData } from '../storage/BankData'
 import { summarizeMix } from '../calculations/mixInput'
 import {
   chooseOffer, daysLeft, localDate, logged, newId, proposalStatuses, receiveOffer, requestedMix, submitToBanks,
-  type Client, type Crm, type Proposal,
+  type Client, type Crm, type OfferCosts, type Proposal,
 } from '../storage/crm'
 import { dayLabel } from './crmShared'
 import { MixBrief } from './MixBrief'
@@ -34,7 +37,7 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
       <SubmissionReadiness client={client} hasRequestedMix={Boolean(requestedSummary)} />
       <Submit vault={vault} client={client} offers={offers} />
       {offers.map(offer => <OfferCard key={offer.id} vault={vault} client={client} offer={offer} />)}
-      <Comparison requested={requested} offers={offers} />
+      <Comparison client={client} requested={requested} offers={offers} target={vault.data?.preferences?.target} />
       {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
         ? <a className="pill secondary-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
     </div>
@@ -122,6 +125,7 @@ function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; off
         <p className="calc-warning">{left < 0 ? 'תוקף ההצעה פג.' : left === 0 ? 'ההצעה בתוקף עד היום.' : `נותרו ${left} ימים לתוקף ההצעה.`}</p>}
       {offer.status !== 'waiting' && offer.mix && <MixFacts mix={offer.mix} summary={summary} />}
       {<OfferFile vault={vault} offer={offer} />}
+      {offer.status !== 'waiting' && offer.status !== 'declined' && <OfferTerms vault={vault} offer={offer} />}
       {receiving ? <form className="calc-form" onSubmit={async event => {
         event.preventDefault()
         if (await vault.crm(crm => receiveOffer(crm, offer.id, validUntil || undefined))) window.location.hash = editor(client, offer.id).slice(1)
@@ -159,33 +163,114 @@ const metrics = [
   ['החזר ראשון', 'first'], ['החזר מרבי', 'peak'], ['סך תשלומים', 'total'], ['סך ריבית', 'interest'], ['החזר לכל ₪', 'perShekel'],
 ] as const
 
-function Comparison({ requested, offers }: { requested?: Proposal; offers: Proposal[] }) {
-  const columns = [...(requested ? [{ ...requested, bank: 'מבוקש' }] : []), ...offers.filter(item => item.status !== 'declined' && item.status !== 'waiting')]
-    .flatMap(item => {
-      const summary = item.mix && summarizeMix(item.mix)
-      return summary ? [{ item, summary }] : []
-    })
+const rateText = (cell?: { rate: number; margin?: number }) => !cell || !Number.isFinite(cell.rate) ? '—'
+  : `${cell.rate.toFixed(2)}%${cell.margin !== undefined ? ` (P${cell.margin >= 0 ? '+' : '−'}${Math.abs(cell.margin).toFixed(2)})` : ''}`
+
+function Comparison({ client, requested, offers, target }: { client: Client; requested?: Proposal; offers: Proposal[]; target?: number }) {
+  const { limits } = useBankData()
+  const columns = offerColumns(requested, offers.filter(item => item.status !== 'declined' && item.status !== 'waiting'))
   if (columns.length < 2) return null
   const amounts = new Set(columns.map(column => Math.round(column.summary.amount)))
+  const rows = rateRows(columns)
+  const lead = leaders(columns)
+  const flags = columns.filter(column => !column.requested).flatMap(column => {
+    const warnings = mixBrief(client, column.mix, limits, target, localDate()).mixWarnings
+    return warnings.length ? [{ bank: column.bank, warnings }] : []
+  })
+  const row = (label: string, value: (column: OfferColumn) => number | undefined, format = (number: number) => formatMoney(number, 0)) => {
+    const known = columns.filter(column => !column.requested).map(value).filter((item): item is number => item !== undefined)
+    const best = known.length > 1 ? Math.min(...known) : undefined
+    return <tr><th scope="row">{label}</th>{columns.map(column => {
+      const result = value(column)
+      return <td key={column.id} className={!column.requested && result !== undefined && result === best ? 'best' : undefined}>
+        <bdi>{result === undefined ? '—' : format(result)}</bdi></td>
+    })}</tr>
+  }
   return (
     <section className="panel">
       <h2>השוואת הצעות</h2>
-      <p className="financing-hint">בתרחיש הבסיס, לפני עמלות וביטוח. הערך הנמוך בכל שורה מודגש.</p>
+      {lead.length > 0 && <ul className="compare-leaders">{lead.map(item => <li key={item.label}>{item.label}: <strong>{item.bank}</strong></li>)}</ul>}
+      <p className="financing-hint">הערך הנמוך בכל שורה מודגש. תרחיש קיצון: פריים עולה ב־2% ומדד 3% בשנה, מהשנה השנייה.</p>
+      {columns.some(column => column.extra !== undefined) && columns.some(column => !column.requested && column.extra === undefined) &&
+        <p className="financing-hint">לחלק מההצעות לא הוזנו עמלות וביטוחים, ולכן העלות הכוללת שלהן לא מחושבת.</p>}
       {amounts.size > 1 && <p className="calc-warning">הסכומים שונים בין ההצעות. כדאי להשוות לפי „החזר לכל ₪”.</p>}
       <div className="schedule-scroll compare-scroll" tabIndex={0} role="region" aria-label="טבלת השוואת הצעות">
         <table className="schedule-table compare-table">
-          <thead><tr><th scope="col">מדד</th>{columns.map(({ item }) => <th scope="col" key={item.id}>{item.bank}{item.status === 'chosen' && ' ✓'}</th>)}</tr></thead>
-          <tbody>{metrics.map(([label, key]) => {
-            const best = Math.min(...columns.map(column => column.summary[key]))
-            return <tr key={key}><th scope="row">{label}</th>{columns.map(({ item, summary }) => (
-              <td key={item.id} className={summary[key] === best ? 'best' : undefined}>
-                <bdi>{key === 'perShekel' ? summary[key].toFixed(2) : formatMoney(summary[key], 0)}</bdi>
-              </td>
-            ))}</tr>
-          })}</tbody>
+          <thead><tr><th scope="col">מדד</th>{columns.map(column => <th scope="col" key={column.id}>{column.bank}{column.chosen && ' ✓'}</th>)}</tr></thead>
+          <tbody>
+            {metrics.map(([label, key]) => <Fragment key={key}>{row(label, column => column.summary[key],
+              key === 'perShekel' ? number => number.toFixed(2) : undefined)}</Fragment>)}
+            {row('החזר מרבי בתרחיש קיצון', column => column.stressPeak)}
+            {columns.some(column => column.extra !== undefined) && <>
+              {row('עמלות וביטוחים', column => column.requested ? undefined : column.extra)}
+              {row('עלות כוללת', column => column.requested ? undefined : column.totalCost)}
+            </>}
+          </tbody>
         </table>
       </div>
+      <h3>ריביות לפי מסלול</h3>
+      <div className="schedule-scroll compare-scroll" tabIndex={0} role="region" aria-label="ריביות לפי מסלול">
+        <table className="schedule-table compare-table">
+          <thead><tr><th scope="col">מסלול</th>{columns.map(column => <th scope="col" key={column.id}>{column.bank}</th>)}</tr></thead>
+          <tbody>{rows.map(item => <tr key={item.key}><th scope="row">{item.label}</th>{item.cells.map((cell, index) => (
+            <td key={columns[index].id} className={!columns[index].requested && cell && cell.rate === item.best ? 'best' : undefined}>
+              <bdi>{rateText(cell)}</bdi>
+            </td>
+          ))}</tr>)}</tbody>
+        </table>
+      </div>
+      {flags.map(item => <div key={item.bank} className="feasibility-notes compare-flags">
+        {item.warnings.map(warning => <p key={warning} className="feasibility-warn"><CircleAlert size={17} aria-hidden="true" /><span>{item.bank}: {warning}</span></p>)}
+      </div>)}
+      {columns.some(column => column.conditions) && <>
+        <h3>תנאים והערות</h3>
+        <ul className="compare-conditions">{columns.filter(column => column.conditions).map(column =>
+          <li key={column.id}><strong>{column.bank}:</strong> {column.conditions}</li>)}</ul>
+      </>}
     </section>
+  )
+}
+
+// Fees, monthly insurance and conditions the bank attached to its offer.
+function OfferTerms({ vault, offer }: { vault: Vault; offer: Proposal }) {
+  const [open, setOpen] = useState(false)
+  const [costs, setCosts] = useState<OfferCosts>(offer.costs ?? {})
+  const [conditions, setConditions] = useState(offer.conditions ?? '')
+  const summary = [offer.costs?.opening && `פתיחת תיק ${formatMoney(Number(offer.costs.opening), 0)}`,
+    offer.costs?.appraisal && `שמאות ${formatMoney(Number(offer.costs.appraisal), 0)}`,
+    offer.costs?.insurance && `ביטוחים ${formatMoney(Number(offer.costs.insurance), 0)} לחודש`].filter(Boolean).join(' · ')
+  if (!open) return <div className="offer-terms">
+    {summary && <p className="financing-hint">{summary}</p>}
+    {offer.conditions && <p className="financing-hint">תנאים: {offer.conditions}</p>}
+    <button type="button" className="pill secondary-action" onClick={() => setOpen(true)}>עמלות, ביטוחים ותנאים</button>
+  </div>
+  const field = (key: keyof OfferCosts, label: string) => <label className="calc-field">{label}
+    <input inputMode="numeric" value={groupDigits(costs[key] ?? '')} onChange={event => {
+      const value = event.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12)
+      setCosts(current => ({ ...current, [key]: value || undefined }))
+    }} />
+  </label>
+  return (
+    <form className="calc-form offer-terms" onSubmit={async event => {
+      event.preventDefault()
+      const kept = Object.fromEntries(Object.entries(costs).filter(([, value]) => value)) as OfferCosts
+      if (await vault.crm(crm => ({ ...crm, proposals: crm.proposals.map(item => item.id !== offer.id ? item : {
+        ...item, costs: Object.keys(kept).length ? kept : undefined, conditions: conditions.trim() || undefined, updated: Date.now(),
+      }) }))) setOpen(false)
+    }}>
+      <div className="mix-fields">
+        {field('opening', 'עמלת פתיחת תיק (₪)')}
+        {field('appraisal', 'שמאות (₪)')}
+        {field('insurance', 'ביטוח חיים ומבנה לחודש (₪)')}
+      </div>
+      <label className="calc-field">תנאים והערות
+        <textarea rows={2} maxLength={500} value={conditions} placeholder="למשל: חובת העברת משכורת" onChange={event => setConditions(event.target.value)} />
+      </label>
+      <div className="entry-actions">
+        <button className="pill secondary-action" type="submit" disabled={vault.busy}>שמירה</button>
+        <button className="pill secondary-action" type="button" onClick={() => setOpen(false)}>ביטול</button>
+      </div>
+    </form>
   )
 }
 
