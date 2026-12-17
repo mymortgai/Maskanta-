@@ -142,7 +142,8 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
   }
 
   return (
-    <div className="case-section case-overview">
+    <div className="case-section case-overview wide-layout">
+      <div className="overview-column">
       <FeeOutcome vault={vault} client={client} />
       <section className="panel next-step" aria-labelledby="case-next-step">
         <h2 id="case-next-step"><Target size={18} aria-hidden="true" />הצעד הבא</h2>
@@ -176,6 +177,8 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
           <div><dt>לווים</dt><dd>{client.borrowers.map(item => item.name || 'ללא שם').join(', ')}</dd></div>
         </dl>
       </section>
+      </div>
+      <div className="overview-column">
       <section className="panel">
         <h2>פגישות קרובות</h2>
         {meetings.length === 0 ? <p className="quiet-text">אין פגישות מתוכננות.</p> :
@@ -201,6 +204,7 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
             onClick={() => void update(vault, client.id, item => ({ ...item, notes, updated: Date.now() }))}>שמירת הערות</button>
         </div>
       </details>
+      </div>
     </div>
   )
 }

@@ -136,7 +136,8 @@ export function Income({ crm }: { crm: Crm }) {
   const hasFees = crm.clients.some(client => client.fee)
 
   return (
-    <>
+    <div className="income-layout wide-layout">
+      <div className="income-overview">
       <div className="client-status income-period" role="group" aria-label="תקופה">
         {(Object.keys(incomePeriodLabels) as IncomePeriod[]).map(item =>
           <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}>{incomePeriodLabels[item]}</button>)}
@@ -159,7 +160,8 @@ export function Income({ crm }: { crm: Crm }) {
           </div>)}
         </div>
       </section>
-      <section className="panel section" aria-labelledby="income-cases">
+      </div>
+      <section className="panel section income-cases" aria-labelledby="income-cases">
         <h2 id="income-cases">תיקים</h2>
         <div className="income-kind" role="group" aria-label="סינון לפי סוג תיק">
           {([['', 'הכול'], ['shared', 'משותפים'], ['own', 'שלי']] as const).map(([value, label]) =>
@@ -182,7 +184,7 @@ export function Income({ crm }: { crm: Crm }) {
             </li>
           ))}</ul>}
       </section>
-    </>
+    </div>
   )
 }
 
