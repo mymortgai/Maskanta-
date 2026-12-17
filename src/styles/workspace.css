@@ -374,3 +374,5 @@
 .closing-card .quick-action { margin-top: 10px; }
 .doc-list li.doc-group { display: block; border: 0; padding-bottom: 0; }
 .doc-list li.doc-group h3 { margin: 8px 0 0; font-size: .95rem; }
+.closing-card h3 { margin: 10px 0 4px; font-size: .95rem; }
+.signing-share { margin-top: 10px; }

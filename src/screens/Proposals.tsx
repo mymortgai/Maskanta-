@@ -15,7 +15,7 @@ import {
 import { dayLabel } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { MixBrief } from './MixBrief'
-import { AppraisalCard, ClosingDocumentsCard, InsuranceCard, PrincipleApprovalCard } from './Closing'
+import { AppraisalCard, ClosingDocumentsCard, SigningCard, InsuranceCard, PrincipleApprovalCard } from './Closing'
 import { SubmissionReadiness } from './SubmissionReadiness'
 import { preferredMonths } from '../calculations/mixBrief'
 
@@ -26,6 +26,9 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
   const offers = crm.proposals.filter(item => item.clientId === client.id && item.bank)
   const requestedSummary = requested?.mix && summarizeMix(requested.mix)
   const columns = offerColumns(undefined, offers.filter(item => item.status === 'received' || item.status === 'chosen'))
+  const chosen = offers.find(item => item.status === 'chosen')
+  // The final-approval cards open once a bank is chosen, or when the case is already in final approval.
+  const closingOpen = Boolean(chosen) || stages.indexOf(client.stage) >= stages.indexOf('approval')
 
   return (
     <div className="case-section">
@@ -43,15 +46,14 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
         points={negotiationPoints(columns, offer.id)} />)}
       <Comparison client={client} requested={requested} offers={offers} target={vault.data?.preferences?.target} />
       <FinishNegotiation vault={vault} client={client} offers={offers} columns={columns} />
-      {(offers.some(item => item.status === 'chosen') || stages.indexOf(client.stage) >= stages.indexOf('approval')) &&
+      {closingOpen && <>
         <PrincipleApprovalCard key={client.closing?.approval ? 'saved' : 'new'} vault={vault} client={client}
-          chosen={offers.find(item => item.status === 'chosen')} />}
-      {(offers.some(item => item.status === 'chosen') || stages.indexOf(client.stage) >= stages.indexOf('approval')) &&
-        <AppraisalCard vault={vault} client={client} />}
-      {(offers.some(item => item.status === 'chosen') || stages.indexOf(client.stage) >= stages.indexOf('approval')) &&
-        <InsuranceCard vault={vault} client={client} chosen={offers.find(item => item.status === 'chosen')} />}
-      {(offers.some(item => item.status === 'chosen') || stages.indexOf(client.stage) >= stages.indexOf('approval')) &&
-        <ClosingDocumentsCard vault={vault} client={client} />}
+          chosen={chosen} />
+        <AppraisalCard vault={vault} client={client} />
+        <InsuranceCard vault={vault} client={client} chosen={chosen} />
+        <ClosingDocumentsCard vault={vault} client={client} />
+        <SigningCard vault={vault} client={client} chosen={chosen} />
+      </>}
       {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
         ? <a className="pill secondary-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
     </div>

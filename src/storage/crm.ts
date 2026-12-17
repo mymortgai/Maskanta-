@@ -128,7 +128,11 @@ export type Appraisal = { name?: string; phone?: string; date?: string; time?: s
 export type Policy = { company?: string; premium?: string; pledged?: boolean; pledgeDate?: string; viaBank?: boolean }
 export type Insurance = { life?: Policy; property?: Policy }
 export const insuranceTask = 'ביטוח חיים וביטוח מבנה'
-export type Closing = { approval?: PrincipleApproval; appraisal?: Appraisal; insurance?: Insurance }
+/** Signing at the bank: when and where (kept in the calendar as `meetingId`) and what the borrowers bring. */
+export type Signing = { date?: string; time?: string; place?: string; bring?: string[]; meetingId?: string }
+export const maxBringItems = 15
+export const signingTask = 'לתאם חתימות'
+export type Closing = { approval?: PrincipleApproval; appraisal?: Appraisal; insurance?: Insurance; signing?: Signing }
 export const approvalReminder = 'תוקף האישור העקרוני מסתיים'
 
 export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
@@ -452,6 +456,59 @@ export function saveApproval(crm: Crm, clientId: string, approval: PrincipleAppr
   }
 }
 
+/** What the borrowers bring to the signing, by the case's insurance. */
+export function signingChecklist(client: Client) {
+  return [
+    'תעודות זהות מקוריות של כל הלווים',
+    'פרטי החשבון לחיוב ההחזר החודשי',
+    'אישור שעבוד ביטוח חיים',
+    ...client.closing?.insurance?.property?.viaBank ? [] : ['אישור שעבוד ביטוח מבנה'],
+    'חוזה הרכישה',
+  ]
+}
+
+// Records the signing: the appointment goes to the calendar and the stage task to arrange it is closed.
+export function saveSigning(crm: Crm, clientId: string, signing: Signing, now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client) return crm
+  const kept: Signing = {
+    ...signing.date && { date: signing.date }, ...signing.time && { time: signing.time },
+    ...signing.place?.trim() && { place: signing.place.trim() },
+    ...signing.bring?.some(item => item.trim()) && { bring: signing.bring.map(item => item.trim()).filter(Boolean).slice(0, maxBringItems) },
+  }
+  const previous = client.closing?.signing
+  let meetings = crm.meetings
+  if (kept.date && kept.time) {
+    const existing = previous?.meetingId ? meetings.find(item => item.id === previous.meetingId) : undefined
+    const meeting: Meeting = {
+      notes: '', minutes: 90, ...existing, id: existing?.id ?? newId(), clientId, type: 'signing', date: kept.date, time: kept.time,
+      location: (kept.place ?? '').slice(0, 160),
+    }
+    meetings = existing ? meetings.map(item => item.id === meeting.id ? meeting : item) : [...meetings, meeting]
+    kept.meetingId = meeting.id
+  } else if (previous?.meetingId) meetings = meetings.filter(item => item.id !== previous.meetingId)
+  const tasks = kept.meetingId ? crm.tasks.map(task => task.clientId === clientId && !task.done && task.title === signingTask ? { ...task, done: true } : task) : crm.tasks
+  const note = kept.meetingId && (kept.date !== previous?.date || kept.time !== previous?.time) ? `נקבעו חתימות ל־${kept.date} ${kept.time}` : 'פרטי החתימות עודכנו'
+  return {
+    ...crm, meetings, tasks,
+    clients: crm.clients.map(item => item.id !== clientId ? item : logged({
+      ...item, closing: { ...item.closing, signing: Object.keys(kept).length ? kept : undefined },
+    }, note, now)),
+  }
+}
+
+/** The message to the client before the signing: when, where and what to bring. */
+export function signingMessage(client: Client, signing: Signing, bank?: string) {
+  const day = signing.date ? new Date(signing.date + 'T12:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric' }) : ''
+  return [
+    `שלום ${client.name},`,
+    `החתימות על המשכנתא${bank ? ` ב${bank}` : ''} נקבעו ל${day}${signing.time ? ` בשעה ${signing.time}` : ''}.`,
+    ...signing.place ? [`מקום: ${signing.place}`] : [],
+    ...signing.bring?.length ? ['', 'יש להביא:', ...signing.bring.map(item => `• ${item}`)] : [],
+    '', 'בהצלחה!',
+  ].join('\n')
+}
+
 // Records the appraisal: the visit goes to the calendar, the value set becomes the case's recognized value,
 // and the stage task to arrange the appraisal is closed once a visit is booked.
 export function saveAppraisal(crm: Crm, clientId: string, appraisal: Appraisal, now = Date.now()): Crm {
@@ -663,7 +720,11 @@ function isClosing(value: unknown) {
       optional(item.phone, phone => text(phone, 30)) && optional(item.date, date) &&
       optional(item.time, clock => typeof clock === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) &&
       optional(item.fee, caseAmount) && optional(item.value, item => caseAmount(item) && item !== '') && optional(item.meetingId, id)) &&
-    optional(value.insurance, item => record(item) && optional(item.life, isPolicy) && optional(item.property, isPolicy))
+    optional(value.insurance, item => record(item) && optional(item.life, isPolicy) && optional(item.property, isPolicy)) &&
+    optional(value.signing, item => record(item) && optional(item.date, date) &&
+      optional(item.time, clock => typeof clock === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) &&
+      optional(item.place, place => text(place, 160)) && optional(item.meetingId, id) &&
+      optional(item.bring, list => Array.isArray(list) && list.length <= maxBringItems && list.every(entry => text(entry, 120) && Boolean(entry.trim()))))
 }
 
 function isPolicy(value: unknown) {

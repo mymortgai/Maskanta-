@@ -113,3 +113,26 @@ test('closing documents follow the deal and insurance and are added once', () =>
   assert.equal(validCrm({ clients: [once], meetings: [], proposals: [], tasks: [] }), true)
   assert.equal(submissionReadiness(once, false, '2026-12-17').documents.total, 0)
 })
+
+import { saveSigning, signingChecklist, signingMessage, signingTask } from '../src/storage/crm.ts'
+
+test('signing books the calendar, trims the checklist and writes the client message', () => {
+  let crm = { clients: [{ ...client(), phone: '050-0000000' }], meetings: [], proposals: [],
+    tasks: [{ id: 't', clientId: 'c', title: signingTask, done: false, created: 1 }] }
+  crm = saveSigning(crm, 'c', { date: '2027-02-01', time: '09:30', place: ' בנק לאומי, סניף חיפה ', bring: ['ת״ז', ' ', 'חוזה'] }, 1)
+  const signing = crm.clients[0].closing.signing
+  assert.deepEqual(signing.bring, ['ת״ז', 'חוזה'])
+  assert.equal(signing.place, 'בנק לאומי, סניף חיפה')
+  assert.deepEqual([crm.meetings[0].type, crm.meetings[0].location, crm.meetings[0].minutes], ['signing', 'בנק לאומי, סניף חיפה', 90])
+  assert.equal(crm.tasks[0].done, true)
+  crm = saveSigning(crm, 'c', { ...signing, time: '11:00' }, 2)
+  assert.equal(crm.meetings.length, 1)
+  assert.equal(crm.meetings[0].time, '11:00')
+  assert.equal(validCrm(crm), true)
+  const message = signingMessage(crm.clients[0], crm.clients[0].closing.signing, 'בנק לאומי')
+  assert.match(message, /^שלום דנה,\nהחתימות על המשכנתא בבנק לאומי נקבעו ל.*בשעה 11:00\./)
+  assert.match(message, /יש להביא:\n• ת״ז\n• חוזה/)
+  crm = saveSigning(crm, 'c', { place: 'x' }, 3)
+  assert.equal(crm.meetings.length, 0)
+  assert.ok(!signingChecklist({ ...client(), closing: { insurance: { property: { viaBank: true } } } }).includes('אישור שעבוד ביטוח מבנה'))
+})

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarClock, CircleAlert, FileCheck, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
+import { CalendarClock, CircleAlert, Copy, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
+import { saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
 import { useBankData } from '../storage/BankData'
 import { appraisalCheck, approvalCheck, insuranceCheck } from '../calculations/closing'
 import { formatMoney, groupDigits } from '../calculations/display'
@@ -311,6 +311,85 @@ export function ClosingDocumentsCard({ vault, client }: { vault: Vault; client: 
             onClick={() => void vault.crm(crm => ({ ...crm, clients: crm.clients.map(item => item.id === client.id ? addClosingDocuments(item) : item) }))}>
             הוספת {missingTitles.length} מסמכים חסרים לרשימה</button>}
         </div>
+      </>}
+    </section>
+  )
+}
+
+// Signing at the bank: the appointment (booked in the calendar), what to bring, and a message to send the client.
+export function SigningCard({ vault, client, chosen }: { vault: Vault; client: Client; chosen?: Proposal }) {
+  const signing = client.closing?.signing
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<Signing>({})
+  const [bring, setBring] = useState('')
+  const [copied, setCopied] = useState(false)
+  const set = (change: Partial<Signing>) => setForm(current => ({ ...current, ...change }))
+  const bank = chosen?.bank ?? client.closing?.approval?.bank
+  const message = signing && signingMessage(client, signing, bank)
+  const whatsapp = message && client.phone ? whatsappLink(client.phone) : undefined
+
+  function open() {
+    setForm(signing ?? { place: bank ? `${bank}, סניף ` : undefined })
+    setBring((signing?.bring ?? signingChecklist(client)).join('\n'))
+    setEditing(true)
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (await vault.crm(crm => saveSigning(crm, client.id, { ...form, bring: bring.split('\n') }))) setEditing(false)
+  }
+
+  if (editing) return (
+    <form className="panel calc-form closing-card" onSubmit={save} aria-labelledby="signing">
+      <h2 id="signing"><PenLine size={18} aria-hidden="true" />חתימות</h2>
+      <div className="mix-fields">
+        <label className="calc-field">תאריך החתימה<input type="date" value={form.date ?? ''} onChange={event => set({ date: event.target.value || undefined })} /></label>
+        <label className="calc-field">שעה<input type="time" value={form.time ?? ''} onChange={event => set({ time: event.target.value || undefined })} /></label>
+      </div>
+      <label className="calc-field">מקום<input value={form.place ?? ''} maxLength={160} placeholder="הבנק, הסניף והכתובת"
+        onChange={event => set({ place: event.target.value || undefined })} /></label>
+      <label className="calc-field">מה להביא <small>שורה לכל פריט</small>
+        <textarea rows={6} value={bring} onChange={event => setBring(event.target.value)} />
+      </label>
+      <p className="financing-hint">חתימה עם תאריך ושעה נכנסת ליומן.</p>
+      <div className="entry-actions">
+        <button className="calculate-button" type="submit" disabled={vault.busy}>שמירת חתימות</button>
+        <button className="pill secondary-action" type="button" onClick={() => setEditing(false)}>ביטול</button>
+      </div>
+    </form>
+  )
+
+  const missing = signing ? [
+    !(signing.date && signing.time) && 'מועד החתימה',
+    !signing.place && 'מקום החתימה',
+  ].filter((item): item is string => Boolean(item)) : []
+
+  return (
+    <section className="panel closing-card" aria-labelledby="signing">
+      <div className="section-heading">
+        <h2 id="signing"><PenLine size={18} aria-hidden="true" />חתימות</h2>
+        {signing && <button type="button" className="pill secondary-action" onClick={open}><Pencil size={15} aria-hidden="true" /> עריכה</button>}
+      </div>
+      {signing ? <>
+        <dl className="case-facts">
+          <div><dt>מועד</dt><dd>{signing.date ? <><CalendarClock size={15} aria-hidden="true" /> {dayLabel(signing.date)} <bdi>{signing.time}</bdi></> : '—'}</dd></div>
+          <div><dt>מקום</dt><dd>{signing.place ?? '—'}</dd></div>
+        </dl>
+        {signing.bring && <>
+          <h3>מה להביא</h3>
+          <ul className="negotiation-points">{signing.bring.map(item => <li key={item}>{item}</li>)}</ul>
+        </>}
+        {missing.length > 0 && <Notes warnings={[]} missing={missing} ok="" />}
+        {message && <div className="entry-actions signing-share">
+          {whatsapp && <a className="pill secondary-action" href={`${whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
+            <MessageCircle size={15} aria-hidden="true" /> שליחה ללקוח בוואטסאפ</a>}
+          <button type="button" className="pill secondary-action" onClick={() => void navigator.clipboard?.writeText(message).then(() => setCopied(true))}>
+            <Copy size={15} aria-hidden="true" /> העתקת ההודעה</button>
+        </div>}
+        {copied && <p role="status" className="financing-hint">ההודעה הועתקה.</p>}
+      </> : <>
+        <p className="quiet-text">קובעים מועד ומקום לחתימה בבנק, ושולחים ללקוח מה להביא.</p>
+        <button type="button" className="calculate-button" onClick={open}>קביעת חתימות</button>
       </>}
     </section>
   )
