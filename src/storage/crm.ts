@@ -24,7 +24,7 @@ export const employmentLabels = { salaried: 'שכיר', self: 'עצמאי', othe
 export type Employment = keyof typeof employmentLabels
 
 export const meetingTypes = {
-  intro: 'היכרות', mix: 'בניית תמהיל', bank: 'פגישה בבנק', signing: 'חתימות', phone: 'שיחת טלפון', other: 'אחר',
+  intro: 'היכרות', mix: 'בניית תמהיל', bank: 'פגישה בבנק', signing: 'חתימות', phone: 'שיחת טלפון', appraisal: 'ביקור שמאי', other: 'אחר',
 } as const
 export type MeetingType = keyof typeof meetingTypes
 
@@ -122,7 +122,9 @@ export type MixPreferences = {
 }
 /** The bank's approval in principle; `changed` marks an approval that differs from the chosen offer. */
 export type PrincipleApproval = { bank?: string; date?: string; validUntil?: string; amount?: string; changed?: boolean; changes?: string }
-export type Closing = { approval?: PrincipleApproval }
+/** The appraisal: the appraiser, the visit (kept in the calendar as `meetingId`), the fee and the value set. */
+export type Appraisal = { name?: string; phone?: string; date?: string; time?: string; fee?: string; value?: string; meetingId?: string }
+export type Closing = { approval?: PrincipleApproval; appraisal?: Appraisal }
 export const approvalReminder = 'תוקף האישור העקרוני מסתיים'
 
 export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
@@ -418,6 +420,41 @@ export function saveApproval(crm: Crm, clientId: string, approval: PrincipleAppr
   }
 }
 
+// Records the appraisal: the visit goes to the calendar, the value set becomes the case's recognized value,
+// and the stage task to arrange the appraisal is closed once a visit is booked.
+export function saveAppraisal(crm: Crm, clientId: string, appraisal: Appraisal, now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client) return crm
+  const kept = Object.fromEntries(Object.entries(appraisal).filter(([, value]) => value !== undefined && value !== '')) as Appraisal
+  const previous = client.closing?.appraisal
+  let meetings = crm.meetings
+  if (kept.date && kept.time) {
+    const meetingId = previous?.meetingId && meetings.some(item => item.id === previous.meetingId) ? previous.meetingId : newId()
+    const meeting: Meeting = {
+      ...meetings.find(item => item.id === meetingId), id: meetingId, clientId, type: 'appraisal', date: kept.date, time: kept.time,
+      minutes: meetings.find(item => item.id === meetingId)?.minutes ?? 60,
+      location: (client.application?.propertyLocation ?? '').slice(0, 160),
+      notes: [kept.name && `שמאי: ${kept.name}`, kept.phone].filter(Boolean).join(' · '),
+    }
+    meetings = meetings.some(item => item.id === meetingId) ? meetings.map(item => item.id === meetingId ? meeting : item) : [...meetings, meeting]
+    kept.meetingId = meetingId
+  } else {
+    if (previous?.meetingId) meetings = meetings.filter(item => item.id !== previous.meetingId)
+    delete kept.meetingId
+  }
+  const tasks = kept.meetingId ? crm.tasks.map(task => task.clientId === clientId && !task.done && task.title === 'לתאם שמאות' ? { ...task, done: true } : task) : crm.tasks
+  const valueChanged = kept.value !== undefined && kept.value !== client.recognizedValue
+  const note = valueChanged ? `נקבע שווי שמאי: ${Number(kept.value).toLocaleString('en-US')} ₪`
+    : kept.meetingId && kept.meetingId !== previous?.meetingId ? `נקבע ביקור שמאי ל־${kept.date}` : 'פרטי השמאות עודכנו'
+  return {
+    ...crm, meetings, tasks,
+    clients: crm.clients.map(item => item.id !== clientId ? item : logged({
+      ...item, ...valueChanged && { recognizedValue: kept.value },
+      closing: { ...item.closing, appraisal: Object.keys(kept).length ? kept : undefined },
+    }, note, now)),
+  }
+}
+
 /** Adds a call or an offer version to an offer's history, keeping the latest entries. */
 export function withOfferEvent(offer: Proposal, event: OfferEvent): Proposal {
   return { ...offer, history: [...offer.history ?? [], event].slice(-maxOfferEvents), updated: event.at }
@@ -567,7 +604,11 @@ function isMixPreferences(value: unknown) {
 function isClosing(value: unknown) {
   return record(value) && optional(value.approval, item => record(item) && optional(item.bank, bank => text(bank, 60)) &&
     optional(item.date, date) && optional(item.validUntil, date) && optional(item.amount, caseAmount) &&
-    optional(item.changed, flag => typeof flag === 'boolean') && optional(item.changes, notes => text(notes, 500)))
+    optional(item.changed, flag => typeof flag === 'boolean') && optional(item.changes, notes => text(notes, 500))) &&
+    optional(value.appraisal, item => record(item) && optional(item.name, name => text(name, 80)) &&
+      optional(item.phone, phone => text(phone, 30)) && optional(item.date, date) &&
+      optional(item.time, clock => typeof clock === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) &&
+      optional(item.fee, caseAmount) && optional(item.value, item => caseAmount(item) && item !== '') && optional(item.meetingId, id))
 }
 
 function isClient(value: unknown) {

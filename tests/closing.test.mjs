@@ -36,3 +36,39 @@ test('saving an approval keeps one reminder a week before it expires', () => {
   const bad = { ...crm, clients: [{ ...crm.clients[0], closing: { approval: { amount: '-5' } } }] }
   assert.equal(validCrm(bad), false)
 })
+
+import { appraisalCheck } from '../src/calculations/closing.ts'
+import { saveAppraisal } from '../src/storage/crm.ts'
+
+const limits = { sole: 75, replacement: 70, investment: 50, pti: 50, months: 360, source: 'test', date: '2026-06-30' }
+const dealClient = () => ({ ...client(), price: '1400000', loan: '1000000', application: { propertyType: 'sole', propertyLocation: 'חיפה' } })
+
+test('a low appraisal lowers the maximum loan and is flagged', () => {
+  const low = { ...dealClient(), closing: { approval: { amount: '1000000' } } }
+  const check = appraisalCheck(low, { name: 'רון', date: '2027-01-05', time: '10:00', value: '1300000' }, limits, '2026-12-17')
+  assert.equal(check.maxLoan, 975000)
+  assert.ok(check.ltv > 75)
+  assert.equal(check.warnings.length, 3)
+  assert.match(check.warnings[0], /נמוך ממחיר הרכישה ב־100,000 ₪/)
+  assert.deepEqual(check.missing, [])
+  assert.deepEqual(appraisalCheck(dealClient(), { value: '1500000' }, limits, '2026-12-17').warnings, [])
+})
+
+test('saving an appraisal books the visit, sets the value and closes the stage task', () => {
+  let crm = { clients: [dealClient()], meetings: [], proposals: [],
+    tasks: [{ id: 't', clientId: 'c', title: 'לתאם שמאות', done: false, created: 1 }] }
+  crm = saveAppraisal(crm, 'c', { name: 'רון', phone: '050-1', date: '2027-01-05', time: '10:00', fee: '', value: undefined }, 1)
+  assert.equal(crm.meetings.length, 1)
+  assert.deepEqual([crm.meetings[0].type, crm.meetings[0].location, crm.meetings[0].notes], ['appraisal', 'חיפה', 'שמאי: רון · 050-1'])
+  assert.equal(crm.tasks[0].done, true)
+  const meetingId = crm.clients[0].closing.appraisal.meetingId
+  crm = saveAppraisal(crm, 'c', { ...crm.clients[0].closing.appraisal, time: '11:30', value: '1450000' }, 2)
+  assert.equal(crm.meetings.length, 1)
+  assert.equal(crm.meetings[0].id, meetingId)
+  assert.equal(crm.meetings[0].time, '11:30')
+  assert.equal(crm.clients[0].recognizedValue, '1450000')
+  assert.equal(validCrm(crm), true)
+  crm = saveAppraisal(crm, 'c', { name: 'רון', value: '1450000' }, 3)
+  assert.equal(crm.meetings.length, 0)
+  assert.equal(crm.clients[0].closing.appraisal.meetingId, undefined)
+})

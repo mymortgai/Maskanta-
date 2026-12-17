@@ -1,5 +1,7 @@
 // Final approval: checks the bank's approval in principle against the chosen offer and its validity.
-import { daysLeft, type Client, type PrincipleApproval } from '../storage/crm.ts'
+import { daysLeft, type Appraisal, type Client, type PrincipleApproval } from '../storage/crm.ts'
+import { feasibility } from './clientInput.ts'
+import type { Limits } from '../storage/preferences.ts'
 import { groupDigits } from './display.ts'
 
 const shekels = (value: number) => `${groupDigits(String(Math.round(value)))} ₪`
@@ -29,4 +31,29 @@ export function approvalCheck(client: Client, approval: PrincipleApproval | unde
     !approval.amount && 'סכום מאושר',
   ].filter((item): item is string => Boolean(item))
   return { warnings, missing, daysLeft: left }
+}
+
+export type AppraisalCheck = { ltv?: number; ltvLimit?: number; maxLoan?: number; warnings: string[]; missing: string[] }
+
+/** What the appraised value means for the case: financing against the limit, and the approved amount against the new maximum. */
+export function appraisalCheck(client: Client, appraisal: Appraisal | undefined, limits: Limits | undefined, today: string): AppraisalCheck {
+  if (!appraisal) return { warnings: [], missing: ['שמאות'] }
+  const value = Number(appraisal.value) || undefined
+  const result = feasibility(value ? { ...client, recognizedValue: String(value) } : client, limits, undefined, today)
+  const warnings: string[] = []
+  const price = Number(client.price) || undefined
+  if (value !== undefined) {
+    if (price !== undefined && value < price) warnings.push(`השווי שנקבע נמוך ממחיר הרכישה ב־${shekels(price - value)}.`)
+    if (result.ltvOver && result.maxLoan !== undefined)
+      warnings.push(`שיעור המימון לפי השמאות גבוה מהמותר. ההלוואה המרבית היא ${shekels(result.maxLoan)}, ויש להקטין את ההלוואה או להוסיף הון עצמי.`)
+    const approved = Number(client.closing?.approval?.amount) || undefined
+    if (approved !== undefined && result.maxLoan !== undefined && approved > result.maxLoan + 0.5)
+      warnings.push(`הסכום באישור העקרוני ${shekels(approved)} גבוה מההלוואה המרבית לפי השמאות.`)
+  }
+  const missing = [
+    !appraisal.name && 'שם השמאי',
+    !(appraisal.date && appraisal.time) && 'מועד הביקור',
+    !appraisal.value && 'השווי שנקבע',
+  ].filter((item): item is string => Boolean(item))
+  return { ltv: value ? result.ltv : undefined, ltvLimit: result.ltvLimit, maxLoan: value ? result.maxLoan : undefined, warnings, missing }
 }
