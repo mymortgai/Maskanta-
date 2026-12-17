@@ -6,7 +6,7 @@ import { DangerZone, PasscodeSettings, VaultSettings } from './VaultSettings'
 import { BankSettings, LockSettings, ProfileSettings, StageTaskSettings } from './WorkspaceSettings'
 import { Locked } from './crmShared'
 
-export const appVersion = '0.52.0'
+export const appVersion = '0.53.0'
 
 export function Settings({ vault }: { vault: Vault }) {
   return (

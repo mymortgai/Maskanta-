@@ -1,8 +1,6 @@
 import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Stamp, Target, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import type { Entry } from '../storage/cases'
-import { calculators } from '../catalog'
 import {
   addGuarantorDocuments, correctStage, documentChecklist, guarantorDocumentTitles, localDate, logged, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
   type Client, type DocumentItem, type Crm, type Stage,
@@ -21,8 +19,8 @@ const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהי
 type Section = keyof typeof sections
 const sectionIcons = { overview: LayoutGrid, data: ClipboardList, work: ListChecks, closing: Stamp, documents: FileText, schedule: CalendarDays, log: History }
 
-export function ClientCase({ vault, id, openEntry, initialSection = 'overview', dataSection }: {
-  vault: Vault; id: string; openEntry: (entry: Entry) => void; initialSection?: Section; dataSection?: CaseSection
+export function ClientCase({ vault, id, initialSection = 'overview', dataSection }: {
+  vault: Vault; id: string; initialSection?: Section; dataSection?: CaseSection
 }) {
   const [section, setSection] = useState<Section>(initialSection)
   const [stageDraft, setStageDraft] = useState<Stage>()
@@ -106,7 +104,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview', 
       {section === 'data' && (dataSection
         ? <CaseSectionEditor key={`${client.id}:${dataSection}`} vault={vault} client={client} section={dataSection} />
         : <CaseDataSummary vault={vault} client={client} />)}
-      {section === 'work' && <><Proposals vault={vault} client={client} crm={crm} /><Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} /></>}
+      {section === 'work' && <Proposals vault={vault} client={client} crm={crm} />}
       {section === 'closing' && <ClosingSection vault={vault} client={client} proposals={crm.proposals} />}
       {section === 'documents' && <Documents vault={vault} client={client} />}
       {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
@@ -200,37 +198,6 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
             onClick={() => void update(vault, client.id, item => ({ ...item, notes, updated: Date.now() }))}>שמירת הערות</button>
         </div>
       </details>
-    </div>
-  )
-}
-
-function Work({ client, entries, openEntry }: { client: Client; entries: Entry[]; openEntry: (entry: Entry) => void }) {
-  const linked = entries.filter(entry => entry.clientId === client.id)
-  return (
-    <div className="case-section">
-      <section className="panel">
-        <h2>חישובים ששויכו לתיק</h2>
-        {linked.length === 0 ? <p className="quiet-text">בשמירת חישוב ממסך הכלים אפשר לשייך אותו ללקוח.</p> :
-          <ul className="row-list">{linked.map(entry => (
-            <li key={entry.id}>
-              <button className="row-link row-button" onClick={() => openEntry(entry)}>
-                <span className="row-main"><strong>{entry.title}</strong>
-                  <small>{entry.data.kind === 'mix' ? 'תמהיל' : calculators.find(item => item.id === (entry.data.kind === 'calculator' ? entry.data.calculator : ''))?.name}</small>
-                </span>
-                <ChevronLeft size={17} aria-hidden="true" />
-              </button>
-            </li>
-          ))}</ul>}
-      </section>
-      <section className="panel">
-        <h2>פתיחת מחשבון לתיק</h2>
-        <p className="quiet-text">הסכומים וההכנסות מהתיק ימולאו מראש, והשמירה תיכנס לתיק.</p>
-        <ul className="case-tools">{calculators.map(item => (
-          <li key={item.id}><a href={`#client/${client.id}/calculator/${item.id}`}>
-            <span className={`icon-tile ${item.color}`}><item.icon size={17} aria-hidden="true" /></span>{item.name}
-          </a></li>
-        ))}</ul>
-      </section>
     </div>
   )
 }

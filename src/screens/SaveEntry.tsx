@@ -70,7 +70,7 @@ export function SaveEntry({ vault, data, client }: { vault: Vault; data: EntryDa
         {client ? 'שמירה בתיק הלקוח' : 'שמירה לתיק…'}
       </button>}
       {full && <p className="form-error" role="alert">בתיק כבר יש {maxCaseMixes} תמהילים. יש למחוק תמהיל בתיק לפני שמירה של תמהיל נוסף.</p>}
-      {saved !== undefined && <p role="status">{saved && data.kind === 'mix' ? 'התמהיל נשמר בתמהילי התיק.' : 'החישוב נשמר.'} <a href={saved ? `#client/${saved}/mixes` : '#saved'}>{saved ? 'לתיק הלקוח' : 'לחישובים השמורים'}</a></p>}
+      {saved !== undefined && <p role="status">{saved && data.kind === 'mix' ? 'התמהיל נשמר בתמהילי התיק.' : 'החישוב נשמר.'} {saved && data.kind === 'mix' ? <a href={`#client/${saved}/mixes`}>לתיק הלקוח</a> : <a href="#saved">לחישובים השמורים</a>}</p>}
       {editing && vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </section>
   )
