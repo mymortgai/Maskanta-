@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { LockKeyhole } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { minNewPasscode, minPasscode } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { stageLabels, stages, type Client, type Crm, type Stage } from '../storage/crm'
@@ -10,18 +10,30 @@ export function crmOf(vault: Vault): Crm | undefined {
   return { clients: data.clients ?? [], meetings: data.meetings ?? [], tasks: data.tasks ?? [], proposals: data.proposals ?? [] }
 }
 
+export function greeting(hour = new Date().getHours()) {
+  if (hour < 5) return 'לילה טוב'
+  if (hour < 12) return 'בוקר טוב'
+  if (hour < 17) return 'צהריים טובים'
+  return 'ערב טוב'
+}
+
+// The entry screen: the logo on a blue header that ends in a wave, and the passcode below it.
 export function LockScreen({ vault, update }: { vault: Vault; update?: () => void }) {
   return (
     <main className="lock-screen">
-      <div className="lock-screen-content">
-        <div className="brand lock-brand">
+      <header className="lock-hero">
+        <div className="lock-badge">
           <img src="./logo.png" alt="בנימין אמבאו, הבית למשכנתאות ופיננסים" width={640} height={545} />
         </div>
+        <p className="lock-greeting">{greeting()}</p>
+      </header>
+      <div className="lock-screen-content">
         {update && <div className="update-bar" role="status">
           <span>גרסה חדשה זמינה.</span>
           <button type="button" className="pill secondary-action" onClick={update}>עדכון עכשיו</button>
         </div>}
         <PasscodeLock vault={vault} standalone />
+        <p className="lock-note"><ShieldCheck size={15} aria-hidden="true" />הנתונים מוצפנים ונשמרים רק במכשיר הזה</p>
       </div>
     </main>
   )
@@ -36,6 +48,7 @@ function PasscodeLock({ vault, standalone = false }: { vault: Vault; standalone?
   const [passcode, setPasscode] = useState('')
   const [confirm, setConfirm] = useState('')
   const [forgot, setForgot] = useState(false)
+  const [shown, setShown] = useState(false)
   const creating = vault.exists === false
   const mismatch = creating && confirm.length > 0 && confirm !== passcode
   const ready = passcode.length >= (creating ? minNewPasscode : minPasscode) && (!creating || confirm === passcode)
@@ -51,23 +64,27 @@ function PasscodeLock({ vault, standalone = false }: { vault: Vault; standalone?
 
   if (vault.exists === undefined) return <p className="panel quiet" role="status">טוען…</p>
   return (
-    <form className="panel lock-form" onSubmit={submit}>
-      <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>
-      <Heading>{creating ? 'יצירת קוד נעילה' : 'הנתונים נעולים'}</Heading>
+    <form className={standalone ? 'lock-form lock-form-standalone' : 'panel lock-form'} onSubmit={submit}>
+      {!standalone && <span className="icon-tile blue"><LockKeyhole size={24} aria-hidden="true" /></span>}
+      <Heading>{creating ? 'יצירת קוד נעילה' : standalone ? 'כניסה למערכת' : 'הנתונים נעולים'}</Heading>
       <p>{creating
         ? `הלקוחות, היומן והמשימות יישמרו מוצפנים בדפדפן הזה בלבד. בחר ביטוי סיסמה של ${minNewPasscode} תווים לפחות. בלי הקוד אי אפשר לשחזר את הנתונים, אלא מגיבוי.`
         : 'הזן את קוד הנעילה כדי לפתוח את הנתונים.'}</p>
       <label className="calc-field">קוד נעילה
-        <input type="password" autoComplete={creating ? 'new-password' : 'current-password'}
-          value={passcode} maxLength={128} onChange={event => setPasscode(event.target.value)} />
+        <span className="lock-input">
+          <input type={shown ? 'text' : 'password'} autoComplete={creating ? 'new-password' : 'current-password'} spellCheck={false}
+            autoCapitalize="off" value={passcode} maxLength={128} onChange={event => setPasscode(event.target.value)} />
+          <button type="button" className="lock-eye" aria-label={shown ? 'הסתרת הקוד' : 'הצגת הקוד'} aria-pressed={shown}
+            onClick={() => setShown(!shown)}>{shown ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}</button>
+        </span>
       </label>
       {creating && <label className="calc-field">אימות הקוד
-        <input type="password" autoComplete="new-password"
+        <input type={shown ? 'text' : 'password'} autoComplete="new-password" spellCheck={false} autoCapitalize="off"
           value={confirm} maxLength={128} aria-invalid={mismatch} onChange={event => setConfirm(event.target.value)} />
       </label>}
       {mismatch && <p className="form-error">הקודים אינם זהים.</p>}
       <button className="calculate-button" type="submit" disabled={vault.busy || !ready}>
-        {vault.busy ? 'פותח…' : creating ? 'יצירה ופתיחה' : 'פתיחה'}
+        {vault.busy ? 'פותח…' : creating ? 'יצירה ופתיחה' : standalone ? 'כניסה' : 'פתיחה'}
       </button>
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
       {!creating && (forgot ? <div className="saved-confirm">

@@ -188,10 +188,36 @@
 .case-section > * { min-width: 0; }
 
 /* Web app: passcode lock and update notice */
-.lock-screen { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
-.lock-screen-content { width: min(100%, 440px); display: grid; gap: 14px; }
-.lock-brand { justify-content: center; }
-.lock-brand img { width: 230px; height: auto; }
+.lock-screen { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: var(--surface); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+/* The blue header, from the logo's navy to its teal, ending in a soft wave. */
+.lock-hero {
+  position: relative; inline-size: 100%; display: grid; justify-items: center; gap: 14px;
+  padding: max(44px, calc(env(safe-area-inset-top) + 28px)) 20px 74px;
+  background: linear-gradient(160deg, #0b3a75 0%, #0b4f8a 55%, #02938f 125%); color: #fff;
+}
+.lock-hero::after {
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 56px;
+  background: var(--surface); border-radius: 60% 60% 0 0 / 100% 100% 0 0;
+}
+.lock-badge { background: #fff; border-radius: 28px; padding: 16px 22px; box-shadow: 0 14px 34px rgba(4, 20, 45, .3); }
+.lock-badge img { display: block; inline-size: min(200px, 52vw); block-size: auto; }
+.lock-greeting { margin: 0; font-size: 1rem; font-weight: 600; color: rgba(255, 255, 255, .92); }
+.lock-screen-content { width: min(100%, 440px); display: grid; gap: 14px; padding: 6px 22px 0; }
+.lock-form-standalone { gap: 10px; }
+.lock-form-standalone h1 { margin: 0; }
+.lock-form-standalone > p { margin: 0 0 6px; color: var(--muted); }
+.lock-form-standalone input { min-height: 54px; border-radius: 14px; background: #f7f9fc; }
+.lock-form-standalone .calculate-button { min-height: 54px; border-radius: 14px; margin-top: 6px; font-size: 1.05rem; }
+.lock-input { position: relative; display: block; }
+.lock-input input { inline-size: 100%; padding-inline-end: 52px; }
+.lock-eye {
+  position: absolute; inset-inline-end: 4px; inset-block-start: 50%; transform: translateY(-50%);
+  inline-size: 44px; block-size: 44px; display: grid; place-items: center;
+  border: 0; background: transparent; color: var(--muted); border-radius: 10px; cursor: pointer;
+}
+.lock-eye:focus-visible { outline: 2px solid var(--brand); }
+.lock-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; font-size: .82rem; color: var(--muted); }
+.lock-note svg { color: var(--ok); flex: none; }
 .lock-screen .lock-form h1 { font-size: clamp(1.4rem, 5vw, 1.8rem); }
 .lock-screen .update-bar { margin-top: 0; }
 .lock-form { display: grid; gap: 12px; text-align: start; }
@@ -438,3 +464,4 @@
   .mix-summary-table th[scope="row"] { position: static; box-shadow: none; }
   .mix-bar i, .mix-legend b { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+.lock-form-standalone .quiet-link { justify-self: center; }
