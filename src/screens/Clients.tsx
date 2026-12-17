@@ -7,11 +7,15 @@ import { crmOf, dayLabel, Locked, money, StageChip } from './crmShared'
 import { ApplicationEditor, applicationIdentityProblem } from './ApplicationEditor'
 import { ApplicationPdfImport } from './ApplicationPdfImport'
 import { mergeApplicationImport } from '../calculations/applicationImport'
+import { groupDigits } from '../calculations/display'
+import { caseAmountInput } from './ApplicationFields'
+import { FeeChip, Income } from './Fees'
 
 type Status = 'open' | 'closed' | 'all'
 const statusLabels: Record<Status, string> = { open: 'פתוחים', closed: 'סגורים', all: 'הכול' }
 
-export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; adding: boolean; stage?: Stage }) {
+export function Clients({ vault, adding, income, stage: initialStage }: { vault: Vault; adding: boolean; income?: boolean; stage?: Stage }) {
+  const [view, setView] = useState<'cases' | 'income'>(income ? 'income' : 'cases')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<Status>(initialStage === 'closed' ? 'closed' : 'open')
   const [stage, setStage] = useState<Stage | ''>(initialStage ?? '')
@@ -32,6 +36,11 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
         <h1>לקוחות</h1>
         <a className="calculate-button clients-add" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
       </div>
+      <div className="client-view" role="group" aria-label="תצוגה">
+        <button type="button" aria-pressed={view === 'cases'} onClick={() => setView('cases')}>תיקים</button>
+        <button type="button" aria-pressed={view === 'income'} onClick={() => setView('income')}>הכנסות</button>
+      </div>
+      {view === 'income' ? <Income crm={crm} /> : <>
       <div className="client-filters">
         <label className="search"><Search size={19} aria-hidden="true" />
           <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="חיפוש לקוח" placeholder="חיפוש לפי שם או טלפון" />
@@ -65,8 +74,9 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
                     {client.nextStep || 'אין צעד הבא'}
                     {client.nextDate && <> · {dayLabel(client.nextDate)}</>}
                   </small>
-                  {(client.handoff || client.loan || (reason && reason !== 'אין צעד הבא')) && <span className="client-row-meta">
+                  {(client.handoff || client.fee || client.loan || (reason && reason !== 'אין צעד הבא')) && <span className="client-row-meta">
                     {client.handoff && <span className="client-shared">תיק משותף</span>}
+                    <FeeChip client={client} />
                     {client.loan && <bdi className="row-amount">{money(client.loan)}</bdi>}
                     {reason && reason !== 'אין צעד הבא' && <span className="attention">{reason}</span>}
                   </span>}
@@ -76,6 +86,7 @@ export function Clients({ vault, adding, stage: initialStage }: { vault: Vault; 
             </li>
           )
         })}</ul>}
+      </>}
     </>
   )
 }
@@ -98,7 +109,7 @@ function NewClient({ vault }: { vault: Vault }) {
   const [shared, setShared] = useState(false)
   const [receivedStage, setReceivedStage] = useState<Stage>('first-meeting')
   const [context, setContext] = useState('')
-  const [feeAgreement, setFeeAgreement] = useState('')
+  const [feeAmount, setFeeAmount] = useState('')
   const [taskTitle, setTaskTitle] = useState('')
   const [due, setDue] = useState('')
 
@@ -110,7 +121,8 @@ function NewClient({ vault }: { vault: Vault }) {
     const { price, loan, recognizedValue, application, borrowers } = draft
     const client = { ...blankClient(name), price, loan, recognizedValue, application,
       borrowers: borrowers.map(borrower => ({ ...borrower, name: borrower.name.trim() })), phone: phone.trim(), ...(shared && {
-      stage: receivedStage, ...(receivedStage === 'closed' && { closedAt: Date.now() }), handoff: { receivedStage, context: context.trim(), feeAgreement: feeAgreement.trim() },
+      stage: receivedStage, ...(receivedStage === 'closed' && { closedAt: Date.now() }), handoff: { receivedStage, context: context.trim() },
+      ...(feeAmount && { fee: { kind: 'shared' as const, amount: feeAmount, status: 'expected' as const } }),
     }) }
     const task = shared && taskTitle.trim() ? {
       id: newId(), clientId: client.id, title: taskTitle.trim(), stage: receivedStage,
@@ -173,8 +185,8 @@ function NewClient({ vault }: { vault: Vault }) {
             <label className="calc-field">תאריך יעד למשימה
               <input type="date" disabled={!taskTitle.trim()} value={due} onChange={event => setDue(event.target.value)} />
             </label>
-            <label className="calc-field">שכר טרחה מוסכם
-              <input value={feeAgreement} maxLength={160} placeholder="למשל 20% משכר הטרחה" onChange={event => setFeeAgreement(event.target.value)} />
+            <label className="calc-field">הסכום שאני מקבל מהתיק (₪)
+              <input inputMode="numeric" value={groupDigits(feeAmount)} placeholder="למשל 2,000" onChange={event => setFeeAmount(caseAmountInput(event.target.value))} />
             </label>
           </section>}
           <details ref={applicationDetails} className="overview-disclosure new-application">

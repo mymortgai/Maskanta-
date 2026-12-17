@@ -1,6 +1,6 @@
 // The case data split into categories: what each holds, whether it is complete and what is missing.
 // Drives the data summary, where each category opens its own editor.
-import { guarantorKindLabels, guarantorLabel, maritalStatusLabels, stages, type Client, type Stage } from '../storage/crm.ts'
+import { guarantorKindLabels, guarantorLabel, maritalStatusLabels, stageLabels, stages, type Client, type Stage } from '../storage/crm.ts'
 import { applicationSummary, borrowerIncome, guarantorSupport } from './clientInput.ts'
 import { groupDigits } from './display.ts'
 
@@ -128,7 +128,7 @@ function describe(client: Client, key: CaseSection): { value: string; missing: s
       missing: application.maritalStatus ? [] : ['מצב משפחתי'],
     }
     case 'handoff': return {
-      value: client.handoff?.feeAgreement ? `שכר טרחה ${client.handoff.feeAgreement}` : '',
+      value: client.handoff ? `התקבל בשלב ${stageLabels[client.handoff.receivedStage]}` : '',
       missing: client.handoff?.context.trim() ? [] : ['מה כבר נעשה'],
     }
   }

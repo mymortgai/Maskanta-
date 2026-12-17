@@ -313,10 +313,6 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
           <textarea rows={3} value={form.handoff.context} maxLength={1000}
             onChange={event => form.handoff && set({ handoff: { ...form.handoff, context: event.target.value } })} />
         </label>
-        <label className="calc-field">שכר טרחה מוסכם
-          <input value={form.handoff.feeAgreement} maxLength={160}
-            onChange={event => form.handoff && set({ handoff: { ...form.handoff, feeAgreement: event.target.value } })} />
-        </label>
       </section> : <p className="panel quiet">התיק לא הועבר משותף.</p>)}
 
       {problem && <p role="alert" className="form-error">{problem}</p>}

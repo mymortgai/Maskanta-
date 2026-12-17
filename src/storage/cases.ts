@@ -66,7 +66,7 @@ export function readVault(value: unknown): VaultData {
   if (new TextEncoder().encode(JSON.stringify(value)).length > maxVaultSize) {
     throw new Error('הנתונים גדולים מדי.')
   }
-  return adoptCaseMixes(value as VaultData)
+  return adoptFees(adoptCaseMixes(value as VaultData))
 }
 
 /**
@@ -90,4 +90,19 @@ export function adoptCaseMixes(data: VaultData): VaultData {
     moved.add(entry.id)
   }
   return moved.size ? { ...data, proposals, entries: data.entries.filter(entry => !moved.has(entry.id)) } : data
+}
+
+/** The free-text fee agreement of a shared case becomes the payment condition of the case's fee. */
+export function adoptFees(data: VaultData): VaultData {
+  if (!data.clients?.some(client => client.handoff?.feeAgreement !== undefined)) return data
+  return {
+    ...data,
+    clients: data.clients.map(client => {
+      if (client.handoff?.feeAgreement === undefined) return client
+      const handoff = { ...client.handoff }
+      const agreement = handoff.feeAgreement?.trim().slice(0, 300)
+      delete handoff.feeAgreement
+      return { ...client, handoff, ...(agreement && !client.fee && { fee: { kind: 'shared' as const, status: 'expected' as const, condition: agreement } }) }
+    }),
+  }
 }

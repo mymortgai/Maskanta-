@@ -465,3 +465,46 @@
   .mix-bar i, .mix-legend b { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 .lock-form-standalone .quiet-link { justify-self: center; }
+
+/* Fees and income */
+.fee-chip { display: inline-block; border-radius: 999px; padding: 3px 9px; font-size: .74rem; font-weight: 700; white-space: nowrap; background: #e3ecf7; color: var(--brand); }
+.fee-chip.pending { background: #fff3e0; color: #8a4300; }
+.fee-chip.received { background: #e3f5f3; color: #026b67; }
+.fee-chip.lost { background: #f1f2f4; color: #5b6470; text-decoration: line-through; }
+.fee-card h2 { display: flex; align-items: center; gap: 7px; }
+.fee-card .section-heading .pill { display: inline-flex; align-items: center; gap: 5px; }
+.fee-kind, .client-view { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: #e9eef4; }
+.fee-kind button, .client-view button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 700; }
+.fee-kind button[aria-pressed="true"], .client-view button[aria-pressed="true"] { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(20, 35, 58, .12); }
+.client-view { margin-block: 4px 12px; }
+.fee-status { border: 0; padding: 0; margin: 0; }
+.fee-status legend { font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
+.fee-status div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.fee-status button { min-height: 40px; padding: 4px 2px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--muted); font-weight: 700; font-size: .82rem; }
+.fee-status button[aria-pressed="true"] { border-color: var(--brand); background: #eaf1fb; color: var(--brand); }
+.fee-condition { grid-column: 1 / -1; }
+.fee-ask { margin-bottom: 12px; padding: 14px; border: 1px solid #f0d3a4; border-radius: 16px; background: #fff8ec; }
+.fee-ask h2 { margin: 0 0 10px; font-size: 1rem; }
+.fee-ask-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.fee-ask-actions button { min-height: 42px; margin: 0; padding-inline: 4px; }
+.fee-ask .financing-hint { margin: 8px 0 0; }
+.income-period { margin-bottom: 12px; }
+.income-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.income-kpis > * { display: block; padding: 10px; border-radius: 12px; background: #f6f8fb; color: var(--muted); font-size: .8rem; }
+.income-kpis strong { display: block; margin-top: 2px; color: var(--ink, #14233a); font-size: 1.1rem; }
+.income-kpis small { display: block; font-size: .74rem; }
+.income-kpis .pending strong { color: #8a4300; }
+.income-kpis .received strong { color: #026b67; }
+.income-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.income-split > div { padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.income-split strong { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; font-size: .86rem; }
+.income-split p { display: flex; justify-content: space-between; margin: 3px 0; color: var(--muted); font-size: .8rem; }
+.income-split bdi { color: var(--ink, #14233a); font-weight: 700; }
+.income-kind { display: flex; gap: 6px; margin-bottom: 6px; }
+.income-kind button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font-weight: 700; font-size: .8rem; }
+.income-kind button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand); color: #fff; }
+.income-row small { display: flex; align-items: center; gap: 4px; }
+.income-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-weight: 800; }
+.today-income { display: grid; gap: 10px; color: inherit; text-decoration: none; }
+.today-income-title { display: flex; align-items: center; gap: 7px; }
+.today-income-link { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 700; font-size: .9rem; }

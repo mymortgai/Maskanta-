@@ -13,6 +13,7 @@ import { ClientMessage } from './ClientMessage'
 import { DocumentPreview } from './DocumentPreview'
 import { CaseDataSummary, CaseSectionEditor } from './CaseData'
 import { ClosingSection } from './Closing'
+import { FeeCard, FeeChip, FeeOutcome } from './Fees'
 import type { CaseSection } from '../calculations/caseSections'
 
 const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', closing: 'אישור סופי', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
@@ -56,6 +57,7 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
             <div className="case-stage case-stage-status">
               <StageChip stage={client.stage} />
               {client.handoff && <span className="stage-chip">תיק משותף</span>}
+              <FeeChip client={client} />
               <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
             </div>
           </div>
@@ -141,6 +143,7 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
 
   return (
     <div className="case-section case-overview">
+      <FeeOutcome vault={vault} client={client} />
       <section className="panel next-step" aria-labelledby="case-next-step">
         <h2 id="case-next-step"><Target size={18} aria-hidden="true" />הצעד הבא</h2>
         {client.nextStep && <p className="next-step-label">{client.nextStep}</p>}
@@ -159,11 +162,11 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
           </form>
         </details>
       </section>
+      <FeeCard key={client.fee ? 'saved' : 'new'} vault={vault} client={client} />
       {client.handoff && <details className="panel overview-disclosure">
         <summary><strong>פרטי העברת התיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
         <p>שלב בקבלה · {stageLabels[client.handoff.receivedStage]}</p>
         {client.handoff.context && <p className="handoff-context">{client.handoff.context}</p>}
-        <p>שכר טרחה מוסכם · {client.handoff.feeAgreement || 'טרם סוכם'}</p>
       </details>}
       <section className="panel case-overview-facts" aria-labelledby="case-overview-facts">
         <h2 id="case-overview-facts">נתוני העסקה</h2>

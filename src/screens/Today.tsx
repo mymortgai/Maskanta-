@@ -5,6 +5,7 @@ import type { Vault } from '../storage/useVault'
 import { attention, localDate, meetingTypes, pipeline, stageLabels, taskActionDate, taskGroup } from '../storage/crm'
 import { clientName, crmOf, Locked, StageChip } from './crmShared'
 import { TaskRow } from './Tasks'
+import { TodayIncome } from './Fees'
 
 function greeting(hour: number) {
   if (hour < 12) return 'בוקר טוב'
@@ -91,6 +92,7 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
             </li>
           ))}</ul>
       </section>}
+      <TodayIncome crm={crm} />
       {review.length > 0 && <section className="section today-section">
         <h2>מסמכים לבדיקה בתיקים סגורים</h2>
         <ul className="row-list panel">{review.map(client => (

@@ -155,6 +155,18 @@ export type RefinanceTrack = { kind: string; balance: string; rate: string; mont
 export type LogItem = { at: number; text: string }
 // `stage: 'closing'` marks the documents the bank needs for final approval.
 export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment; stage?: 'closing' | 'guarantor' }
+// The advisor's fee for a case: a shekel amount, kept apart for shared (partner) cases and own cases.
+export const feeKindLabels = { shared: 'תיק משותף', own: 'תיק שלי' } as const
+export type FeeKind = keyof typeof feeKindLabels
+export const feeStatusLabels = { expected: 'צפוי', pending: 'ממתין', received: 'התקבל', lost: 'לא התקבל' } as const
+export type FeeStatus = keyof typeof feeStatusLabels
+// `settledAt` is the day the fee was received, or marked as one that will not be paid.
+export type Fee = {
+  kind: FeeKind; partner?: string; amount?: string; condition?: string; status: FeeStatus
+  settledAt?: string; receivedAmount?: string
+}
+export const feeTask = 'לגבות שכר טרחה'
+
 export type Client = {
   id: string
   name: string
@@ -165,7 +177,9 @@ export type Client = {
   price: string
   recognizedValue?: string
   application?: Application
-  handoff?: { receivedStage: Stage; context: string; feeAgreement: string }
+  // `feeAgreement` is kept only in older data; the fee itself lives in `fee`.
+  handoff?: { receivedStage: Stage; context: string; feeAgreement?: string }
+  fee?: Fee
   // Final approval: the bank's approval in principle, and later appraisal, insurance, signing and payout.
   closing?: Closing
   nextStep: string
@@ -724,6 +738,46 @@ export function closeCase(crm: Crm, clientId: string, today = localDate(), now =
   return { ...next, tasks: next.tasks.map(task => task.clientId === clientId && !task.done && task.stage === 'approval' ? { ...task, done: true } : task) }
 }
 
+/**
+ * Saves a case's fee. A fee that was received or will not be paid closes the collection task;
+ * one received keeps its amount and day, defaulting to the agreed amount and today.
+ */
+export function saveFee(crm: Crm, clientId: string, fee: Fee | undefined, today = localDate(), now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client) return crm
+  const settled = fee?.status === 'received' || fee?.status === 'lost'
+  const kept: Fee | undefined = fee && {
+    kind: fee.kind, status: fee.status,
+    ...(fee.kind === 'shared' && fee.partner?.trim() && { partner: fee.partner.trim() }),
+    ...(fee.amount && { amount: fee.amount }),
+    ...(fee.condition?.trim() && { condition: fee.condition.trim() }),
+    ...(settled && { settledAt: fee.settledAt || today }),
+    ...(fee.status === 'received' && (fee.receivedAmount || fee.amount) && { receivedAmount: fee.receivedAmount || fee.amount }),
+  }
+  const text = !kept ? 'שכר הטרחה נמחק' : kept.status === client.fee?.status ? 'שכר הטרחה עודכן' :
+    kept.status === 'received' ? 'שכר הטרחה התקבל' : kept.status === 'lost' ? 'שכר הטרחה לא יתקבל' : `שכר טרחה · ${feeStatusLabels[kept.status]}`
+  return {
+    ...crm,
+    tasks: !kept || settled ? crm.tasks.map(task => task.clientId === clientId && !task.done && task.title === feeTask ? { ...task, done: true } : task) : crm.tasks,
+    clients: crm.clients.map(item => {
+      if (item.id !== clientId) return item
+      const next = { ...item }
+      if (kept) next.fee = kept
+      else delete next.fee
+      return logged(next, text, now)
+    }),
+  }
+}
+
+/** The answer to "did the fee arrive?" once a case closes; a fee still to come opens a task to collect it in two weeks. */
+export function settleFee(crm: Crm, clientId: string, answer: 'received' | 'pending' | 'lost', today = localDate(), now = Date.now()): Crm {
+  const fee = crm.clients.find(item => item.id === clientId)?.fee
+  if (!fee) return crm
+  const next = saveFee(crm, clientId, { ...fee, status: answer }, today, now)
+  if (answer !== 'pending' || next.tasks.some(task => task.clientId === clientId && !task.done && task.title === feeTask)) return next
+  return { ...next, tasks: [{ id: newId(), clientId, title: feeTask, due: addDays(today, 14), stage: 'closed', done: false, created: now }, ...next.tasks] }
+}
+
 /** Adds a call or an offer version to an offer's history, keeping the latest entries. */
 export function withOfferEvent(offer: Proposal, event: OfferEvent): Proposal {
   return { ...offer, history: [...offer.history ?? [], event].slice(-maxOfferEvents), updated: event.at }
@@ -910,11 +964,19 @@ function isClient(value: unknown) {
     Array.isArray(value.log) && value.log.length <= maxLog &&
     value.log.every(item => record(item) && time(item.at) && text(item.text, 500)) &&
     optional(value.handoff, item => record(item) && stages.includes(item.receivedStage as Stage) &&
-      text(item.context, 1000) && text(item.feeAgreement, 160)) &&
+      text(item.context, 1000) && optional(item.feeAgreement, note => text(note, 160))) &&
+    optional(value.fee, isFee) &&
     optional(value.closing, isClosing) &&
     optional(value.documents, items => Array.isArray(items) && items.length <= 60 && items.every(item => record(item) && id(item.id) &&
       text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time) && optional(item.file, isAttachment) &&
       optional(item.stage, stage => stage === 'closing' || stage === 'guarantor')) && unique(items))
+}
+
+function isFee(value: unknown) {
+  return record(value) && Object.hasOwn(feeKindLabels, String(value.kind)) && Object.hasOwn(feeStatusLabels, String(value.status)) &&
+    optional(value.partner, item => text(item, 80)) && optional(value.amount, caseAmount) && optional(value.condition, item => text(item, 300)) &&
+    optional(value.settledAt, date) && optional(value.receivedAmount, caseAmount) &&
+    (value.status === 'received' || value.status === 'lost' || value.settledAt === undefined)
 }
 
 function isMeeting(value: unknown) {

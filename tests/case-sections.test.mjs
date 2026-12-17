@@ -44,7 +44,7 @@ test('filled categories are complete and show their value', () => {
 test('the handoff category appears only for a shared case', () => {
   const client = blankClient('דנה')
   assert.equal(sectionsOf(client).includes('handoff'), false)
-  client.handoff = { receivedStage: 'first-meeting', context: '', feeAgreement: '' }
+  client.handoff = { receivedStage: 'first-meeting', context: '' }
   assert.equal(sectionsOf(client).includes('handoff'), true)
   assert.equal(isCaseSection('handoff'), true)
   assert.equal(isCaseSection('nothing'), false)

@@ -8,6 +8,7 @@ import { formatMoney, groupDigits } from '../calculations/display'
 import { summarizeMix } from '../calculations/mixInput'
 import { dayLabel } from './crmShared'
 import { caseAmountInput } from './ApplicationFields'
+import { FeeOutcome } from './Fees'
 
 // The bank's approval in principle: when it was given, until when, for how much, and whether the bank changed the mix.
 export function PrincipleApprovalCard({ vault, client, chosen }: { vault: Vault; client: Client; chosen?: Proposal }) {
@@ -523,6 +524,7 @@ export function ClosingSection({ vault, client, proposals }: { vault: Vault; cli
   )
   return (
     <div className="case-section">
+      <FeeOutcome vault={vault} client={client} />
       {chosen && <p className="financing-hint">ההצעה שנבחרה: <strong>{chosen.bank}</strong></p>}
       <PrincipleApprovalCard key={client.closing?.approval ? 'saved' : 'new'} vault={vault} client={client} chosen={chosen} />
       <AppraisalCard vault={vault} client={client} />

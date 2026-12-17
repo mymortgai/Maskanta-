@@ -164,7 +164,7 @@ export function App() {
 
   const [section, param, extra] = route.split('/')
   let screen: ReactNode = <Today vault={vault} />
-  if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
+  if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'} income={param === 'income'}
     stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
   else if (section === 'client' && param && extra === 'report') screen = <Report vault={vault} clientId={param} />
   else if (section === 'client' && param && extra === 'closing-report') screen = <ClosingReport vault={vault} clientId={param} />
