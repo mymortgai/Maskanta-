@@ -5,3 +5,4 @@ dist/
 
 # Packaged preview builds (publish as release assets, not in git)
 /Mashkanta-PRO*.html
+*.tsbuildinfo
