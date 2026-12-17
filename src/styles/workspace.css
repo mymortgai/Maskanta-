@@ -303,3 +303,10 @@
 .task-stage-client h3 { margin: 2px 0; font-size: .85rem; color: var(--muted); }
 .task-stage-client h3 a { color: inherit; }
 .task-stage-group .task-list { padding-inline: 0; border: 0; border-radius: 0; background: none; }
+
+.feasibility-check h2 { margin-bottom: 10px; }
+.feasibility-notes { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.feasibility-notes li { display: flex; gap: 6px; align-items: flex-start; }
+.feasibility-notes svg { flex: none; margin-top: 2px; }
+.feasibility-ok { color: var(--teal); }
+.feasibility-warn { color: #a6232d; }

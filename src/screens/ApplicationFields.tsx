@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import type { Borrower, Client } from '../storage/crm'
-import { applicationSummary } from '../calculations/clientInput'
+import { localDate, maxLoans, yearsSince, type Borrower, type Client, type ExistingLoan } from '../storage/crm'
+import { applicationSummary, assessmentMonthly, loansTotal, monthsLeft } from '../calculations/clientInput'
 import { formatMoney, groupDigits } from '../calculations/display'
 
 export const caseAmountInput = (value: string) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12)
@@ -14,6 +14,11 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
   const [identityVisible, setIdentityVisible] = useState(false)
   const payslips = borrower.payslips ?? ['', '', '']
   const additional = borrower.additionalIncome ?? []
+  const assessments = borrower.assessments ?? ['', '']
+  const loans = borrower.loans ?? []
+  const age = yearsSince(borrower.birthDate)
+  const setLoans = (next: ExistingLoan[]) => onChange({ loans: next, commitments: loansTotal(next) })
+  const today = localDate()
   const contact = [['phone', 'טלפון הלווה', 30], ['email', 'דוא״ל', 120], ['address', 'כתובת מגורים', 160],
     ['employer', 'מקום עבודה', 100], ['jobTitle', 'תפקיד', 100]] as const
   return <>
@@ -30,7 +35,12 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
           <input type="date" value={borrower.employmentStart ?? ''}
             onChange={event => onChange({ employmentStart: event.target.value || undefined })} />
         </label>
+        <label className="calc-field">תאריך לידה
+          <input type="date" max={localDate()} value={borrower.birthDate ?? ''}
+            onChange={event => onChange({ birthDate: event.target.value || undefined })} />
+        </label>
       </div>
+      {age !== undefined && <p className="financing-hint">גיל: <bdi>{age}</bdi></p>}
       <div className="calc-form application-identity">
         {canEditIdentity ? <>
           {identityVisible ? <label className="calc-field">מספר תעודת זהות
@@ -47,9 +57,31 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
     <details className="overview-disclosure application-extra">
       <summary><strong>תלושי שכר והכנסות נוספות</strong><ChevronDown size={16} aria-hidden="true" /></summary>
       <div className="calc-form">
+        {borrower.employment === 'self' && <>
+          <h3>שומות מס (עצמאי)</h3>
+          <label className="mix-check">
+            <input type="checkbox" checked={borrower.useAssessmentAverage ?? false}
+              onChange={event => onChange({ useAssessmentAverage: event.target.checked,
+                ...event.target.checked && { usePayslipAverage: false } })} />
+            שימוש בממוצע השומות כהכנסה עיקרית
+          </label>
+          <div className="mix-fields">
+            {assessments.map((value, index) => <label className="calc-field" key={index}>
+              {index === 0 ? 'הכנסה שנתית נטו, שומה אחרונה (₪)' : 'הכנסה שנתית נטו, שומה קודמת (₪)'}
+              <input inputMode="numeric" value={groupDigits(value)} onChange={event => onChange({
+                assessments: assessments.map((entry, position) => position === index ? caseAmountInput(event.target.value) : entry),
+              })} />
+            </label>)}
+          </div>
+          {assessmentMonthly(borrower) !== undefined && <p className="financing-hint">
+            ממוצע חודשי לפי השומות: <bdi>{formatMoney(Math.round(assessmentMonthly(borrower) ?? 0), 0)}</bdi>
+          </p>}
+          <h3>תלושי שכר</h3>
+        </>}
         <label className="mix-check">
           <input type="checkbox" checked={borrower.usePayslipAverage ?? false}
-            onChange={event => onChange({ usePayslipAverage: event.target.checked })} />
+            onChange={event => onChange({ usePayslipAverage: event.target.checked,
+              ...event.target.checked && { useAssessmentAverage: false } })} />
           שימוש בממוצע של שלושה תלושים כהכנסה עיקרית
         </label>
         <div className="mix-fields">
@@ -78,6 +110,34 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
         </div>)}
         {additional.length < 10 && <button type="button" className="pill secondary-action"
           onClick={() => onChange({ additionalIncome: [...additional, { source: '', amount: '' }] })}>הוספת הכנסה</button>}
+      </div>
+    </details>
+    <details className="overview-disclosure application-extra">
+      <summary><strong>הלוואות קיימות</strong>{loans.length > 0 && <small> ({loans.length})</small>}<ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="calc-form">
+        <p className="financing-hint">כשמפרטים הלוואות, סך ההתחייבויות לחודש מחושב מהן.</p>
+        {loans.map((loan, index) => {
+          const left = monthsLeft(loan.ends, today)
+          const change = (patch: Partial<ExistingLoan>) => setLoans(loans.map((entry, position) => position === index ? { ...entry, ...patch } : entry))
+          return <div className="calc-form application-income" key={index}>
+            <div className="mix-fields">
+              <label className="calc-field">סוג ההלוואה {index + 1}
+                <input maxLength={60} value={loan.kind} placeholder="למשל: הלוואת רכב" onChange={event => change({ kind: event.target.value })} />
+              </label>
+              <label className="calc-field">החזר חודשי (₪)
+                <input inputMode="numeric" value={groupDigits(loan.monthly)} onChange={event => change({ monthly: caseAmountInput(event.target.value) })} />
+              </label>
+              <label className="calc-field">מועד סיום
+                <input type="date" value={loan.ends ?? ''} onChange={event => change({ ends: event.target.value || undefined })} />
+              </label>
+            </div>
+            {left !== undefined && <p className="financing-hint">{left < 0 ? 'ההלוואה הסתיימה' : `מסתיימת בעוד ${left} חודשים`}</p>}
+            <button type="button" className="pill secondary-action"
+              onClick={() => setLoans(loans.filter((_, position) => position !== index))}>הסרת הלוואה</button>
+          </div>
+        })}
+        {loans.length < maxLoans && <button type="button" className="pill secondary-action"
+          onClick={() => setLoans([...loans, { kind: '', monthly: '' }])}>הוספת הלוואה</button>}
       </div>
     </details>
   </>

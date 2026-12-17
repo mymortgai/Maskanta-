@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, Eye, Printer } from 'lucide-react'
-import { applicationSummary, borrowerIncome } from '../calculations/clientInput'
+import { applicationSummary, borrowerIncome, primaryIncomeSource } from '../calculations/clientInput'
+import { dealTypes } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
 import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
 import type { Vault } from '../storage/useVault'
@@ -116,6 +117,7 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
   const summary = applicationSummary(client)
   const deal = availableFacts([
     ['מטרת ההלוואה', application?.purpose],
+    ['סוג הנכס', application?.propertyType && dealTypes[application.propertyType]],
     ['סוג עסקה', application?.dealType],
     ['מיקום הנכס', application?.propertyLocation],
     ['מחיר החוזה', savedCash(client.price)],
@@ -145,6 +147,11 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
   })
   const otherIncome = client.borrowers.flatMap((borrower, index) =>
     (borrower.additionalIncome ?? []).filter(item => item.source.trim() || item.amount.trim()).map(item => ({
+      borrower: borrower.name || `לווה ${index + 1}`, ...item,
+    })))
+
+  const loans = client.borrowers.flatMap((borrower, index) =>
+    (borrower.loans ?? []).filter(item => item.kind.trim() || item.monthly).map(item => ({
       borrower: borrower.name || `לווה ${index + 1}`, ...item,
     })))
 
@@ -181,16 +188,32 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
                   ...availableFacts([
                     ['טלפון', borrower.phone], ['דוא״ל', borrower.email], ['כתובת מגורים', borrower.address],
                     ['תעסוקה', employmentLabels[borrower.employment]], ['מקום עבודה', borrower.employer], ['תפקיד', borrower.jobTitle],
+                    ['תאריך לידה', borrower.birthDate && dayLabel(borrower.birthDate, { dateStyle: 'long' })],
                     ['תחילת עבודה', borrower.employmentStart && dayLabel(borrower.employmentStart, { dateStyle: 'long' })],
                     ...((borrower.payslips ?? []).map((amount, position): Fact => [`תלוש ${position + 1} נטו`, savedCash(amount)])),
-                    ['מקור ההכנסה העיקרית', borrower.usePayslipAverage ? 'ממוצע של שלושה תלושים' : borrower.income ? 'הכנסה שהוזנה' : undefined],
-                    ['הכנסה ידנית לחודש', borrower.usePayslipAverage ? undefined : savedCash(borrower.income)],
+                    ...(borrower.employment === 'self' ? (borrower.assessments ?? []).map((amount, position): Fact =>
+                      [position === 0 ? 'הכנסה שנתית נטו, שומה אחרונה' : 'הכנסה שנתית נטו, שומה קודמת', savedCash(amount)]) : []),
+                    ['מקור ההכנסה העיקרית', {
+                      assessments: 'ממוצע שומות המס', payslips: 'ממוצע של שלושה תלושים',
+                      manual: borrower.income ? 'הכנסה שהוזנה' : undefined,
+                    }[primaryIncomeSource(borrower)]],
+                    ['הכנסה ידנית לחודש', primaryIncomeSource(borrower) === 'manual' ? savedCash(borrower.income) : undefined],
                     ['סך הכנסה נטו לחודש כולל הכנסות נוספות', cash(borrowerIncome(borrower))],
                     ['התחייבויות לחודש', savedCash(borrower.commitments)],
                   ]),
                 ]} />
               </section>)}
             </div>
+            {loans.length > 0 && <section className="application-report-table">
+              <h3>הלוואות קיימות</h3>
+              <table className="report-table">
+                <thead><tr><th scope="col">לווה</th><th scope="col">סוג</th><th scope="col">החזר חודשי</th><th scope="col">מועד סיום</th></tr></thead>
+                <tbody>{loans.map((item, index) => <tr key={index}>
+                  <td>{item.borrower}</td><td>{item.kind || '—'}</td><td><bdi>{savedCash(item.monthly) ?? '—'}</bdi></td>
+                  <td><bdi>{item.ends ? dayLabel(item.ends, { dateStyle: 'medium' }) : '—'}</bdi></td>
+                </tr>)}</tbody>
+              </table>
+            </section>}
             {otherIncome.length > 0 && <section className="application-report-table">
               <h3>הכנסות נוספות</h3>
               <table className="report-table">

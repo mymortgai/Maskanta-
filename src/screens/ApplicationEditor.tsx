@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { ChevronDown, House, Plus } from 'lucide-react'
 import {
   employmentLabels, localDate, maritalStatusLabels, maxBorrowers, newId, serviceTypeLabels, yearsSince,
-  type Application, type Borrower, type Client, type Employment,
+  creditHistoryLabels, type Application, type Borrower, type Client, type Employment,
 } from '../storage/crm'
 import { ApplicationTotals, BorrowerApplicationFields, caseAmountInput } from './ApplicationFields'
+import { primaryIncomeSource } from '../calculations/clientInput'
+import { dealTypes, type DealType } from '../storage/preferences'
 
 const emptyBorrower: Borrower = { name: '', income: '', employment: 'salaried', commitments: '' }
 
@@ -42,6 +44,36 @@ export function ApplicationEditor({ form, canEditIdentity, onChange: set }: {
           </div>
         </div>
       </section>
+      <section className="panel calc-form" aria-labelledby="case-feasibility-fields">
+        <h3 id="case-feasibility-fields">לבדיקת היתכנות</h3>
+        <div className="mix-fields">
+          <label className="calc-field">סוג הנכס
+            <select value={application.propertyType ?? ''} onChange={event => setApplication({
+              propertyType: (event.target.value || undefined) as DealType | undefined,
+            })}>
+              <option value="">בחירה</option>
+              {(Object.keys(dealTypes) as DealType[]).map(key => <option key={key} value={key}>{dealTypes[key]}</option>)}
+            </select>
+          </label>
+          <label className="calc-field">הון עצמי זמין (₪)
+            <input value={grouped(application.equity ?? '')} inputMode="numeric"
+              onChange={event => setApplication({ equity: amount(event.target.value) })} />
+          </label>
+          <label className="calc-field">היסטוריית אשראי
+            <select value={application.creditHistory ?? ''} onChange={event => setApplication({
+              creditHistory: (event.target.value || undefined) as Application['creditHistory'],
+            })}>
+              <option value="">בחירה</option>
+              {Object.entries(creditHistoryLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        {application.creditHistory === 'issues' && <label className="calc-field">פירוט בעיות האשראי
+          <textarea rows={2} maxLength={500} value={application.creditNotes ?? ''}
+            onChange={event => setApplication({ creditNotes: event.target.value })} />
+        </label>}
+        <p className="financing-hint">תאריך לידה, הלוואות קיימות ושומות מס נמצאים בפרטי כל לווה.</p>
+      </section>
       <details className="panel overview-disclosure">
         <summary><strong>מטרת ההלוואה ופרטי הנכס</strong><ChevronDown size={16} aria-hidden="true" /></summary>
         <div className="mix-fields">
@@ -51,10 +83,6 @@ export function ApplicationEditor({ form, canEditIdentity, onChange: set }: {
               <input value={application[key] ?? ''} maxLength={maxLength}
                 onChange={event => setApplication({ [key]: event.target.value })} />
             </label>)}
-          <label className="calc-field">הון עצמי זמין (₪)
-            <input value={grouped(application.equity ?? '')} inputMode="numeric"
-              onChange={event => setApplication({ equity: amount(event.target.value) })} />
-          </label>
         </div>
       </details>
       {form.borrowers.map((borrower, index) => (
@@ -67,8 +95,8 @@ export function ApplicationEditor({ form, canEditIdentity, onChange: set }: {
                 {(Object.keys(employmentLabels) as Employment[]).map(item => <option key={item} value={item}>{employmentLabels[item]}</option>)}
               </select>
             </label>
-            <label className="calc-field">הכנסה נטו לחודש (₪)<input inputMode="numeric" disabled={borrower.usePayslipAverage} value={grouped(borrower.income)} onChange={event => setBorrower(index, { income: amount(event.target.value) })} /></label>
-            <label className="calc-field">התחייבויות לחודש (₪)<input inputMode="numeric" value={grouped(borrower.commitments)} onChange={event => setBorrower(index, { commitments: amount(event.target.value) })} /></label>
+            <label className="calc-field">הכנסה נטו לחודש (₪)<input inputMode="numeric" disabled={primaryIncomeSource(borrower) !== 'manual'} value={grouped(borrower.income)} onChange={event => setBorrower(index, { income: amount(event.target.value) })} /></label>
+            <label className="calc-field">התחייבויות לחודש (₪)<input inputMode="numeric" disabled={Boolean(borrower.loans?.length)} value={grouped(borrower.commitments)} onChange={event => setBorrower(index, { commitments: amount(event.target.value) })} /></label>
           </div>
           <BorrowerApplicationFields borrower={borrower} canEditIdentity={canEditIdentity}
             onChange={change => setBorrower(index, change)} />

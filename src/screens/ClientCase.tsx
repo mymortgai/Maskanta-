@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { FeasibilityCheck } from './FeasibilityCheck'
 import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Target, Trash2, UserRound } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
@@ -233,6 +234,7 @@ function Details({ vault, client }: { vault: Vault; client: Client }) {
         <h3>פרטי קשר</h3>
         <p>{client.name}{client.phone && <> · <bdi>{client.phone}</bdi></>}</p>
       </section>
+      <FeasibilityCheck client={client} target={vault.data?.preferences?.target} />
       <div className="application-read-content">
         <ApplicationReportContent client={client} />
       </div>
@@ -295,6 +297,7 @@ function EditDetails({ vault, client, onDone }: { vault: Vault; client: Client; 
         </label>
       </section>}
       <ApplicationEditor form={form} canEditIdentity={vault.documentAccess} onChange={set} />
+      <FeasibilityCheck client={form} target={vault.data?.preferences?.target} />
       {problem && <p role="alert" className="form-error">{problem}</p>}
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
       <div className="entry-actions case-edit-actions">

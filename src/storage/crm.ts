@@ -1,4 +1,4 @@
-import { validDate } from './preferences.ts'
+import { dealTypes, validDate, type DealType } from './preferences.ts'
 import type { DraftTrack } from '../types.ts'
 
 // Client cases, meetings and tasks. Borrowers' ID numbers and client documents are stored,
@@ -34,6 +34,8 @@ export function yearsSince(date: string | undefined, today = localDate()) {
 }
 
 export const maritalStatusLabels = { single: 'רווק/ה', married: 'נשוי/אה', partners: 'ידועים בציבור', divorced: 'גרוש/ה', widowed: 'אלמן/ה', separated: 'פרוד/ה' } as const
+export const creditHistoryLabels = { clean: 'תקינה', issues: 'היו בעיות' } as const
+export const maxLoans = 10
 export const serviceTypeLabels = { military: 'שירות חובה', civilian: 'שירות לאומי / אזרחי', none: 'ללא שירות' } as const
 
 export type Borrower = {
@@ -54,7 +56,14 @@ export type Borrower = {
   payslips?: string[]
   usePayslipAverage?: boolean
   additionalIncome?: { source: string; amount: string }[]
+  birthDate?: string
+  // Existing loans; when listed, their monthly payments make up `commitments`.
+  loans?: ExistingLoan[]
+  // A self-employed borrower's annual net income from the last two tax assessments.
+  assessments?: string[]
+  useAssessmentAverage?: boolean
 }
+export type ExistingLoan = { kind: string; monthly: string; ends?: string }
 export type Application = {
   purpose?: string
   dealType?: string
@@ -64,6 +73,9 @@ export type Application = {
   marriageDate?: string
   childrenUnder21?: string
   eligibilityNotes?: string
+  propertyType?: DealType
+  creditHistory?: keyof typeof creditHistoryLabels
+  creditNotes?: string
 }
 export type LogItem = { at: number; text: string }
 export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment }
@@ -390,7 +402,12 @@ function isBorrower(value: unknown) {
     optional(value.payslips, items => Array.isArray(items) && items.length === 3 && items.every(caseAmount)) &&
     optional(value.usePayslipAverage, entry => typeof entry === 'boolean') &&
     optional(value.additionalIncome, items => Array.isArray(items) && items.length <= 10 &&
-      items.every(item => record(item) && text(item.source, 100) && caseAmount(item.amount)))
+      items.every(item => record(item) && text(item.source, 100) && caseAmount(item.amount))) &&
+    optional(value.birthDate, date) &&
+    optional(value.loans, items => Array.isArray(items) && items.length <= maxLoans &&
+      items.every(item => record(item) && text(item.kind, 60) && caseAmount(item.monthly) && optional(item.ends, date))) &&
+    optional(value.assessments, items => Array.isArray(items) && items.length === 2 && items.every(caseAmount)) &&
+    optional(value.useAssessmentAverage, entry => typeof entry === 'boolean')
 }
 
 function isApplication(value: unknown) {
@@ -400,7 +417,10 @@ function isApplication(value: unknown) {
     optional(value.maritalStatus, entry => typeof entry === 'string' && Object.hasOwn(maritalStatusLabels, entry)) &&
     optional(value.marriageDate, date) &&
     optional(value.childrenUnder21, entry => typeof entry === 'string' && /^\d{0,2}$/.test(entry)) &&
-    optional(value.eligibilityNotes, entry => text(entry, 500))
+    optional(value.eligibilityNotes, entry => text(entry, 500)) &&
+    optional(value.propertyType, entry => typeof entry === 'string' && Object.hasOwn(dealTypes, entry)) &&
+    optional(value.creditHistory, entry => typeof entry === 'string' && Object.hasOwn(creditHistoryLabels, entry)) &&
+    optional(value.creditNotes, entry => text(entry, 500))
 }
 
 function isClient(value: unknown) {
