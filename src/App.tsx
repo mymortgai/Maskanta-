@@ -193,8 +193,8 @@ export function App() {
       <header className="topbar">
         <div className="frame header-inner">
           <a className="brand" href="#home">
-            <img className="brand-icon" src="./icon-192.png" alt="" width={44} height={44} />
-            <span className="brand-name">בנימין<small>יועץ משכנתאות ופיננסי</small></span>
+            <img className="brand-icon" src="./brand-mark.png" alt="" width={46} height={44} />
+            <span className="brand-name">בנימין אמבאו<small>הבית למשכנתאות ופיננסים</small></span>
           </a>
           <div className="header-actions">
             {vault.data && <button className="icon-button" onClick={vault.lock} aria-label="נעילת הנתונים"><LockKeyholeOpen size={21} /></button>}

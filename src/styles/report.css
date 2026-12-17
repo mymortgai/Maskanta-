@@ -8,6 +8,7 @@
 .report-kind { color: #0b6b58; font-weight: 700; }
 .report-advisor { display: grid; justify-items: end; gap: 2px; text-align: end; font-size: .84rem; }
 .report-advisor img { max-width: 96px; max-height: 56px; object-fit: contain; margin-bottom: 4px; }
+.report-advisor img.report-brand-logo { max-width: 130px; max-height: 112px; }
 .report-sheet h3 { font-size: 1rem; margin-bottom: 8px; color: #12202f; }
 .report-facts { margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
 .report-facts div { padding: 8px 10px; border-radius: 10px; background: #f1f6f9; }
@@ -51,7 +52,7 @@
 }
 .application-report-brand img { flex: none; }
 .application-signature strong { font-size: .98rem; }
-.application-report-brand img { width: 48px; height: auto; border-radius: 4px; }
+.application-report-brand img { width: 120px; height: auto; }
 .application-report h3 { margin: 0 0 7px; padding-bottom: 4px; border-bottom: 2px solid #18877b; }
 .application-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); margin: 0; gap: 6px; }
 .application-metrics > div { padding: 9px; border-inline-start: 2px solid #18877b; background: #f3f7fa; }
@@ -94,7 +95,7 @@
   .application-print-page > :is(thead, tbody) > tr > td { padding: 0; vertical-align: top; }
   .application-print-page > thead { display: table-header-group; break-inside: avoid; }
   .application-print-page .application-report-brand { margin-bottom: 5mm; }
-  .application-print-page .application-report-brand img { width: 17mm; }
+  .application-print-page .application-report-brand img { width: 34mm; }
   .application-print-continuation { break-before: page; }
   .application-report > .application-print-page > tbody > tr { break-inside: auto; }
   .application-print-contact { display: flex; flex-wrap: wrap; gap: 4px 12px; }

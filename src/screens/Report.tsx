@@ -65,7 +65,7 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
             <p>{today}</p>
           </div>
           <div className="report-advisor">
-            {profile?.logo && <img src={profile.logo} alt="" />}
+            <img className={profile?.logo ? undefined : 'report-brand-logo'} src={profile?.logo || './logo.png'} alt="" />
             {profile?.name && <strong>{profile.name}</strong>}
             {profile?.phone && <bdi>{profile.phone}</bdi>}
             {profile?.email && <bdi>{profile.email}</bdi>}

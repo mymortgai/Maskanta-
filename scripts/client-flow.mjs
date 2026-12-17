@@ -82,7 +82,7 @@ try {
   await link('תצוגה מקדימה').click()
   await page.waitForURL(/\/application-report-preview$/)
   const application = page.getByRole('article', { name: 'סיכום הבקשה להדפסה' })
-  await application.getByAltText('בנימין, יועץ משכנתאות ופיננסי').filter({ visible: true }).waitFor()
+  await application.getByAltText('בנימין אמבאו, הבית למשכנתאות ופיננסים').filter({ visible: true }).waitFor()
   await application.locator('.application-signature:visible').getByText('בנימין אמבאו', { exact: true }).waitFor()
   await application.getByText('78.95%', { exact: true }).waitFor()
   assert.equal(await application.getByText('000000018', { exact: true }).isVisible(), false)

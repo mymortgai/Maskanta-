@@ -61,7 +61,7 @@ small, .intro, .panel p { color: var(--muted); }
 .brand-name { display: grid; gap: 3px; line-height: 1.15; }
 .brand-name small { font-size: .72rem; font-weight: 700; }
 .brand-icon, .icon-tile, .hero-icon { display: grid; place-items: center; flex: none; }
-.brand-icon { width: 44px; height: 44px; border-radius: 11px; }
+.brand-icon { width: 46px; height: 44px; object-fit: contain; }
 .icon-button {
   width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line);
   border-radius: 13px; background: #fff; color: #40556d;

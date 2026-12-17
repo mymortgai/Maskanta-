@@ -15,7 +15,7 @@ export function LockScreen({ vault, update }: { vault: Vault; update?: () => voi
     <main className="lock-screen">
       <div className="lock-screen-content">
         <div className="brand lock-brand">
-          <img src="./binyamin-logo.png" alt="בנימין, יועץ משכנתאות ופיננסי" width={280} height={364} />
+          <img src="./logo.png" alt="בנימין אמבאו, הבית למשכנתאות ופיננסים" width={640} height={545} />
         </div>
         {update && <div className="update-bar" role="status">
           <span>גרסה חדשה זמינה.</span>
