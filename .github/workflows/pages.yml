@@ -1,11 +1,15 @@
 name: Deploy web app
 
-# Publishes the installable web app (dist) to GitHub Pages on every push to the production branch.
+# Publishes the installable web app (dist) to GitHub Pages on every push to the production branch,
+# and once a day with a fresh Bank of Israel rate in dist/api/bank-rate.
 # Requires a public repository, Settings → Pages → Source: GitHub Actions, and the production branch
 # allowed under Settings → Environments → github-pages → Deployment branches.
 on:
   push:
     branches: [ccr-6e23b343-hm2zdj]
+  # Daily at 06:17 Israel time (03:17 UTC) to refresh the Bank of Israel rate.
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,6 +29,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ccr-6e23b343-hm2zdj
       - uses: actions/setup-node@v4
         with:
           node-version: 22.18
@@ -32,6 +38,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: node scripts/pages-bank-rate.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

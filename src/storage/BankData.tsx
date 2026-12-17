@@ -24,11 +24,14 @@ function limitsFor(directive: Directive): Limits | undefined {
 
 const checkInterval = 15 * 60 * 1000
 
-type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'changed'
+type CheckState = 'bundled' | 'checking' | 'checked' | 'cached' | 'saved' | 'changed'
 type BankData = Snapshot & { limits?: Limits; state: CheckState; refresh: () => void }
 const BankContext = createContext<BankData>({ ...bundled, limits: limitsFor(bundled.directive), state: 'bundled', refresh: () => {} })
 
 const webRateKey = 'mashkanta.official-bank-rate'
+
+/** The site has no rate of its own to offer (GitHub Pages before its first daily rate). */
+class NoRateSource extends Error {}
 
 function readWebRate(): Rate | undefined {
   try {
@@ -46,6 +49,10 @@ async function fetchWebRate(): Promise<Rate> {
     const response = await fetch(new URL('./api/bank-rate', location.href), {
       credentials: 'omit', signal: controller.signal, referrerPolicy: 'no-referrer',
     })
+    // Static hosts answer a missing file with 404, or with the app page itself.
+    if (response.status === 404 || response.headers.get('content-type')?.includes('text/html')) {
+      throw new NoRateSource('No official rate on this site')
+    }
     if (!response.ok) throw new Error('Official rate unavailable')
     const rate: unknown = await response.json()
     if (!isBankRate(rate)) throw new Error('Invalid official rate')
@@ -82,8 +89,8 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
       setSnapshot(next)
       try { localStorage.setItem(webRateKey, JSON.stringify(rate)) } catch { /* use the in-memory rate */ }
       setState('checked')
-    } catch {
-      setState('cached')
+    } catch (problem) {
+      setState(problem instanceof NoRateSource ? 'saved' : 'cached')
     } finally {
       running.current = false
     }

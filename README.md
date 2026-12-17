@@ -16,7 +16,7 @@
 
 ### פרסום (Hosting)
 
-**כתובת ראשית: GitHub Pages** – `https://mymortgai.github.io/Maskanta-/`. כל דחיפה לענף `ccr-6e23b343-hm2zdj` מפרסמת אותה דרך `.github/workflows/pages.yml`. הכתובת של Cloudflare (`maskanta.benny-ambaw1955.workers.dev`) ממשיכה לעבוד, אבל חלק מספקי הסלולר חוסמים כתובות `workers.dev`. מדיניות האבטחה (CSP) נכתבת גם כתגית meta בעמוד, כי GitHub Pages לא שולח כותרות. נתוני הריבית העדכניים מגיעים רק מהכתובת של Cloudflare; ב־GitHub Pages מוצג הערך הרשמי שנכלל בגרסה.
+**כתובת ראשית: GitHub Pages** – `https://mymortgai.github.io/Maskanta-/`. כל דחיפה לענף `ccr-6e23b343-hm2zdj` מפרסמת אותה דרך `.github/workflows/pages.yml`. הכתובת של Cloudflare (`maskanta.benny-ambaw1955.workers.dev`) ממשיכה לעבוד, אבל חלק מספקי הסלולר חוסמים כתובות `workers.dev`. מדיניות האבטחה (CSP) נכתבת גם כתגית meta בעמוד, כי GitHub Pages לא שולח כותרות. ב־GitHub Pages אין שרת, ולכן בזמן הפרסום `scripts/pages-bank-rate.mjs` קורא את הריבית מהנתיב של Cloudflare וכותב אותה לקובץ `api/bank-rate`. הפרסום רץ גם פעם ביום כדי לרענן את הריבית (ריצה מתוזמנת של GitHub פועלת רק מענף ברירת המחדל של המאגר). שם המטמון של האפליקציה נגזר מתוכן הקבצים, ולכן פרסום שמרענן רק את הריבית לא מציג הודעת "גרסה חדשה".
 
 
 האפליקציה מתפרסמת ב־**Cloudflare Pages**, והמאגר נשאר פרטי. הגדרה חד־פעמית:
@@ -30,7 +30,7 @@
    - Build output directory: `dist`
 4. **Save and Deploy.** בסיום מתקבלת כתובת בסגנון `https://<שם>.pages.dev`.
 
-כש־Cloudflare מציע הגדרה כ־**Worker** (Build command: `npm run build`, Deploy command: `npx wrangler deploy`), הקובץ `wrangler.jsonc` מגיש את `dist` ומפעיל את נתיב `/api/bank-rate` לקריאת ריבית ציבורית מבנק ישראל. ב־Cloudflare Pages אותו נתיב מופעל מתיקיית `functions`. כל דחיפה לענף שהוגדר כ־Production branch (בהגדרות **Settings → Builds**) מפרסמת גרסה חדשה, וכל ענף אחר מקבל כתובת תצוגה נפרדת. אם מופיעה שגיאה על קריאת פרטי הארגון ב־GitHub, מאשרים לאפליקציית Cloudflare Workers and Pages גישה לארגון (Settings → GitHub Apps) ומחברים את המאגר מחדש. גרסת Node נקבעת ב־`.node-version`, וכותרות האבטחה (CSP, חסימת הטמעה במסגרת) ב־`public/_headers`. נתוני הלקוחות לא נמצאים בשרת, רק קוד האפליקציה. באחסון סטטי בלבד, בלי הנתיב הזה, יוצג הערך הרשמי האחרון שנכלל בגרסה או שנשמר במכשיר. `.github/workflows/pages.yml` מיועד ל־GitHub Pages, למקרה שהמאגר יהפוך ציבורי.
+כש־Cloudflare מציע הגדרה כ־**Worker** (Build command: `npm run build`, Deploy command: `npx wrangler deploy`), הקובץ `wrangler.jsonc` מגיש את `dist` ומפעיל את נתיב `/api/bank-rate` לקריאת ריבית ציבורית מבנק ישראל. ב־Cloudflare Pages אותו נתיב מופעל מתיקיית `functions`. כל דחיפה לענף שהוגדר כ־Production branch (בהגדרות **Settings → Builds**) מפרסמת גרסה חדשה, וכל ענף אחר מקבל כתובת תצוגה נפרדת. אם מופיעה שגיאה על קריאת פרטי הארגון ב־GitHub, מאשרים לאפליקציית Cloudflare Workers and Pages גישה לארגון (Settings → GitHub Apps) ומחברים את המאגר מחדש. גרסת Node נקבעת ב־`.node-version`, וכותרות האבטחה (CSP, חסימת הטמעה במסגרת) ב־`public/_headers`. נתוני הלקוחות לא נמצאים בשרת, רק קוד האפליקציה. באחסון סטטי בלבד, בלי הנתיב הזה, יוצג הערך הרשמי האחרון שנכלל בגרסה או שנשמר במכשיר.
 
 ב־Cloudflare Workers Builds, הפקודה `npm run build` מריצה לינט ובדיקות יחידה לפני הבנייה. כישלון באחת הבדיקות עוצר את הפרסום. בדיקות הדפדפן (כולל כספת המסמכים) רצות ב־GitHub Actions, ולכן יש לוודא שהן עברו בענף הבדיקה לפני שמקדמים שינוי לענף הפרסום.
 

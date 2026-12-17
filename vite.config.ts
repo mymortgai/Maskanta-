@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 
 // Writes dist/sw.js with app assets precached, so the installed app opens offline.
-// The cache name changes with each build, which lets the app offer the new version.
+// The cache name follows the content of the app's files, so only a real change offers a new version
+// (a rebuild that only refreshes data such as the bank rate does not).
 function serviceWorker(): Plugin {
   let outDir = 'dist'
   return {
@@ -29,7 +31,9 @@ function serviceWorker(): Plugin {
         else if (!/^(?:worker\.min-|tesseract-core-lstm\.wasm-|heb\.traineddata\.gz$)/.test(name) && !/\.(map|html)$/.test(name) && name !== 'sw.js' && name !== 'LICENSE' && !name.startsWith('_')) files.push(relative(outDir, path).replaceAll('\\', '/'))
       })
       walk(outDir)
-      const version = `mashkanta-${Date.now().toString(36)}`
+      const hash = createHash('sha256')
+      for (const file of ['index.html', ...files.sort()]) hash.update(file).update(readFileSync(join(outDir, file)))
+      const version = `mashkanta-${hash.digest('hex').slice(0, 16)}`
       writeFileSync(join(outDir, 'sw.js'), `const cache = ${JSON.stringify(version)}
 const files = ${JSON.stringify(['./', ...files.map(file => './' + file)])}
 // Each file is cached on its own: one failed download must not block the whole update.
