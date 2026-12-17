@@ -132,7 +132,10 @@ export const insuranceTask = 'ביטוח חיים וביטוח מבנה'
 export type Signing = { date?: string; time?: string; place?: string; bring?: string[]; meetingId?: string }
 export const maxBringItems = 15
 export const signingTask = 'לתאם חתימות'
-export type Closing = { approval?: PrincipleApproval; appraisal?: Appraisal; insurance?: Insurance; signing?: Signing }
+/** The loan paid out to the seller: one tranche, or several following the purchase payments. */
+export type Tranche = { date?: string; amount: string; done?: boolean }
+export const trancheTask = 'העברת פעימה'
+export type Closing = { approval?: PrincipleApproval; appraisal?: Appraisal; insurance?: Insurance; signing?: Signing; payout?: Tranche[] }
 export const approvalReminder = 'תוקף האישור העקרוני מסתיים'
 
 export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
@@ -497,6 +500,41 @@ export function saveSigning(crm: Crm, clientId: string, signing: Signing, now = 
   }
 }
 
+/** Loan tranches by the payments to the seller: the equity pays the first payments and the loan the last ones. */
+export function payoutFromSchedule(payments: SellerPayment[], loan: number): Tranche[] {
+  let left = loan
+  const tranches: Tranche[] = []
+  for (const payment of [...payments].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')).reverse()) {
+    if (left <= 0) break
+    const part = Math.min(Number(payment.amount) || 0, left)
+    if (part > 0) tranches.unshift({ date: payment.date, amount: String(part) })
+    left -= part
+  }
+  return tranches
+}
+
+// Records the payout and keeps one reminder per tranche still to pay, two days ahead.
+export function savePayout(crm: Crm, clientId: string, tranches: Tranche[], today = localDate(), now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client) return crm
+  const kept = tranches.filter(item => item.amount || item.date).slice(0, maxPayments)
+    .map(item => ({ amount: item.amount, ...item.date && { date: item.date }, ...item.done && { done: true } }))
+  const several = kept.length > 1
+  const reminders: Task[] = kept.flatMap((item, index) => item.done || !item.date ? [] : [{
+    id: newId(), clientId, title: `${trancheTask}${several ? ` ${index + 1}` : ''} · ${Number(item.amount || 0).toLocaleString('en-US')} ₪`,
+    due: addDays(item.date, -2) < today ? today : addDays(item.date, -2), done: false, created: now, stage: 'approval' as const,
+  }])
+  const tasks = [...reminders, ...crm.tasks.filter(task => !(task.clientId === clientId && !task.done && task.title.startsWith(trancheTask)))]
+  const paid = kept.length > 0 && kept.every(item => item.done)
+  const wasPaid = Boolean(client.closing?.payout?.length && client.closing.payout.every(item => item.done))
+  return {
+    ...crm, tasks,
+    clients: crm.clients.map(item => item.id !== clientId ? item : logged({
+      ...item, closing: { ...item.closing, payout: kept.length ? kept : undefined },
+    }, paid && !wasPaid ? 'ההלוואה הועברה במלואה' : 'פרטי העברת הכסף עודכנו', now)),
+  }
+}
+
 /** The message to the client before the signing: when, where and what to bring. */
 export function signingMessage(client: Client, signing: Signing, bank?: string) {
   const day = signing.date ? new Date(signing.date + 'T12:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric' }) : ''
@@ -724,7 +762,9 @@ function isClosing(value: unknown) {
     optional(value.signing, item => record(item) && optional(item.date, date) &&
       optional(item.time, clock => typeof clock === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) &&
       optional(item.place, place => text(place, 160)) && optional(item.meetingId, id) &&
-      optional(item.bring, list => Array.isArray(list) && list.length <= maxBringItems && list.every(entry => text(entry, 120) && Boolean(entry.trim()))))
+      optional(item.bring, list => Array.isArray(list) && list.length <= maxBringItems && list.every(entry => text(entry, 120) && Boolean(entry.trim())))) &&
+    optional(value.payout, items => Array.isArray(items) && items.length >= 1 && items.length <= maxPayments &&
+      items.every(item => record(item) && caseAmount(item.amount) && optional(item.date, date) && optional(item.done, flag => typeof flag === 'boolean')))
 }
 
 function isPolicy(value: unknown) {

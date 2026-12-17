@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarClock, CircleAlert, Copy, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
+import { Banknote, CalendarClock, CircleAlert, Copy, Plus, Trash2, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
+import { maxPayments, payoutFromSchedule, savePayout, type Tranche, saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
 import { useBankData } from '../storage/BankData'
-import { appraisalCheck, approvalCheck, insuranceCheck } from '../calculations/closing'
+import { appraisalCheck, approvalCheck, insuranceCheck, payoutCheck } from '../calculations/closing'
 import { formatMoney, groupDigits } from '../calculations/display'
 import { summarizeMix } from '../calculations/mixInput'
 import { dayLabel } from './crmShared'
@@ -390,6 +390,84 @@ export function SigningCard({ vault, client, chosen }: { vault: Vault; client: C
       </> : <>
         <p className="quiet-text">קובעים מועד ומקום לחתימה בבנק, ושולחים ללקוח מה להביא.</p>
         <button type="button" className="calculate-button" onClick={open}>קביעת חתימות</button>
+      </>}
+    </section>
+  )
+}
+
+// Paying the loan out to the seller: one tranche or several by the purchase payments, each marked once transferred.
+export function PayoutCard({ vault, client }: { vault: Vault; client: Client }) {
+  const tranches = client.closing?.payout
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<Tranche[]>([])
+  const check = payoutCheck(client, tranches)
+  const draft = payoutCheck(client, form)
+  const schedule = client.application?.submission?.payments ?? []
+  const target = check.target
+  const change = (index: number, patch: Partial<Tranche>) => setForm(items => items.map((item, position) => position === index ? { ...item, ...patch } : item))
+
+  function open() {
+    setForm(tranches ?? [{ amount: target !== undefined ? String(target) : '', date: client.closing?.signing?.date }])
+    setEditing(true)
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (await vault.crm(crm => savePayout(crm, client.id, form))) setEditing(false)
+  }
+
+  if (editing) return (
+    <form className="panel calc-form closing-card" onSubmit={save} aria-labelledby="payout">
+      <h2 id="payout"><Banknote size={18} aria-hidden="true" />העברת הכסף</h2>
+      {schedule.length > 0 && target !== undefined && <button type="button" className="pill secondary-action"
+        onClick={() => setForm(payoutFromSchedule(schedule, target))}>חלוקה לפי לוח התשלומים למוכר</button>}
+      {form.map((item, index) => <fieldset className="calc-field-group" key={index}>
+        <legend>{form.length > 1 ? `פעימה ${index + 1}` : 'ביצוע ההלוואה'}</legend>
+        <div className="mix-fields">
+          <label className="calc-field">מועד<input type="date" value={item.date ?? ''} onChange={event => change(index, { date: event.target.value || undefined })} /></label>
+          <label className="calc-field">סכום (₪)
+            <input inputMode="numeric" value={groupDigits(item.amount)} onChange={event => change(index, { amount: caseAmountInput(event.target.value) })} />
+          </label>
+        </div>
+        <label className="mix-check">
+          <input type="checkbox" checked={item.done ?? false} onChange={event => change(index, { done: event.target.checked })} />הועבר
+        </label>
+        {form.length > 1 && <button type="button" className="icon-button quiet-button" aria-label={`הסרת פעימה ${index + 1}`}
+          onClick={() => setForm(items => items.filter((_, position) => position !== index))}><Trash2 size={16} aria-hidden="true" /></button>}
+      </fieldset>)}
+      {form.length < maxPayments && <button type="button" className="pill secondary-action" onClick={() => setForm(items => [...items, { amount: '' }])}>
+        <Plus size={15} aria-hidden="true" /> הוספת פעימה</button>}
+      <p className="financing-hint">סך הפעימות: <bdi>{formatMoney(draft.total, 0)}</bdi>
+        {target !== undefined && <> מתוך <bdi>{formatMoney(target, 0)}</bdi></>}. יומיים לפני כל פעימה תיפתח תזכורת.</p>
+      <div className="entry-actions">
+        <button className="calculate-button" type="submit" disabled={vault.busy}>שמירת העברה</button>
+        <button className="pill secondary-action" type="button" onClick={() => setEditing(false)}>ביטול</button>
+      </div>
+    </form>
+  )
+
+  return (
+    <section className="panel closing-card" aria-labelledby="payout">
+      <div className="section-heading">
+        <h2 id="payout"><Banknote size={18} aria-hidden="true" />העברת הכסף</h2>
+        {tranches && <button type="button" className="pill secondary-action" onClick={open}><Pencil size={15} aria-hidden="true" /> עריכה</button>}
+      </div>
+      {tranches ? <>
+        <ul className="doc-list payout-list">{tranches.map((item, index) => <li key={index}>
+          <label className="mix-check">
+            <input type="checkbox" checked={item.done ?? false} disabled={vault.busy} onChange={event => {
+              const done = event.target.checked
+              void vault.crm(crm => savePayout(crm, client.id, tranches.map((entry, position) => position === index ? { ...entry, done } : entry)))
+            }} />
+            <span>{tranches.length > 1 ? `פעימה ${index + 1}` : 'ביצוע ההלוואה'} · <bdi>{formatMoney(Number(item.amount) || 0, 0)}</bdi>
+              {item.date && <small> · {dayLabel(item.date)}</small>}</span>
+          </label>
+        </li>)}</ul>
+        <p className="doc-progress"><strong>הועברו <bdi>{check.paid}</bdi> מתוך <bdi>{tranches.length}</bdi></strong></p>
+        <Notes warnings={check.warnings} missing={check.missing} ok={check.paid === tranches.length ? 'ההלוואה הועברה במלואה.' : 'הפעימות תואמות לסכום ההלוואה.'} />
+      </> : <>
+        <p className="quiet-text">רושמים מתי ובכמה פעימות הבנק מעביר את ההלוואה למוכר.</p>
+        <button type="button" className="calculate-button" onClick={open}>רישום העברת הכסף</button>
       </>}
     </section>
   )

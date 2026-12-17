@@ -1,5 +1,5 @@
 // Final approval: checks the bank's approval in principle against the chosen offer and its validity.
-import { daysLeft, type Appraisal, type Client, type Insurance, type PrincipleApproval } from '../storage/crm.ts'
+import { daysLeft, type Appraisal, type Client, type Insurance, type PrincipleApproval, type Tranche } from '../storage/crm.ts'
 import { feasibility } from './clientInput.ts'
 import type { Limits } from '../storage/preferences.ts'
 import { groupDigits } from './display.ts'
@@ -77,4 +77,20 @@ export function insuranceCheck(insurance: Insurance | undefined, quoted: string 
     !property?.pledged && !property?.viaBank && 'שעבוד ביטוח המבנה',
   ].filter((item): item is string => Boolean(item))
   return { monthly, quoted: offered, warnings, missing }
+}
+
+export type PayoutCheck = { total: number; target?: number; paid: number; warnings: string[]; missing: string[] }
+
+/** The tranches against the approved amount (or the loan), and against the signing date. */
+export function payoutCheck(client: Client, tranches: Tranche[] | undefined): PayoutCheck {
+  const items = tranches ?? []
+  const total = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+  const target = Number(client.closing?.approval?.amount) || Number(client.loan) || undefined
+  const warnings: string[] = []
+  if (items.length && target !== undefined && total !== target)
+    warnings.push(`סך הפעימות ${shekels(total)} ${total > target ? 'גבוה' : 'נמוך'} מסכום ההלוואה ${shekels(target)}.`)
+  const signed = client.closing?.signing?.date
+  if (signed && items.some(item => item.date && item.date < signed && !item.done)) warnings.push('יש פעימה שמועדה לפני מועד החתימות.')
+  const missing = !items.length ? ['פעימות ההלוואה'] : items.some(item => !item.date) ? ['מועד לכל פעימה'] : []
+  return { total, target, paid: items.filter(item => item.done).length, warnings, missing }
 }

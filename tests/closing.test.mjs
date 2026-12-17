@@ -136,3 +136,27 @@ test('signing books the calendar, trims the checklist and writes the client mess
   assert.equal(crm.meetings.length, 0)
   assert.ok(!signingChecklist({ ...client(), closing: { insurance: { property: { viaBank: true } } } }).includes('אישור שעבוד ביטוח מבנה'))
 })
+
+import { payoutCheck } from '../src/calculations/closing.ts'
+import { payoutFromSchedule, savePayout, trancheTask } from '../src/storage/crm.ts'
+
+test('the loan covers the last seller payments', () => {
+  const payments = [{ date: '2027-03-01', amount: '500000' }, { date: '2027-01-01', amount: '400000' }, { date: '2027-06-01', amount: '500000' }]
+  assert.deepEqual(payoutFromSchedule(payments, 900000), [{ date: '2027-03-01', amount: '400000' }, { date: '2027-06-01', amount: '500000' }])
+  assert.deepEqual(payoutFromSchedule(payments, 2000000).map(item => item.amount), ['400000', '500000', '500000'])
+})
+
+test('tranches keep one reminder each until paid, and are checked against the loan', () => {
+  let crm = { clients: [{ ...client(), closing: { signing: { date: '2027-02-01' } } }], meetings: [], proposals: [], tasks: [] }
+  crm = savePayout(crm, 'c', [{ date: '2027-01-20', amount: '400000' }, { date: '2027-06-01', amount: '400000' }, { amount: '', date: undefined }], '2026-12-17', 1)
+  assert.equal(crm.clients[0].closing.payout.length, 2)
+  assert.deepEqual(crm.tasks.map(task => [task.title, task.due]), [[`${trancheTask} 1 · 400,000 ₪`, '2027-01-18'], [`${trancheTask} 2 · 400,000 ₪`, '2027-05-30']])
+  const check = payoutCheck(crm.clients[0], crm.clients[0].closing.payout)
+  assert.match(check.warnings[0], /800,000 ₪ נמוך מסכום ההלוואה 900,000 ₪/)
+  assert.match(check.warnings[1], /לפני מועד החתימות/)
+  crm = savePayout(crm, 'c', [{ date: '2027-02-05', amount: '900000', done: true }], '2026-12-17', 2)
+  assert.equal(crm.tasks.length, 0)
+  assert.equal(crm.clients[0].log[0].text, 'ההלוואה הועברה במלואה')
+  assert.deepEqual(payoutCheck(crm.clients[0], crm.clients[0].closing.payout).warnings, [])
+  assert.equal(validCrm(crm), true)
+})

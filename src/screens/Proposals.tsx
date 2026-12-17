@@ -15,7 +15,7 @@ import {
 import { dayLabel } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { MixBrief } from './MixBrief'
-import { AppraisalCard, ClosingDocumentsCard, SigningCard, InsuranceCard, PrincipleApprovalCard } from './Closing'
+import { AppraisalCard, ClosingDocumentsCard, PayoutCard, SigningCard, InsuranceCard, PrincipleApprovalCard } from './Closing'
 import { SubmissionReadiness } from './SubmissionReadiness'
 import { preferredMonths } from '../calculations/mixBrief'
 
@@ -53,6 +53,7 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
         <InsuranceCard vault={vault} client={client} chosen={chosen} />
         <ClosingDocumentsCard vault={vault} client={client} />
         <SigningCard vault={vault} client={client} chosen={chosen} />
+        <PayoutCard vault={vault} client={client} />
       </>}
       {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
         ? <a className="pill secondary-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
