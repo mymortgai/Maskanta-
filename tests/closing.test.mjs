@@ -72,3 +72,26 @@ test('saving an appraisal books the visit, sets the value and closes the stage t
   assert.equal(crm.meetings.length, 0)
   assert.equal(crm.clients[0].closing.appraisal.meetingId, undefined)
 })
+
+import { insuranceCheck } from '../src/calculations/closing.ts'
+import { insuranceTask, saveInsurance } from '../src/storage/crm.ts'
+
+test('insurance lists what is missing and compares premiums with the bank quote', () => {
+  const check = insuranceCheck({ life: { company: 'הראל', premium: '180', pledged: true }, property: { premium: '60' } }, '200')
+  assert.equal(check.monthly, 240)
+  assert.match(check.warnings[0], /240 ₪ לחודש\) גבוהות מהביטוח שהבנק הציע \(200 ₪/)
+  assert.deepEqual(check.missing, ['חברת ביטוח המבנה', 'שעבוד ביטוח המבנה'])
+  assert.deepEqual(insuranceCheck({ life: { company: 'הראל', pledged: true }, property: { viaBank: true } }, undefined).missing, [])
+  assert.equal(insuranceCheck(undefined, undefined).missing.length, 4)
+})
+
+test('pledging both policies closes the insurance task; a bank policy drops its own pledge fields', () => {
+  let crm = { clients: [client()], meetings: [], proposals: [], tasks: [{ id: 't', clientId: 'c', title: insuranceTask, done: false, created: 1 }] }
+  crm = saveInsurance(crm, 'c', { life: { company: 'הראל', pledged: false, pledgeDate: '2026-12-01' }, property: {} }, 1)
+  assert.deepEqual(crm.clients[0].closing.insurance, { life: { company: 'הראל' }, property: undefined })
+  assert.equal(crm.tasks[0].done, false)
+  crm = saveInsurance(crm, 'c', { life: { company: 'הראל', pledged: true }, property: { viaBank: true, company: 'x', pledged: true } }, 2)
+  assert.deepEqual(crm.clients[0].closing.insurance.property, { viaBank: true })
+  assert.equal(crm.tasks[0].done, true)
+  assert.equal(validCrm(JSON.parse(JSON.stringify(crm))), true)
+})

@@ -124,7 +124,11 @@ export type MixPreferences = {
 export type PrincipleApproval = { bank?: string; date?: string; validUntil?: string; amount?: string; changed?: boolean; changes?: string }
 /** The appraisal: the appraiser, the visit (kept in the calendar as `meetingId`), the fee and the value set. */
 export type Appraisal = { name?: string; phone?: string; date?: string; time?: string; fee?: string; value?: string; meetingId?: string }
-export type Closing = { approval?: PrincipleApproval; appraisal?: Appraisal }
+/** A life or property policy and its pledge to the bank. Property insurance can be bought through the bank. */
+export type Policy = { company?: string; premium?: string; pledged?: boolean; pledgeDate?: string; viaBank?: boolean }
+export type Insurance = { life?: Policy; property?: Policy }
+export const insuranceTask = 'ביטוח חיים וביטוח מבנה'
+export type Closing = { approval?: PrincipleApproval; appraisal?: Appraisal; insurance?: Insurance }
 export const approvalReminder = 'תוקף האישור העקרוני מסתיים'
 
 export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
@@ -455,6 +459,28 @@ export function saveAppraisal(crm: Crm, clientId: string, appraisal: Appraisal, 
   }
 }
 
+// Records the life and property policies; once both are pledged to the bank, the insurance stage task is closed.
+export function saveInsurance(crm: Crm, clientId: string, insurance: Insurance, now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client) return crm
+  const clean = (policy?: Policy) => {
+    if (!policy) return
+    const kept = Object.fromEntries(Object.entries(policy).filter(([, value]) => value !== undefined && value !== '' && value !== false)) as Policy
+    if (kept.viaBank) { delete kept.company; delete kept.pledged }
+    if (!kept.pledged) delete kept.pledgeDate
+    return Object.keys(kept).length ? kept : undefined
+  }
+  const kept: Insurance = { life: clean(insurance.life), property: clean(insurance.property) }
+  const done = Boolean(kept.life?.pledged && (kept.property?.pledged || kept.property?.viaBank))
+  return {
+    ...crm,
+    tasks: done ? crm.tasks.map(task => task.clientId === clientId && !task.done && task.title === insuranceTask ? { ...task, done: true } : task) : crm.tasks,
+    clients: crm.clients.map(item => item.id !== clientId ? item : logged({
+      ...item, closing: { ...item.closing, insurance: kept.life || kept.property ? kept : undefined },
+    }, done ? 'הביטוחים שועבדו לבנק' : 'פרטי הביטוחים עודכנו', now)),
+  }
+}
+
 /** Adds a call or an offer version to an offer's history, keeping the latest entries. */
 export function withOfferEvent(offer: Proposal, event: OfferEvent): Proposal {
   return { ...offer, history: [...offer.history ?? [], event].slice(-maxOfferEvents), updated: event.at }
@@ -608,7 +634,14 @@ function isClosing(value: unknown) {
     optional(value.appraisal, item => record(item) && optional(item.name, name => text(name, 80)) &&
       optional(item.phone, phone => text(phone, 30)) && optional(item.date, date) &&
       optional(item.time, clock => typeof clock === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) &&
-      optional(item.fee, caseAmount) && optional(item.value, item => caseAmount(item) && item !== '') && optional(item.meetingId, id))
+      optional(item.fee, caseAmount) && optional(item.value, item => caseAmount(item) && item !== '') && optional(item.meetingId, id)) &&
+    optional(value.insurance, item => record(item) && optional(item.life, isPolicy) && optional(item.property, isPolicy))
+}
+
+function isPolicy(value: unknown) {
+  const flag = (item: unknown) => typeof item === 'boolean'
+  return record(value) && optional(value.company, item => text(item, 80)) && optional(value.premium, caseAmount) &&
+    optional(value.pledged, flag) && optional(value.pledgeDate, date) && optional(value.viaBank, flag)
 }
 
 function isClient(value: unknown) {

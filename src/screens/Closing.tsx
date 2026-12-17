@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarClock, CircleAlert, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
+import { CalendarClock, CircleAlert, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { localDate, saveAppraisal, saveApproval, whatsappLink, type Appraisal, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
+import { localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
 import { useBankData } from '../storage/BankData'
-import { appraisalCheck, approvalCheck } from '../calculations/closing'
+import { appraisalCheck, approvalCheck, insuranceCheck } from '../calculations/closing'
 import { formatMoney, groupDigits } from '../calculations/display'
 import { summarizeMix } from '../calculations/mixInput'
 import { dayLabel } from './crmShared'
@@ -166,6 +166,95 @@ export function AppraisalCard({ vault, client }: { vault: Vault; client: Client 
       </> : <>
         <p className="quiet-text">רושמים את השמאי ומועד הביקור, ואחרי הביקור את השווי שנקבע.</p>
         <button type="button" className="calculate-button" onClick={open}>רישום שמאות</button>
+      </>}
+    </section>
+  )
+}
+
+const policyLabels = { life: 'ביטוח חיים', property: 'ביטוח מבנה' } as const
+
+function PolicyFields({ kind, value, onChange }: { kind: keyof Insurance; value: Policy; onChange: (change: Partial<Policy>) => void }) {
+  const viaBank = kind === 'property' && value.viaBank
+  return <fieldset className="calc-field-group">
+    <legend>{policyLabels[kind]}</legend>
+    {kind === 'property' && <label className="mix-check">
+      <input type="checkbox" checked={value.viaBank ?? false} onChange={event => onChange({ viaBank: event.target.checked })} />
+      ביטוח המבנה דרך הבנק
+    </label>}
+    <div className="mix-fields">
+      {!viaBank && <label className="calc-field">חברת הביטוח
+        <input value={value.company ?? ''} maxLength={80} onChange={event => onChange({ company: event.target.value || undefined })} />
+      </label>}
+      <label className="calc-field">פרמיה חודשית (₪)
+        <input inputMode="numeric" value={groupDigits(value.premium ?? '')} onChange={event => onChange({ premium: caseAmountInput(event.target.value) || undefined })} />
+      </label>
+    </div>
+    {!viaBank && <>
+      <label className="mix-check">
+        <input type="checkbox" checked={value.pledged ?? false} onChange={event => onChange({ pledged: event.target.checked })} />
+        הפוליסה שועבדה לבנק
+      </label>
+      {value.pledged && <label className="calc-field">תאריך השעבוד
+        <input type="date" max={localDate()} value={value.pledgeDate ?? ''} onChange={event => onChange({ pledgeDate: event.target.value || undefined })} />
+      </label>}
+    </>}
+  </fieldset>
+}
+
+// Life and property insurance: company, monthly premium and the pledge to the bank.
+export function InsuranceCard({ vault, client, chosen }: { vault: Vault; client: Client; chosen?: Proposal }) {
+  const insurance = client.closing?.insurance
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<Insurance>({})
+  const check = insuranceCheck(insurance, chosen?.costs?.insurance)
+  const setPolicy = (kind: keyof Insurance, change: Partial<Policy>) =>
+    setForm(current => ({ ...current, [kind]: { ...current[kind], ...change } }))
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (await vault.crm(crm => saveInsurance(crm, client.id, form))) setEditing(false)
+  }
+
+  if (editing) return (
+    <form className="panel calc-form closing-card" onSubmit={save} aria-labelledby="insurance">
+      <h2 id="insurance"><ShieldCheck size={18} aria-hidden="true" />ביטוחים</h2>
+      {(['life', 'property'] as const).map(kind => <PolicyFields key={kind} kind={kind} value={form[kind] ?? {}}
+        onChange={change => setPolicy(kind, change)} />)}
+      {chosen?.costs?.insurance && <p className="financing-hint">
+        הבנק הציע ביטוחים ב־<bdi>{formatMoney(Number(chosen.costs.insurance), 0)}</bdi> לחודש.</p>}
+      <div className="entry-actions">
+        <button className="calculate-button" type="submit" disabled={vault.busy}>שמירת ביטוחים</button>
+        <button className="pill secondary-action" type="button" onClick={() => setEditing(false)}>ביטול</button>
+      </div>
+    </form>
+  )
+
+  const line = (kind: keyof Insurance) => {
+    const policy = insurance?.[kind]
+    if (!policy) return <div key={kind}><dt>{policyLabels[kind]}</dt><dd>—</dd></div>
+    const status = kind === 'property' && policy.viaBank ? 'דרך הבנק'
+      : policy.pledged ? `שועבד${policy.pledgeDate ? ` ${dayLabel(policy.pledgeDate)}` : ''}` : 'לא שועבד'
+    return <div key={kind}><dt>{policyLabels[kind]}{policy.company && ` · ${policy.company}`}</dt>
+      <dd>{policy.premium && <><bdi>{formatMoney(Number(policy.premium), 0)}</bdi> · </>}{status}</dd></div>
+  }
+
+  return (
+    <section className="panel closing-card" aria-labelledby="insurance">
+      <div className="section-heading">
+        <h2 id="insurance"><ShieldCheck size={18} aria-hidden="true" />ביטוחים</h2>
+        {insurance && <button type="button" className="pill secondary-action" onClick={() => { setForm(insurance); setEditing(true) }}>
+          <Pencil size={15} aria-hidden="true" /> עריכה</button>}
+      </div>
+      {insurance ? <>
+        <dl className="case-facts">
+          {line('life')}
+          {line('property')}
+          {check.monthly !== undefined && <div><dt>סך פרמיות לחודש</dt><dd><bdi>{formatMoney(check.monthly, 0)}</bdi></dd></div>}
+        </dl>
+        <Notes warnings={check.warnings} missing={check.missing} ok="שני הביטוחים קיימים ומשועבדים לבנק." />
+      </> : <>
+        <p className="quiet-text">רושמים את ביטוח החיים וביטוח המבנה, ומסמנים כשהם משועבדים לבנק.</p>
+        <button type="button" className="calculate-button" onClick={() => { setForm({}); setEditing(true) }}>רישום ביטוחים</button>
       </>}
     </section>
   )

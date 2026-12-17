@@ -1,5 +1,5 @@
 // Final approval: checks the bank's approval in principle against the chosen offer and its validity.
-import { daysLeft, type Appraisal, type Client, type PrincipleApproval } from '../storage/crm.ts'
+import { daysLeft, type Appraisal, type Client, type Insurance, type PrincipleApproval } from '../storage/crm.ts'
 import { feasibility } from './clientInput.ts'
 import type { Limits } from '../storage/preferences.ts'
 import { groupDigits } from './display.ts'
@@ -56,4 +56,25 @@ export function appraisalCheck(client: Client, appraisal: Appraisal | undefined,
     !appraisal.value && 'השווי שנקבע',
   ].filter((item): item is string => Boolean(item))
   return { ltv: value ? result.ltv : undefined, ltvLimit: result.ltvLimit, maxLoan: value ? result.maxLoan : undefined, warnings, missing }
+}
+
+export type InsuranceCheck = { monthly?: number; quoted?: number; warnings: string[]; missing: string[] }
+
+/** Whether both policies are in place and pledged, and how the premiums compare with the insurance the bank quoted. */
+export function insuranceCheck(insurance: Insurance | undefined, quoted: string | undefined): InsuranceCheck {
+  const life = insurance?.life
+  const property = insurance?.property
+  const premiums = [life?.premium, property?.premium].filter(Boolean).map(Number)
+  const monthly = premiums.length ? premiums.reduce((sum, value) => sum + value, 0) : undefined
+  const offered = Number(quoted) || undefined
+  const warnings: string[] = []
+  if (monthly !== undefined && offered !== undefined && monthly > offered + 0.5)
+    warnings.push(`הפרמיות (${shekels(monthly)} לחודש) גבוהות מהביטוח שהבנק הציע (${shekels(offered)} לחודש). כדאי לבדוק הצעה נוספת.`)
+  const missing = [
+    !life?.company && 'חברת ביטוח החיים',
+    !life?.pledged && 'שעבוד ביטוח החיים',
+    !property?.company && !property?.viaBank && 'חברת ביטוח המבנה',
+    !property?.pledged && !property?.viaBank && 'שעבוד ביטוח המבנה',
+  ].filter((item): item is string => Boolean(item))
+  return { monthly, quoted: offered, warnings, missing }
 }
