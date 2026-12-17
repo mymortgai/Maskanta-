@@ -98,6 +98,22 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
           </dl>
         </section>}
 
+        {report.chosen && <section className="report-chosen">
+          <h3>ההצעה שנבחרה · {report.chosen.column.bank}</h3>
+          {report.chosen.column.reason && <p>{report.chosen.column.reason}</p>}
+          <dl className="report-facts">
+            <div><dt>החזר חודשי ראשון</dt><dd><bdi>{money(report.chosen.column.summary.first)}</bdi></dd></div>
+            <div><dt>החזר חודשי מרבי</dt><dd><bdi>{money(report.chosen.column.summary.peak)}</bdi></dd></div>
+            <div><dt>סך תשלומים</dt><dd><bdi>{money(report.chosen.column.summary.total)}</bdi></dd></div>
+            {report.chosen.savings?.fromFirst !== undefined && <div><dt>חיסכון במשא ומתן מול הבנק</dt>
+              <dd><bdi>{money(report.chosen.savings.fromFirst)}</bdi></dd></div>}
+            {report.chosen.savings?.fromCostliest && <div><dt>חיסכון לעומת ההצעה של {report.chosen.savings.fromCostliest.bank}</dt>
+              <dd><bdi>{money(report.chosen.savings.fromCostliest.amount)}</bdi></dd></div>}
+          </dl>
+          {(report.chosen.savings?.fromFirst !== undefined || report.chosen.savings?.fromCostliest) &&
+            <p className="report-small">החיסכון מחושב לפי סך התשלומים לאורך כל תקופת ההלוואה, בתרחיש הבסיס.</p>}
+        </section>}
+
         {showOffers && report.offers.length > 0 && <Offers offers={report.offers} rates={report.rates} />}
 
         {note.trim() && <section><h3>הערות</h3><p className="report-note">{note.trim()}</p></section>}

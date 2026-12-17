@@ -200,8 +200,15 @@ export type Proposal = {
   // One-off costs and the monthly insurance quoted with the offer, and its conditions.
   costs?: OfferCosts
   conditions?: string
+  // Negotiation: the banker, calls and each version of the offer, and why it was chosen.
+  contact?: Contact
+  history?: OfferEvent[]
+  reason?: string
   updated: number
 }
+/** A call with the bank, or a version of its offer recorded when its rates were updated. */
+export type OfferEvent = { at: number; kind: 'call' | 'update'; text: string; first?: number; total?: number }
+export const maxOfferEvents = 60
 export type OfferCosts = { opening?: string; appraisal?: string; insurance?: string }
 export type Attachment = { id: string; name: string; size: number; added: number }
 export type Crm = { clients: Client[]; meetings: Meeting[]; tasks: Task[]; proposals: Proposal[] }
@@ -350,19 +357,45 @@ export function receiveOffer(crm: Crm, proposalId: string, validUntil: string | 
   return next
 }
 
-export function chooseOffer(crm: Crm, proposalId: string, today = localDate(), now = Date.now()): Crm {
+export function chooseOffer(crm: Crm, proposalId: string, today = localDate(), now = Date.now(), reason = ''): Crm {
   const offer = crm.proposals.find(item => item.id === proposalId)
   if (!offer || !offer.bank) return crm
+  const why = reason.trim().slice(0, 300)
   let next: Crm = {
     ...crm,
     proposals: crm.proposals.map(item => item.clientId !== offer.clientId || !item.bank ? item
-      : item.id === proposalId ? { ...item, status: 'chosen', updated: now }
-        : item.status === 'chosen' ? { ...item, status: 'received', updated: now } : item),
-    clients: crm.clients.map(item => item.id === offer.clientId ? logged(item, `נבחרה הצעת ${offer.bank}`, now) : item),
+      : item.id === proposalId ? { ...item, status: 'chosen', reason: why || undefined, updated: now }
+        : item.status === 'chosen' ? { ...item, status: 'received', reason: undefined, updated: now } : item),
+    clients: crm.clients.map(item => item.id === offer.clientId ? logged(item, `נבחרה הצעת ${offer.bank}${why ? `: ${why}` : ''}`, now) : item),
   }
   const client = next.clients.find(item => item.id === offer.clientId)
   if (client && stages.indexOf(client.stage) < stages.indexOf('negotiation')) next = moveStage(next, offer.clientId, 'negotiation', today, now)
   return next
+}
+
+// Ends the negotiation: offers still waiting are declined, the other banks' follow-ups are closed,
+// and the case moves on to final approval.
+export function finishNegotiation(crm: Crm, clientId: string, today = localDate(), now = Date.now(),
+  templates: Partial<Record<Stage, { title: string; days: number }[]>> = stageTasks): Crm {
+  const chosen = crm.proposals.find(item => item.clientId === clientId && item.bank && item.status === 'chosen')
+  if (!chosen) return crm
+  const others = crm.proposals.filter(item => item.clientId === clientId && item.bank && item.id !== chosen.id).map(item => item.bank)
+  const closing = new Set(others.flatMap(bank => [`מעקב הצעה · ${bank}`, `תוקף הצעת ${bank} מסתיים`]))
+  let next: Crm = {
+    ...crm,
+    proposals: crm.proposals.map(item => item.clientId === clientId && item.bank && item.status === 'waiting'
+      ? { ...item, status: 'declined', updated: now } : item),
+    tasks: crm.tasks.map(task => task.clientId === clientId && !task.done && closing.has(task.title) ? { ...task, done: true } : task),
+    clients: crm.clients.map(item => item.id === clientId ? logged(item, `הסתיים משא ומתן. נבחר ${chosen.bank}`, now) : item),
+  }
+  const client = next.clients.find(item => item.id === clientId)
+  if (client && stages.indexOf(client.stage) < stages.indexOf('approval')) next = moveStage(next, clientId, 'approval', today, now, templates)
+  return next
+}
+
+/** Adds a call or an offer version to an offer's history, keeping the latest entries. */
+export function withOfferEvent(offer: Proposal, event: OfferEvent): Proposal {
+  return { ...offer, history: [...offer.history ?? [], event].slice(-maxOfferEvents), updated: event.at }
 }
 
 export function daysLeft(validUntil: string, today = localDate()) {
@@ -554,7 +587,15 @@ function isProposal(value: unknown, validMix: (mix: unknown) => boolean) {
     optional(value.validUntil, date) && text(value.notes, 2000) && time(value.updated) && optional(value.mix, validMix) &&
     optional(value.file, isAttachment) && optional(value.conditions, item => text(item, 500)) &&
     optional(value.costs, item => record(item) && optional(item.opening, caseAmount) && optional(item.appraisal, caseAmount) &&
-      optional(item.insurance, caseAmount))
+      optional(item.insurance, caseAmount)) &&
+    optional(value.contact, contact) && optional(value.reason, item => text(item, 300)) &&
+    optional(value.history, items => Array.isArray(items) && items.length <= maxOfferEvents && items.every(isOfferEvent))
+}
+
+function isOfferEvent(value: unknown) {
+  const amount = (item: unknown) => typeof item === 'number' && Number.isFinite(item) && item >= 0
+  return record(value) && time(value.at) && (value.kind === 'call' || value.kind === 'update') && text(value.text, 500) &&
+    optional(value.first, amount) && optional(value.total, amount)
 }
 
 export function validCrm(value: Record<string, unknown>, validMix: (mix: unknown) => boolean = () => false) {

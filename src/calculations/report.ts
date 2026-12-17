@@ -4,7 +4,7 @@ import { financingValue } from './clientInput.ts'
 import { financing } from './mortgage.ts'
 import { trackTypes } from './schedule.ts'
 import { requestedMix, type Client, type Crm, type Proposal } from '../storage/crm.ts'
-import { offerColumns, rateRows } from './offerComparison.ts'
+import { offerColumns, offerSavings, rateRows } from './offerComparison.ts'
 
 export const repaymentLabels = { annuity: 'שפיצר', equal: 'קרן שווה', balloon: 'בלון' } as const
 
@@ -31,7 +31,10 @@ export function caseReport(client: Client, crm: Crm) {
   const price = Number(client.price)
   const loan = Number(client.loan)
   const recognized = Number(financingValue(client))
+  const chosenColumn = offers.find(column => column.chosen)
+  const chosenOffer = crm.proposals.find(item => item.clientId === client.id && item.bank && item.status === 'chosen')
   return {
+    chosen: chosenColumn && { column: chosenColumn, savings: offerSavings(offers, chosenOffer?.history) },
     requested: requested?.mix && summary ? { tracks: reportTracks(requested.mix), summary, index: readNumber(requested.mix.index) || 0 } : undefined,
     offers,
     rates: rateColumns.length > 1 ? { columns: rateColumns, rows: rateRows(rateColumns) } : undefined,

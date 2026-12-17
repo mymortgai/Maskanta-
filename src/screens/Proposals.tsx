@@ -1,18 +1,19 @@
 import { bankList } from '../storage/workspace'
 import { Fragment, useState, type FormEvent } from 'react'
-import { Check, CircleAlert, FileText, Layers, Paperclip, Pencil, Send, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, Copy, FileText, Layers, MessageCircle, Paperclip, Pencil, Phone, Plus, Send, Trash2, X } from 'lucide-react'
 import { maxAttachment } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { formatMoney, groupDigits } from '../calculations/display'
-import { leaders, offerColumns, rateRows, type OfferColumn } from '../calculations/offerComparison'
+import { leaders, negotiationPoints, offerColumns, offerSavings, rateRows, type OfferColumn } from '../calculations/offerComparison'
 import { mixBrief } from '../calculations/mixBrief'
 import { useBankData } from '../storage/BankData'
 import { summarizeMix } from '../calculations/mixInput'
 import {
-  chooseOffer, daysLeft, localDate, logged, newId, proposalStatuses, receiveOffer, requestedMix, submitToBanks,
+  chooseOffer, daysLeft, localDate, logged, newId, proposalStatuses, receiveOffer, requestedMix, submitToBanks, withOfferEvent, finishNegotiation, stages, whatsappLink,
   type Client, type Crm, type OfferCosts, type Proposal,
 } from '../storage/crm'
 import { dayLabel } from './crmShared'
+import { stageTemplates } from '../storage/workspace'
 import { MixBrief } from './MixBrief'
 import { SubmissionReadiness } from './SubmissionReadiness'
 import { preferredMonths } from '../calculations/mixBrief'
@@ -23,6 +24,7 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
   const requested = requestedMix(crm, client.id)
   const offers = crm.proposals.filter(item => item.clientId === client.id && item.bank)
   const requestedSummary = requested?.mix && summarizeMix(requested.mix)
+  const columns = offerColumns(undefined, offers.filter(item => item.status === 'received' || item.status === 'chosen'))
 
   return (
     <div className="case-section">
@@ -36,8 +38,10 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
       </section>
       <SubmissionReadiness client={client} hasRequestedMix={Boolean(requestedSummary)} />
       <Submit vault={vault} client={client} offers={offers} />
-      {offers.map(offer => <OfferCard key={offer.id} vault={vault} client={client} offer={offer} />)}
+      {offers.map(offer => <OfferCard key={offer.id} vault={vault} client={client} offer={offer}
+        points={negotiationPoints(columns, offer.id)} />)}
       <Comparison client={client} requested={requested} offers={offers} target={vault.data?.preferences?.target} />
+      <FinishNegotiation vault={vault} client={client} offers={offers} columns={columns} />
       {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
         ? <a className="pill secondary-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
     </div>
@@ -98,8 +102,10 @@ function Submit({ vault, client, offers }: { vault: Vault; client: Client; offer
   )
 }
 
-function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; offer: Proposal }) {
+function OfferCard({ vault, client, offer, points }: { vault: Vault; client: Client; offer: Proposal; points: string[] }) {
   const [receiving, setReceiving] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const [reason, setReason] = useState('')
   const [validUntil, setValidUntil] = useState('')
   const [removing, setRemoving] = useState(false)
   const summary = offer.mix && summarizeMix(offer.mix)
@@ -114,7 +120,8 @@ function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; off
     <article className={`panel offer offer-${offer.status}`}>
       <div className="section-heading">
         <h2>{offer.bank}</h2>
-        <span className={`stage-chip status-${offer.status}`}>{proposalStatuses[offer.status]}</span>
+        <span className={`stage-chip status-${offer.status}`}>{offer.status === 'received' && stages.indexOf(client.stage) >= stages.indexOf('approval')
+          ? 'לא נבחרה' : proposalStatuses[offer.status]}</span>
       </div>
       <p className="financing-hint">
         {offer.sent && <>הוגש {dayLabel(offer.sent)}</>}
@@ -126,7 +133,21 @@ function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; off
       {offer.status !== 'waiting' && offer.mix && <MixFacts mix={offer.mix} summary={summary} />}
       {<OfferFile vault={vault} offer={offer} />}
       {offer.status !== 'waiting' && offer.status !== 'declined' && <OfferTerms vault={vault} offer={offer} />}
-      {receiving ? <form className="calc-form" onSubmit={async event => {
+      {offer.reason && <p className="financing-hint">סיבת הבחירה: {offer.reason}</p>}
+      {offer.status !== 'declined' && <Negotiation vault={vault} offer={offer} points={points} />}
+      {choosing && <form className="calc-form offer-choose" onSubmit={async event => {
+        event.preventDefault()
+        if (await vault.crm(crm => chooseOffer(crm, offer.id, undefined, undefined, reason))) setChoosing(false)
+      }}>
+        <label className="calc-field">למה בוחרים ב{offer.bank}? <small>רשות</small>
+          <textarea rows={2} maxLength={300} value={reason} placeholder="למשל: העלות הכוללת הנמוכה ביותר"
+            onChange={event => setReason(event.target.value)} />
+        </label>
+        <div className="entry-actions">
+          <button className="calculate-button" type="submit" disabled={vault.busy}><Check size={15} aria-hidden="true" /> אישור הבחירה</button>
+          <button className="pill secondary-action" type="button" onClick={() => setChoosing(false)}>ביטול</button>
+        </div>
+      </form>}      {receiving ? <form className="calc-form" onSubmit={async event => {
         event.preventDefault()
         if (await vault.crm(crm => receiveOffer(crm, offer.id, validUntil || undefined))) window.location.hash = editor(client, offer.id).slice(1)
       }}>
@@ -136,11 +157,11 @@ function OfferCard({ vault, client, offer }: { vault: Vault; client: Client; off
           <button className="pill secondary-action" type="submit" disabled={vault.busy}>שמירה והזנת ריביות</button>
           <button className="pill secondary-action" type="button" onClick={() => setReceiving(false)}>ביטול</button>
         </div>
-      </form> : <div className="entry-actions">
+      </form> : !choosing && <div className="entry-actions">
         {offer.status === 'waiting' && <button className="pill secondary-action" onClick={() => setReceiving(true)}>התקבלה הצעה</button>}
         {offer.status !== 'waiting' && <a className="pill secondary-action cancel-link" href={editor(client, offer.id)}><Pencil size={15} aria-hidden="true" />&nbsp;ריביות ומסלולים</a>}
         {offer.status === 'received' && <button className="pill secondary-action" disabled={vault.busy}
-          onClick={() => void vault.crm(crm => chooseOffer(crm, offer.id))}><Check size={15} aria-hidden="true" /> בחירה</button>}
+          onClick={() => setChoosing(true)}><Check size={15} aria-hidden="true" /> בחירה</button>}
         {(offer.status === 'received' || offer.status === 'waiting') && <button className="pill secondary-action" disabled={vault.busy}
           onClick={() => void change(item => ({ ...item, status: 'declined' }), `הצעת ${offer.bank} נדחתה`)}>דחייה</button>}
         {offer.status === 'declined' && <button className="pill secondary-action" disabled={vault.busy}
@@ -292,8 +313,14 @@ export function proposalTarget(vault: Vault, client: Client, crm: Crm, id: strin
       save: (mix: NonNullable<Proposal['mix']>) => vault.crm(current => {
         const now = Date.now()
         const existing = id === 'requested' ? requestedMix(current, client.id) : current.proposals.find(item => item.id === id)
+        // Each saved version of a bank's offer goes to its history: the first is the bank's offer, the later ones its improvements.
+        const version = summarizeMix(mix)
         const proposals = existing
-          ? current.proposals.map(item => item.id === existing.id ? { ...item, mix, updated: now } : item)
+          ? current.proposals.map(item => item.id !== existing.id ? item
+            : existing.bank && version && existing.status !== 'waiting'
+              ? withOfferEvent({ ...item, mix }, { at: now, kind: 'update', text: item.history?.some(event => event.kind === 'update') ? 'עדכון ההצעה' : 'ההצעה הראשונה',
+                first: Math.round(version.first), total: Math.round(version.total) })
+              : { ...item, mix, updated: now })
           : [...current.proposals, { id: newId(), clientId: client.id, bank: '', status: 'received' as const, notes: '', mix, updated: now }]
         const note = existing?.bank ? `עודכנה הצעת ${existing.bank}` : 'התמהיל המבוקש עודכן'
         return { ...current, proposals, clients: current.clients.map(item => item.id === client.id ? logged(item, note, now) : item) }
@@ -345,5 +372,112 @@ function OfferFile({ vault, offer }: { vault: Vault; offer: Proposal }) {
       </> : picker('צירוף PDF מהבנק')}
       {problem && <p className="form-error" role="alert">{problem}</p>}
     </div>
+  )
+}
+
+const when = (at: number) => new Date(at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })
+
+// Negotiating with one bank: its banker, what to ask for, calls and the versions of its offer.
+function Negotiation({ vault, offer, points }: { vault: Vault; offer: Proposal; points: string[] }) {
+  const [editingContact, setEditingContact] = useState(false)
+  const [name, setName] = useState(offer.contact?.name ?? '')
+  const [phone, setPhone] = useState(offer.contact?.phone ?? '')
+  const [call, setCall] = useState('')
+  const [copied, setCopied] = useState(false)
+  const history = offer.history ?? []
+  const versions = history.filter(event => event.kind === 'update')
+  const whatsapp = offer.contact?.phone ? whatsappLink(offer.contact.phone) : undefined
+  const save = (update: (item: Proposal) => Proposal) => vault.crm(crm => ({
+    ...crm, proposals: crm.proposals.map(item => item.id === offer.id ? update(item) : item),
+  }))
+
+  return (
+    <details className="overview-disclosure negotiation">
+      <summary><strong>משא ומתן</strong>{points.length > 0 && <small> · <bdi>{points.length}</bdi> נקודות</small>}
+        <ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="calc-form">
+        <h3>בנקאי</h3>
+        {editingContact ? <form className="calc-form" onSubmit={async event => {
+          event.preventDefault()
+          const contact = name.trim() || phone.trim() ? { name: name.trim(), phone: phone.trim() } : undefined
+          if (await save(item => ({ ...item, contact, updated: Date.now() }))) setEditingContact(false)
+        }}>
+          <div className="mix-fields">
+            <label className="calc-field">שם הבנקאי<input value={name} maxLength={80} onChange={event => setName(event.target.value)} /></label>
+            <label className="calc-field">טלפון<input type="tel" value={phone} maxLength={30} onChange={event => setPhone(event.target.value)} /></label>
+          </div>
+          <div className="entry-actions">
+            <button className="pill secondary-action" type="submit" disabled={vault.busy}>שמירה</button>
+            <button className="pill secondary-action" type="button" onClick={() => setEditingContact(false)}>ביטול</button>
+          </div>
+        </form> : <div className="negotiation-contact">
+          {offer.contact ? <span>{offer.contact.name}{offer.contact.phone && <> · <bdi>{offer.contact.phone}</bdi></>}</span>
+            : <span className="quiet-text">לא הוזן בנקאי.</span>}
+          {offer.contact?.phone && <a className="icon-button" href={`tel:${offer.contact.phone.replace(/[^\d+]/g, '')}`}
+            aria-label={`חיוג אל הבנקאי ב${offer.bank}`}><Phone size={18} /></a>}
+          {whatsapp && <a className="icon-button" href={whatsapp} target="_blank" rel="noreferrer"
+            aria-label={`וואטסאפ אל הבנקאי ב${offer.bank}`}><MessageCircle size={18} /></a>}
+          <button type="button" className="pill secondary-action" onClick={() => setEditingContact(true)}>{offer.contact ? 'עריכה' : 'הוספת בנקאי'}</button>
+        </div>}
+
+        {points.length > 0 && <>
+          <h3>נקודות למשא ומתן</h3>
+          <ul className="negotiation-points">{points.map(point => <li key={point}>{point}</li>)}</ul>
+          <button type="button" className="pill secondary-action" onClick={() => {
+            void navigator.clipboard?.writeText(`בקשה לשיפור ההצעה:\n${points.map(point => `• ${point}`).join('\n')}`)
+              .then(() => setCopied(true))
+          }}><Copy size={15} aria-hidden="true" /> העתקה לשליחה לבנקאי</button>
+          {copied && <p role="status" className="financing-hint">הנקודות הועתקו.</p>}
+        </>}
+
+        {versions.length > 0 && <>
+          <h3>גרסאות ההצעה</h3>
+          <ol className="negotiation-versions">{versions.map((event, index) => {
+            const previous = versions[index - 1]?.total
+            const saved = previous !== undefined && event.total !== undefined ? previous - event.total : undefined
+            return <li key={event.at}>
+              <span>{when(event.at)} · {event.text}</span>
+              <span>החזר ראשון <bdi>{event.first === undefined ? '—' : formatMoney(event.first, 0)}</bdi> · סך תשלומים <bdi>{event.total === undefined ? '—' : formatMoney(event.total, 0)}</bdi>
+                {saved !== undefined && saved > 0 && <strong className="feasibility-ok"> · חיסכון <bdi>{formatMoney(saved, 0)}</bdi></strong>}</span>
+            </li>
+          })}</ol>
+        </>}
+
+        <h3>יומן שיחות</h3>
+        <form className="inline-add" onSubmit={async event => {
+          event.preventDefault()
+          if (call.trim() && await save(item => withOfferEvent(item, { at: Date.now(), kind: 'call', text: call.trim() }))) setCall('')
+        }}>
+          <label className="calc-field">מה נאמר<input value={call} maxLength={500} placeholder="למשל: ביקשתי הורדה בפריים" onChange={event => setCall(event.target.value)} /></label>
+          <button className="pill secondary-action" type="submit" disabled={vault.busy || !call.trim()}><Plus size={16} aria-hidden="true" />רישום</button>
+        </form>
+        {history.some(event => event.kind === 'call') && <ul className="negotiation-calls">
+          {history.filter(event => event.kind === 'call').reverse().map(event => <li key={event.at}>
+            <time dateTime={new Date(event.at).toISOString()}>{when(event.at)}</time><span>{event.text}</span>
+          </li>)}
+        </ul>}
+      </div>
+    </details>
+  )
+}
+
+// Ends the negotiation once a bank is chosen: shows what was saved and moves the case to final approval.
+function FinishNegotiation({ vault, client, offers, columns }: { vault: Vault; client: Client; offers: Proposal[]; columns: OfferColumn[] }) {
+  const chosen = offers.find(item => item.status === 'chosen')
+  if (!chosen || stages.indexOf(client.stage) >= stages.indexOf('approval')) return null
+  const savings = offerSavings(columns, chosen.history)
+  const waiting = offers.filter(item => item.status === 'waiting').length
+  return (
+    <section className="panel finish-negotiation">
+      <h2>סיום משא ומתן</h2>
+      <p>נבחרה ההצעה של <strong>{chosen.bank}</strong>{chosen.reason && <> · {chosen.reason}</>}</p>
+      {savings?.fromFirst !== undefined && <p className="feasibility-ok">חיסכון לעומת ההצעה הראשונה של הבנק: <bdi>{formatMoney(savings.fromFirst, 0)}</bdi></p>}
+      {savings?.fromCostliest && <p className="feasibility-ok">חיסכון לעומת ההצעה של {savings.fromCostliest.bank}: <bdi>{formatMoney(savings.fromCostliest.amount, 0)}</bdi></p>}
+      <p className="financing-hint">{waiting > 0 && `${waiting} הצעות שעדיין ממתינות יסומנו כנדחו. `}משימות המעקב של שאר הבנקים ייסגרו, והתיק יעבור לאישור סופי.</p>
+      <button type="button" className="calculate-button" disabled={vault.busy}
+        onClick={() => void vault.crm(crm => finishNegotiation(crm, client.id, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
+        סיום משא ומתן ומעבר לאישור סופי
+      </button>
+    </section>
   )
 }
