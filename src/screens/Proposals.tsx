@@ -4,8 +4,8 @@ import { Check, ChevronDown, Stamp, CircleAlert, Copy, FileText, Layers, Message
 import { maxAttachment } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { formatMoney, groupDigits } from '../calculations/display'
-import { leaders, negotiationPoints, offerColumns, offerSavings, rateRows, stressPeak, type OfferColumn } from '../calculations/offerComparison'
-import { mixBrief, trackShares } from '../calculations/mixBrief'
+import { leaders, negotiationPoints, offerColumns, offerSavings, rateRows, type OfferColumn } from '../calculations/offerComparison'
+import { mixBrief } from '../calculations/mixBrief'
 import { useBankData } from '../storage/BankData'
 import { summarizeMix } from '../calculations/mixInput'
 import {
@@ -16,6 +16,7 @@ import { dayLabel } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { MixBrief } from './MixBrief'
 import { SubmissionReadiness } from './SubmissionReadiness'
+import { FitTag, MixDetail, MixLeaders, MixSummaryTable, useMixComparison } from './MixCompareView'
 import { preferredMonths } from '../calculations/mixBrief'
 
 const editor = (client: Client, id: string) => `#client/${client.id}/proposal/${id}`
@@ -59,7 +60,13 @@ function MixFacts({ mix, summary }: { mix: NonNullable<Proposal['mix']>; summary
 
 // The mixes built for the case: each can be edited, copied or removed, and one is chosen for submission.
 function CaseMixes({ vault, client, crm, submitted }: { vault: Vault; client: Client; crm: Crm; submitted: boolean }) {
+  const { limits } = useBankData()
   const mixes = caseMixes(crm, client.id)
+  const named = mixes.map((item, index) => ({ id: item.id, name: mixName(item, index), mix: item.mix }))
+  const comparison = useMixComparison(client, named, limits, vault.data?.preferences?.target)
+  // With two complete mixes or more, each mix shows its details, strengths and weaknesses.
+  const compared = comparison.columns.length > 1
+  const detail = new Map(comparison.columns.map(column => [column.id, column]))
   const selected = requestedMix(crm, client.id)
   const [renaming, setRenaming] = useState<string>()
   const [name, setName] = useState('')
@@ -74,6 +81,7 @@ function CaseMixes({ vault, client, crm, submitted }: { vault: Vault; client: Cl
       </div>
       {mixes.length === 0 && <p className="quiet-text">עדיין לא נבנה תמהיל לתיק. אפשר לבנות כמה תמהילים, להשוות ביניהם ולבחור את התמהיל שמגישים לבנקים.</p>}
       {mixes.length > 1 && !selected && <p className="calc-warning">יש לבחור את התמהיל שמגישים לבנקים.</p>}
+      {compared && <MixLeaders client={client} result={comparison} />}
       <ul className="case-mix-list">{mixes.map((mix, index) => {
         const isSelected = selected?.id === mix.id
         const title = mixName(mix, index)
@@ -81,8 +89,10 @@ function CaseMixes({ vault, client, crm, submitted }: { vault: Vault; client: Cl
           <div className="case-mix-head">
             <h3>{title}</h3>
             {isSelected && <span className="stage-chip status-chosen"><Check size={13} aria-hidden="true" /> נבחר להגשה</span>}
+            {!isSelected && compared && comparison.fit?.id === mix.id && <FitTag />}
           </div>
-          {mix.mix && <MixFacts mix={mix.mix} summary={summarizeMix(mix.mix)} />}
+          {compared && detail.get(mix.id) ? <MixDetail column={detail.get(mix.id)!} open={isSelected} />
+            : mix.mix && <MixFacts mix={mix.mix} summary={summarizeMix(mix.mix)} />}
           {renaming === mix.id && <form className="calc-form" onSubmit={event => {
             event.preventDefault()
             void act(current => renameMix(current, mix.id, name)).then(done => done && setRenaming(undefined))
@@ -116,43 +126,9 @@ function CaseMixes({ vault, client, crm, submitted }: { vault: Vault; client: Cl
           </div>
         </li>
       })}</ul>
-      {mixes.length > 1 && <MixComparison mixes={mixes} selectedId={selected?.id} />}
+      {compared && <MixSummaryTable result={comparison} mixes={named} selectedId={selected?.id} />}
     </section>
   )
-}
-
-// The case's mixes side by side; the lowest value in each row is marked.
-function MixComparison({ mixes, selectedId }: { mixes: Proposal[]; selectedId?: string }) {
-  const columns = mixes.flatMap((item, index) => {
-    const summary = item.mix && summarizeMix(item.mix)
-    return item.mix && summary ? [{ id: item.id, name: mixName(item, index), summary, stress: stressPeak(item.mix), shares: trackShares(item.mix) }] : []
-  })
-  if (columns.length < 2) return <p className="financing-hint">ההשוואה מוצגת כשיש לפחות שני תמהילים שלמים.</p>
-  const row = (label: string, value: (column: (typeof columns)[number]) => number | undefined, format = (number: number) => formatMoney(number, 0), lowest = true) => {
-    const known = columns.map(value).filter((item): item is number => item !== undefined)
-    const best = lowest && known.length > 1 ? Math.min(...known) : undefined
-    return <tr><th scope="row">{label}</th>{columns.map(column => {
-      const result = value(column)
-      return <td key={column.id} className={result !== undefined && result === best ? 'best' : undefined}><bdi>{result === undefined ? '—' : format(result)}</bdi></td>
-    })}</tr>
-  }
-  const percent = (number: number) => `${Math.round(number)}%`
-  return <>
-    <h3 className="case-mix-compare-title">השוואה בין התמהילים</h3>
-    <p className="financing-hint">הערך הנמוך בכל שורה מודגש. תרחיש קיצון: פריים עולה ב־2% ומדד 3% בשנה, מהשנה השנייה.</p>
-    <div className="schedule-scroll compare-scroll" tabIndex={0} role="region" aria-label="טבלת השוואת תמהילים">
-      <table className="schedule-table compare-table">
-        <thead><tr><th scope="col">מדד</th>{columns.map(column => <th scope="col" key={column.id}>{column.name}{column.id === selectedId && ' ✓'}</th>)}</tr></thead>
-        <tbody>
-          {metrics.map(([label, key]) => <Fragment key={key}>{row(label, column => column.summary[key],
-            key === 'perShekel' ? number => number.toFixed(2) : undefined)}</Fragment>)}
-          {row('החזר מרבי בתרחיש קיצון', column => column.stress)}
-          {row('חלק הפריים', column => column.shares?.prime, percent, false)}
-          {row('חלק צמוד למדד', column => column.shares?.indexed, percent, false)}
-        </tbody>
-      </table>
-    </div>
-  </>
 }
 
 function Submit({ vault, client, offers }: { vault: Vault; client: Client; offers: Proposal[] }) {

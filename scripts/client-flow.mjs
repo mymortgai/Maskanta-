@@ -127,7 +127,7 @@ try {
   await page.getByRole('heading', { name: 'תמהיל 1', exact: true }).waitFor()
   await mixes.first().getByRole('button', { name: 'שכפול' }).click()
   await page.getByRole('heading', { name: 'תמהיל 1 (עותק)', exact: true }).waitFor()
-  await page.getByRole('heading', { name: 'השוואה בין התמהילים', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'טבלה מסכמת', exact: true }).waitFor()
   assert.equal(await page.locator('.case-mix.selected h3').innerText(), 'תמהיל 1')
   await mixes.nth(1).getByRole('button', { name: 'שינוי שם' }).click()
   await page.getByLabel('שם התמהיל', { exact: true }).fill('חלופה יציבה')

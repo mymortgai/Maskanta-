@@ -391,3 +391,50 @@
 .case-mix-confirm { background: #f6f8fb; border-radius: 10px; padding: 10px 12px; }
 .case-mix-confirm p { margin: 0 0 8px; color: var(--ink, inherit); }
 .case-mix-compare-title { margin: 18px 0 4px; }
+
+/* Comparing the case's mixes: leaders, a card per mix, and a summary table with fixed labels. */
+.mix-leaders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.mix-leaders div { background: #f6f8fb; border-radius: 12px; padding: 9px 10px; margin: 0; }
+.mix-leaders dt { color: var(--muted); font-size: .82rem; display: flex; align-items: center; gap: 4px; }
+.mix-leaders dd { margin: 2px 0 0; font-weight: 800; }
+.mix-leaders .fit { grid-column: 1 / -1; background: #eaf1fb; border: 1px solid #c9d8ef; }
+.mix-leaders .fit dd { color: var(--brand); }
+.mix-cards { display: grid; gap: 12px; margin-top: 12px; }
+.mix-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface); }
+.mix-card.selected { border: 2px solid var(--brand); }
+.mix-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mix-card-head h4 { margin: 0; font-size: 1.05rem; }
+.mix-card-head .stage-chip, .mix-fit-tag { display: inline-flex; align-items: center; gap: 4px; }
+.mix-fit-tag { font-size: .78rem; font-weight: 700; color: var(--brand); }
+.mix-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; margin: 10px 0 4px; background: var(--line); }
+.mix-bar i { display: block; }
+.part-fixed { background: #0b3a75; }
+.part-indexed { background: #d98a1c; }
+.part-prime { background: #02938f; }
+.part-variable { background: #8a6fd1; }
+.mix-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .78rem; color: var(--muted); }
+.mix-legend b { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-inline-end: 4px; }
+.mix-tracks { width: 100%; border-collapse: collapse; font-size: .82rem; margin-top: 8px; }
+.mix-tracks th, .mix-tracks td { padding: 6px 3px; border-bottom: 1px solid var(--line); text-align: start; }
+.mix-tracks thead th { color: var(--muted); font-weight: 600; }
+.mix-tracks tbody th { font-weight: 600; }
+.mix-tracks small { font-weight: 400; }
+.mix-tracks-fold summary { cursor: pointer; color: var(--brand); font-weight: 700; font-size: .88rem; margin-top: 8px; min-height: 32px; display: flex; align-items: center; }
+.mix-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 0; }
+.mix-numbers div { background: #f6f8fb; border-radius: 10px; padding: 7px; margin: 0; }
+.mix-numbers dt { font-size: .74rem; color: var(--muted); }
+.mix-numbers dd { margin: 0; font-weight: 800; font-size: .92rem; }
+.mix-pros-cons { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px; font-size: .86rem; line-height: 1.4; }
+.mix-pros-cons li { display: flex; gap: 6px; align-items: flex-start; }
+.mix-pros-cons svg { flex: none; margin-top: 2px; }
+.mix-pros-cons .pro { color: #0f4f4c; }
+.mix-pros-cons .con { color: #7a3d00; }
+.mix-table-title { margin: 16px 0 4px; }
+.mix-summary-table th[scope="row"] { position: sticky; inset-inline-start: 0; background: var(--surface); z-index: 1; min-width: 118px; box-shadow: -6px 0 6px -6px rgba(0, 0, 0, .15); }
+.mix-summary-table thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 2; }
+.mix-table-section th[scope="row"] { background: #f6f8fb; color: var(--muted); }
+@media print {
+  .mix-card { break-inside: avoid; }
+  .mix-summary-table th[scope="row"] { position: static; box-shadow: none; }
+  .mix-bar i, .mix-legend b { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

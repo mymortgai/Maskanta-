@@ -4,6 +4,10 @@ import type { Vault } from '../storage/useVault'
 import { formatMoney } from '../calculations/display'
 import { caseReport, type ReportColumn } from '../calculations/report'
 import { crmOf, dayLabel, Locked } from './crmShared'
+import { caseMixes, mixName, requestedMix } from '../storage/crm'
+import { summarizeMix } from '../calculations/mixInput'
+import { useBankData } from '../storage/BankData'
+import { MixCompareView } from './MixCompareView'
 
 const percent = (value: number) => `${value.toLocaleString('he-IL', { maximumFractionDigits: 2 })}%`
 const money = (value: number) => formatMoney(value, 0)
@@ -18,6 +22,8 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
   const client = crm?.clients.find(item => item.id === clientId)
   const [note, setNote] = useState('')
   const [showOffers, setShowOffers] = useState(true)
+  const [showMixes, setShowMixes] = useState(true)
+  const { limits } = useBankData()
 
   useEffect(() => {
     if (!client) return
@@ -33,6 +39,8 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
   const profile = vault.data?.workspace?.profile
   const today = new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
   const empty = !report.requested && report.offers.length === 0
+  const mixes = caseMixes(crm, client.id).map((item, index) => ({ id: item.id, name: mixName(item, index), mix: item.mix }))
+  const comparable = mixes.filter(item => item.mix && summarizeMix(item.mix)).length > 1
 
   return (
     <>
@@ -46,6 +54,9 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
           <label className="calc-field">הערה ללקוח (רשות)
             <textarea value={note} maxLength={1200} rows={3} onChange={event => setNote(event.target.value)} />
           </label>
+          {comparable && <label className="mix-check">
+            <input type="checkbox" checked={showMixes} onChange={event => setShowMixes(event.target.checked)} />השוואת תמהילים
+          </label>}
           {report.offers.length > 0 && <label className="mix-check">
             <input type="checkbox" checked={showOffers} onChange={event => setShowOffers(event.target.checked)} />השוואת הצעות הבנקים
           </label>}
@@ -96,6 +107,12 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
             <div><dt>החזר חודשי מרבי</dt><dd><bdi>{money(report.requested.summary.peak)}</bdi></dd></div>
             <div><dt>סך תשלומים</dt><dd><bdi>{money(report.requested.summary.total)}</bdi></dd></div>
           </dl>
+        </section>}
+
+        {comparable && showMixes && <section className="report-mixes">
+          <h3>השוואת תמהילים</h3>
+          <MixCompareView client={client} mixes={mixes} selectedId={requestedMix(crm, client.id)?.id}
+            limits={limits} target={vault.data?.preferences?.target} />
         </section>}
 
         {report.chosen && <section className="report-chosen">

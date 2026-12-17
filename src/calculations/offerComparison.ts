@@ -49,7 +49,7 @@ export function offerColumns(requested: Proposal | undefined, offers: Proposal[]
 }
 
 // One row per track of each kind, matched across offers by kind and order: the first prime with the first prime.
-export function rateRows(columns: OfferColumn[]) {
+export function rateRows(columns: Pick<OfferColumn, 'mix' | 'requested'>[]) {
   const keyed = columns.map(column => {
     const seen = new Map<string, number>()
     return new Map(column.mix.tracks.map(track => {
