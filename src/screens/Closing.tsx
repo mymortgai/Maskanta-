@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Banknote, CalendarClock, CircleAlert, Copy, Plus, Trash2, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
+import { Banknote, CalendarClock, Flag, CircleAlert, Copy, Plus, Trash2, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { maxPayments, payoutFromSchedule, savePayout, type Tranche, saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
+import { closeCase, maxPayments, payoutFromSchedule, savePayout, type Tranche, saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
 import { useBankData } from '../storage/BankData'
-import { appraisalCheck, approvalCheck, insuranceCheck, payoutCheck } from '../calculations/closing'
+import { appraisalCheck, approvalCheck, closingReadiness, insuranceCheck, payoutCheck } from '../calculations/closing'
 import { formatMoney, groupDigits } from '../calculations/display'
 import { summarizeMix } from '../calculations/mixInput'
 import { dayLabel } from './crmShared'
@@ -469,6 +469,39 @@ export function PayoutCard({ vault, client }: { vault: Vault; client: Client }) 
         <p className="quiet-text">רושמים מתי ובכמה פעימות הבנק מעביר את ההלוואה למוכר.</p>
         <button type="button" className="calculate-button" onClick={open}>רישום העברת הכסף</button>
       </>}
+    </section>
+  )
+}
+
+// What is left before the case closes, and the button that closes it.
+export function ClosingReadinessCard({ vault, client, chosen }: { vault: Vault; client: Client; chosen?: Proposal }) {
+  const { limits } = useBankData()
+  const [confirming, setConfirming] = useState(false)
+  if (client.stage === 'closed') return <section className="panel closing-card" aria-labelledby="closing-ready">
+    <h2 id="closing-ready"><Flag size={18} aria-hidden="true" />התיק נסגר</h2>
+    {client.closedAt && <p className="quiet-text">נסגר ב־{new Date(client.closedAt).toLocaleDateString('he-IL')}.</p>}
+  </section>
+  const offerAmount = chosen?.mix ? summarizeMix(chosen.mix)?.amount : undefined
+  const items = closingReadiness(client, offerAmount, chosen?.costs?.insurance, limits, localDate())
+  const open = items.filter(item => !item.done).length
+  const close = () => void vault.crm(crm => closeCase(crm, client.id))
+
+  return (
+    <section className="panel closing-card closing-ready" aria-labelledby="closing-ready">
+      <h2 id="closing-ready"><Flag size={18} aria-hidden="true" />מוכנות לסגירה</h2>
+      <p className="doc-progress"><strong>הושלמו <bdi>{items.length - open}</bdi> מתוך <bdi>{items.length}</bdi></strong></p>
+      <ul className="feasibility-notes">{items.map(item => <li key={item.label} className={item.done ? 'feasibility-ok' : undefined}>
+        {item.done ? <CircleCheck size={17} aria-hidden="true" /> : <CircleAlert size={17} aria-hidden="true" className="feasibility-warn" />}
+        <span><strong>{item.label}</strong>{item.detail && <> · {item.detail}</>}</span>
+      </li>)}</ul>
+      {confirming ? <div className="saved-confirm">
+        <p>{open ? `עדיין פתוחים ${open} חלקים. לסגור את התיק בכל זאת?` : 'לסגור את התיק?'} המשימות הפתוחות של שלב האישור הסופי ייסגרו.</p>
+        <div className="entry-actions">
+          <button type="button" className="calculate-button" disabled={vault.busy} onClick={close}>אישור סגירה</button>
+          <button type="button" className="pill secondary-action" onClick={() => setConfirming(false)}>ביטול</button>
+        </div>
+      </div> : <button type="button" className={open ? 'pill secondary-action' : 'calculate-button'} disabled={vault.busy}
+        onClick={() => setConfirming(true)}><Flag size={16} aria-hidden="true" /> סגירת התיק</button>}
     </section>
   )
 }

@@ -604,6 +604,14 @@ export function saveInsurance(crm: Crm, clientId: string, insurance: Insurance, 
   }
 }
 
+// Closes the case once final approval is done: the stage's open tasks are closed with it.
+export function closeCase(crm: Crm, clientId: string, today = localDate(), now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client || client.stage === 'closed') return crm
+  const next = moveStage(crm, clientId, 'closed', today, now)
+  return { ...next, tasks: next.tasks.map(task => task.clientId === clientId && !task.done && task.stage === 'approval' ? { ...task, done: true } : task) }
+}
+
 /** Adds a call or an offer version to an offer's history, keeping the latest entries. */
 export function withOfferEvent(offer: Proposal, event: OfferEvent): Proposal {
   return { ...offer, history: [...offer.history ?? [], event].slice(-maxOfferEvents), updated: event.at }

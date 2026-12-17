@@ -160,3 +160,33 @@ test('tranches keep one reminder each until paid, and are checked against the lo
   assert.deepEqual(payoutCheck(crm.clients[0], crm.clients[0].closing.payout).warnings, [])
   assert.equal(validCrm(crm), true)
 })
+
+import { closingReadiness } from '../src/calculations/closing.ts'
+import { closeCase } from '../src/storage/crm.ts'
+
+test('closing readiness lists each part of final approval', () => {
+  const empty = closingReadiness(dealClient(), undefined, undefined, limits, '2026-12-17')
+  assert.deepEqual(empty.map(item => item.done), [false, false, false, false, false, false])
+  assert.equal(empty[3].detail, 'טרם נפתחה רשימה')
+  const ready = { ...dealClient(),
+    documents: [{ id: 'd', title: 'x', received: true, stage: 'closing' }],
+    closing: {
+      approval: { date: '2026-12-01', validUntil: '2027-03-01', amount: '1000000' },
+      appraisal: { value: '1400000' },
+      insurance: { life: { company: 'הראל', pledged: true }, property: { viaBank: true } },
+      signing: { date: '2026-12-15' },
+      payout: [{ date: '2026-12-16', amount: '1000000', done: true }],
+    } }
+  assert.ok(closingReadiness(ready, 1000000, undefined, limits, '2026-12-17').every(item => item.done))
+  const future = { ...ready, closing: { ...ready.closing, signing: { date: '2027-01-10' } } }
+  assert.equal(closingReadiness(future, 1000000, undefined, limits, '2026-12-17')[4].detail, 'נקבעו ל־10.01.2027')
+})
+
+test('closing the case closes the final-approval tasks', () => {
+  let crm = { clients: [dealClient()], meetings: [], proposals: [],
+    tasks: [{ id: 'a', clientId: 'c', title: 'x', done: false, created: 1, stage: 'approval' }, { id: 'b', clientId: 'c', title: 'y', done: false, created: 1 }] }
+  crm = closeCase(crm, 'c', '2026-12-17', 5)
+  assert.equal(crm.clients[0].stage, 'closed')
+  assert.equal(crm.clients[0].closedAt, 5)
+  assert.deepEqual(crm.tasks.map(task => task.done), [true, false])
+})

@@ -94,3 +94,33 @@ export function payoutCheck(client: Client, tranches: Tranche[] | undefined): Pa
   const missing = !items.length ? ['פעימות ההלוואה'] : items.some(item => !item.date) ? ['מועד לכל פעימה'] : []
   return { total, target, paid: items.filter(item => item.done).length, warnings, missing }
 }
+
+export type ReadinessItem = { label: string; done: boolean; detail?: string }
+
+/** Everything final approval needs before the case is closed, each with what is still open. */
+export function closingReadiness(client: Client, offerAmount: number | undefined, quotedInsurance: string | undefined,
+  limits: Limits | undefined, today: string): ReadinessItem[] {
+  const closing = client.closing ?? {}
+  const approval = approvalCheck(client, closing.approval, offerAmount, today)
+  const appraisal = appraisalCheck(client, closing.appraisal, limits, today)
+  const insurance = insuranceCheck(closing.insurance, quotedInsurance)
+  const documents = (client.documents ?? []).filter(item => item.stage === 'closing')
+  const received = documents.filter(item => item.received).length
+  const signing = closing.signing
+  const payout = payoutCheck(client, closing.payout)
+  const expired = approval.daysLeft !== undefined && approval.daysLeft < 0
+  const overLimit = appraisal.ltv !== undefined && appraisal.ltvLimit !== undefined && appraisal.ltv - appraisal.ltvLimit > 1e-9
+  return [
+    { label: 'אישור עקרוני', done: Boolean(closing.approval) && !expired && approval.missing.length === 0,
+      detail: !closing.approval ? 'טרם נרשם' : expired ? 'התוקף פג' : approval.missing.join(', ') || undefined },
+    { label: 'שמאות', done: Boolean(closing.appraisal?.value) && !overLimit,
+      detail: !closing.appraisal?.value ? 'לא נרשם שווי' : overLimit ? 'שיעור המימון לפי השמאות גבוה מהמותר' : undefined },
+    { label: 'ביטוחים', done: insurance.missing.length === 0, detail: insurance.missing.join(', ') || undefined },
+    { label: 'מסמכים לבנק', done: documents.length > 0 && received === documents.length,
+      detail: documents.length ? received < documents.length ? `התקבלו ${received} מתוך ${documents.length}` : undefined : 'טרם נפתחה רשימה' },
+    { label: 'חתימות', done: Boolean(signing?.date && signing.date <= today),
+      detail: !signing?.date ? 'טרם נקבע מועד' : signing.date > today ? `נקבעו ל־${signing.date.split('-').reverse().join('.')}` : undefined },
+    { label: 'העברת הכסף', done: Boolean(closing.payout?.length) && payout.paid === closing.payout!.length,
+      detail: !closing.payout?.length ? 'טרם נרשמה' : payout.paid < closing.payout.length ? `הועברו ${payout.paid} מתוך ${closing.payout.length}` : undefined },
+  ]
+}
