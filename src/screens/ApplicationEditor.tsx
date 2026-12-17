@@ -6,6 +6,7 @@ import {
 } from '../storage/crm'
 import { ApplicationTotals, BorrowerApplicationFields, caseAmountInput } from './ApplicationFields'
 import { primaryIncomeSource } from '../calculations/clientInput'
+import { MixPreferencesFields } from './MixPreferencesFields'
 import { dealTypes, type DealType } from '../storage/preferences'
 
 const emptyBorrower: Borrower = { name: '', income: '', employment: 'salaried', commitments: '' }
@@ -74,6 +75,7 @@ export function ApplicationEditor({ form, canEditIdentity, onChange: set }: {
         </label>}
         <p className="financing-hint">תאריך לידה, הלוואות קיימות ושומות מס נמצאים בפרטי כל לווה.</p>
       </section>
+      <MixPreferencesFields value={application.mixPreferences} onChange={mixPreferences => setApplication({ mixPreferences })} />
       <details className="panel overview-disclosure">
         <summary><strong>מטרת ההלוואה ופרטי הנכס</strong><ChevronDown size={16} aria-hidden="true" /></summary>
         <div className="mix-fields">

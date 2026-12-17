@@ -10,6 +10,8 @@ import {
   type Client, type Crm, type Proposal,
 } from '../storage/crm'
 import { dayLabel } from './crmShared'
+import { MixBrief } from './MixBrief'
+import { preferredMonths } from '../calculations/mixBrief'
 
 const editor = (client: Client, id: string) => `#client/${client.id}/proposal/${id}`
 
@@ -20,6 +22,7 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
 
   return (
     <div className="case-section">
+      <MixBrief client={client} mix={requested?.mix} target={vault.data?.preferences?.target} />
       <section className="panel">
         <div className="section-heading"><h2>תמהיל מבוקש</h2>
           <a href={editor(client, 'requested')}>{requested?.mix ? <><Pencil size={15} aria-hidden="true" /> עריכה</> : <><Layers size={15} aria-hidden="true" /> בניית תמהיל</>}</a>
@@ -188,7 +191,7 @@ export function proposalTarget(vault: Vault, client: Client, crm: Crm, id: strin
     initial: { kind: 'mix' as const, ...(initial ?? {
       total: client.loan, index: '0', scenarios: false, changeMonth: '13', rateIncrease: '2', indexIncrease: '2',
       custom: false, customIndex: '0', customRate: '0',
-      tracks: [{ id: 1, type: 'fixed' as const, allocation: 'amount' as const, share: client.loan, months: '360', rate: '',
+      tracks: [{ id: 1, type: 'fixed' as const, allocation: 'amount' as const, share: client.loan, months: preferredMonths(client.application?.mixPreferences), rate: '',
         useAnchor: false, anchor: '', margin: '0', reset: '60', repayment: 'annuity' as const, grace: 'none' as const, graceMonths: '0' }],
     }) },
     target: {

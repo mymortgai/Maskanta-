@@ -36,6 +36,13 @@ export function yearsSince(date: string | undefined, today = localDate()) {
 export const maritalStatusLabels = { single: 'רווק/ה', married: 'נשוי/אה', partners: 'ידועים בציבור', divorced: 'גרוש/ה', widowed: 'אלמן/ה', separated: 'פרוד/ה' } as const
 export const creditHistoryLabels = { clean: 'תקינה', issues: 'היו בעיות' } as const
 export const maxLoans = 10
+export const riskLabels = {
+  stable: 'יציבות: החזר קבוע וצפוי', balanced: 'איזון בין יציבות לחיסכון', saving: 'חיסכון: מוכן לשינויים בהחזר',
+} as const
+export const expectedChangeLabels = {
+  early: 'פירעון מוקדם צפוי', sale: 'מכירת נכס', inheritance: 'ירושה או סכום צפוי',
+  'income-up': 'עלייה צפויה בהכנסה', 'income-down': 'ירידה צפויה בהכנסה',
+} as const
 export const serviceTypeLabels = { military: 'שירות חובה', civilian: 'שירות לאומי / אזרחי', none: 'ללא שירות' } as const
 
 export type Borrower = {
@@ -76,7 +83,22 @@ export type Application = {
   propertyType?: DealType
   creditHistory?: keyof typeof creditHistoryLabels
   creditNotes?: string
+  mixPreferences?: MixPreferences
 }
+// What the client wants from the mix, gathered before it is built.
+export type MixPreferences = {
+  desiredPayment?: string
+  maxPayment?: string
+  termYears?: string
+  risk?: keyof typeof riskLabels
+  avoidIndexed?: boolean
+  limitPrime?: boolean
+  changes?: (keyof typeof expectedChangeLabels)[]
+  changeNotes?: string
+  bridge?: { amount: string; months: string }
+  refinance?: { tracks: RefinanceTrack[] }
+}
+export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
 export type LogItem = { at: number; text: string }
 export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment }
 export type Client = {
@@ -420,7 +442,24 @@ function isApplication(value: unknown) {
     optional(value.eligibilityNotes, entry => text(entry, 500)) &&
     optional(value.propertyType, entry => typeof entry === 'string' && Object.hasOwn(dealTypes, entry)) &&
     optional(value.creditHistory, entry => typeof entry === 'string' && Object.hasOwn(creditHistoryLabels, entry)) &&
-    optional(value.creditNotes, entry => text(entry, 500))
+    optional(value.creditNotes, entry => text(entry, 500)) &&
+    optional(value.mixPreferences, isMixPreferences)
+}
+
+const percentText = (value: unknown) => typeof value === 'string' && /^(?:\d{1,2}(?:\.\d{0,3})?)?$/.test(value)
+
+function isMixPreferences(value: unknown) {
+  return record(value) && optional(value.desiredPayment, caseAmount) && optional(value.maxPayment, caseAmount) &&
+    optional(value.termYears, entry => typeof entry === 'string' && /^(?:[1-9]|[12]\d|30)?$/.test(entry)) &&
+    optional(value.risk, entry => typeof entry === 'string' && Object.hasOwn(riskLabels, entry)) &&
+    optional(value.avoidIndexed, entry => typeof entry === 'boolean') && optional(value.limitPrime, entry => typeof entry === 'boolean') &&
+    optional(value.changes, items => Array.isArray(items) && items.length <= 5 &&
+      items.every(item => typeof item === 'string' && Object.hasOwn(expectedChangeLabels, item)) && new Set(items).size === items.length) &&
+    optional(value.changeNotes, entry => text(entry, 500)) &&
+    optional(value.bridge, item => record(item) && caseAmount(item.amount) && typeof item.months === 'string' && /^\d{0,3}$/.test(item.months)) &&
+    optional(value.refinance, item => record(item) && Array.isArray(item.tracks) && item.tracks.length <= 10 &&
+      item.tracks.every(track => record(track) && text(track.kind, 60) && caseAmount(track.balance) && percentText(track.rate) &&
+        typeof track.monthsLeft === 'string' && /^\d{0,3}$/.test(track.monthsLeft)))
 }
 
 function isClient(value: unknown) {
