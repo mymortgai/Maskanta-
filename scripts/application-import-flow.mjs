@@ -61,7 +61,7 @@ try {
   assert.equal(await page.getByLabel('סכום הלוואה (₪)', { exact: true }).inputValue(), '')
   await page.getByRole('button', { name: 'פתיחת תיק', exact: true }).click()
   await page.waitForURL(/#client\/[^/]+\/data$/)
-  await page.getByText('נתוני הבקשה', { exact: true }).waitFor()
+  await page.getByText('סיכום נתוני הלקוח', { exact: true }).waitFor()
   assert.match(await page.locator('.case-data-reader').innerText(), /2,200,000/)
   console.log('Searchable and scanned PDF imports passed, including review and saving.')
 } finally {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { PanelFold } from './PanelFold'
 import { groupDigits } from '../calculations/display'
 import {
   expectedChangeLabels, riskLabels, type MixPreferences, type RefinanceTrack,
@@ -14,9 +14,10 @@ const rateInput = (value: string) => {
 const digits = (value: string, size: number) => value.replace(/\D/g, '').slice(0, size)
 
 // The client's wishes for the mix: payment, term, risk, expected changes, bridging and refinancing.
-export function MixPreferencesFields({ value, onChange }: {
+export function MixPreferencesFields({ value, onChange, bare }: {
   value?: MixPreferences
   onChange: (next: MixPreferences) => void
+  bare?: boolean
 }) {
   const preferences = value ?? {}
   const set = (change: Partial<MixPreferences>) => onChange({ ...preferences, ...change })
@@ -27,8 +28,7 @@ export function MixPreferencesFields({ value, onChange }: {
   const [startOpen] = useState(() => Object.values(preferences).some(item => item !== undefined))
 
   return (
-    <details className="panel overview-disclosure" open={startOpen || undefined}>
-      <summary><strong>לבניית תמהיל</strong><ChevronDown size={16} aria-hidden="true" /></summary>
+    <PanelFold bare={bare} title="לבניית תמהיל" open={startOpen}>
       <div className="calc-form">
         <div className="mix-fields">
           <label className="calc-field">החזר חודשי רצוי (₪)
@@ -131,6 +131,6 @@ export function MixPreferencesFields({ value, onChange }: {
           </p>}
         </div>}
       </div>
-    </details>
+    </PanelFold>
   )
 }

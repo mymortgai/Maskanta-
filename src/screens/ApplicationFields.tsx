@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { localDate, maxLoans, yearsSince, type Borrower, type Client, type ExistingLoan } from '../storage/crm'
 import { applicationSummary, assessmentMonthly, loansTotal, monthsLeft } from '../calculations/clientInput'
@@ -6,26 +6,43 @@ import { formatMoney, groupDigits } from '../calculations/display'
 
 export const caseAmountInput = (value: string) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12)
 
+type BorrowerFieldsProps = {
+  borrower: Borrower
+  onChange: (change: Partial<Borrower>) => void
+  /** Shows the fields without the folding wrapper, as in the single-category editor. */
+  bare?: boolean
+}
+
+function Fold({ bare, title, count, onClose, children }: {
+  bare?: boolean; title: string; count?: number; onClose?: () => void; children: ReactNode
+}) {
+  if (bare) return <>{children}</>
+  return <details className="overview-disclosure application-extra" onToggle={onClose && (event => {
+    if (!event.currentTarget.open) onClose()
+  })}>
+    <summary><strong>{title}</strong>{count ? <small> ({count})</small> : null}<ChevronDown size={16} aria-hidden="true" /></summary>
+    {children}
+  </details>
+}
+
 export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange }: {
   borrower: Borrower
   canEditIdentity: boolean
   onChange: (change: Partial<Borrower>) => void
 }) {
+  return <>
+    <BorrowerPersonalFields borrower={borrower} canEditIdentity={canEditIdentity} onChange={onChange} />
+    <BorrowerIncomeFields borrower={borrower} onChange={onChange} />
+    <BorrowerLoanFields borrower={borrower} onChange={onChange} />
+  </>
+}
+
+export function BorrowerPersonalFields({ borrower, canEditIdentity, onChange, bare }: BorrowerFieldsProps & { canEditIdentity: boolean }) {
   const [identityVisible, setIdentityVisible] = useState(false)
-  const payslips = borrower.payslips ?? ['', '', '']
-  const additional = borrower.additionalIncome ?? []
-  const assessments = borrower.assessments ?? ['', '']
-  const loans = borrower.loans ?? []
   const age = yearsSince(borrower.birthDate)
-  const setLoans = (next: ExistingLoan[]) => onChange({ loans: next, commitments: loansTotal(next) })
-  const today = localDate()
   const contact = [['phone', 'טלפון הלווה', 30], ['email', 'דוא״ל', 120], ['address', 'כתובת מגורים', 160],
     ['employer', 'מקום עבודה', 100], ['jobTitle', 'תפקיד', 100]] as const
-  return <>
-    <details className="overview-disclosure application-extra" onToggle={event => {
-      if (!event.currentTarget.open) setIdentityVisible(false)
-    }}>
-      <summary><strong>פרטים אישיים ותעסוקה</strong><ChevronDown size={16} aria-hidden="true" /></summary>
+  return <Fold bare={bare} title="פרטים אישיים ותעסוקה" onClose={() => setIdentityVisible(false)}>
       <div className="mix-fields">
         {contact.map(([key, label, maxLength]) => <label className="calc-field" key={key}>{label}
           <input value={borrower[key] ?? ''} maxLength={maxLength}
@@ -53,9 +70,14 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
           </button>
         </> : <p className="financing-hint">להזנת מספר זהות יש לפתוח את הכספת עם קוד בן 12 תווים לפחות.</p>}
       </div>
-    </details>
-    <details className="overview-disclosure application-extra">
-      <summary><strong>תלושי שכר והכנסות נוספות</strong><ChevronDown size={16} aria-hidden="true" /></summary>
+  </Fold>
+}
+
+export function BorrowerIncomeFields({ borrower, onChange, bare }: BorrowerFieldsProps) {
+  const payslips = borrower.payslips ?? ['', '', '']
+  const additional = borrower.additionalIncome ?? []
+  const assessments = borrower.assessments ?? ['', '']
+  return <Fold bare={bare} title="תלושי שכר והכנסות נוספות">
       <div className="calc-form">
         {borrower.employment === 'self' && <>
           <h3>שומות מס (עצמאי)</h3>
@@ -111,9 +133,14 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
         {additional.length < 10 && <button type="button" className="pill secondary-action"
           onClick={() => onChange({ additionalIncome: [...additional, { source: '', amount: '' }] })}>הוספת הכנסה</button>}
       </div>
-    </details>
-    <details className="overview-disclosure application-extra">
-      <summary><strong>הלוואות קיימות</strong>{loans.length > 0 && <small> ({loans.length})</small>}<ChevronDown size={16} aria-hidden="true" /></summary>
+  </Fold>
+}
+
+export function BorrowerLoanFields({ borrower, onChange, bare }: BorrowerFieldsProps) {
+  const loans = borrower.loans ?? []
+  const setLoans = (next: ExistingLoan[]) => onChange({ loans: next, commitments: loansTotal(next) })
+  const today = localDate()
+  return <Fold bare={bare} title="הלוואות קיימות" count={loans.length}>
       <div className="calc-form">
         <p className="financing-hint">כשמפרטים הלוואות, סך ההתחייבויות לחודש מחושב מהן.</p>
         {loans.map((loan, index) => {
@@ -139,8 +166,7 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
         {loans.length < maxLoans && <button type="button" className="pill secondary-action"
           onClick={() => setLoans([...loans, { kind: '', monthly: '' }])}>הוספת הלוואה</button>}
       </div>
-    </details>
-  </>
+  </Fold>
 }
 
 export function ApplicationTotals({ client }: { client: Client }) {

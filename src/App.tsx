@@ -19,6 +19,9 @@ import { Report } from './screens/Report'
 import { ApplicationReport } from './screens/ApplicationReport'
 import { crmOf, Locked, LockScreen } from './screens/crmShared'
 import { stages, type Stage } from './storage/crm'
+import { isCaseSection } from './calculations/caseSections'
+
+const caseSectionOf = (value?: string) => isCaseSection(value) ? value : undefined
 
 type CalculatorDraft = Extract<EntryData, { kind: 'calculator' }>
 type MixDraft = Extract<EntryData, { kind: 'mix' }>
@@ -166,7 +169,8 @@ export function App() {
   }
   else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
   else if (section === 'client' && param) screen = <ClientCase key={route} vault={vault} id={param} openEntry={openEntry}
-    initialSection={extra === 'mixes' ? 'work' : extra === 'documents' ? 'documents' : extra === 'data' ? 'data' : undefined} />
+    initialSection={extra === 'mixes' ? 'work' : extra === 'documents' ? 'documents' : extra === 'data' ? 'data' : undefined}
+    dataSection={extra === 'data' ? caseSectionOf(route.split('/')[3]) : undefined} />
   else if (section === 'calendar') screen = <Calendar key={route} vault={vault} adding={param === 'new'} clientId={extra} />
   else if (route === 'tasks') screen = <Tasks vault={vault} />
   else if (route === 'calculators') screen = null

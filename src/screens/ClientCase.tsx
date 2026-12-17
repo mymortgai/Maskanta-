@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { FeasibilityCheck } from './FeasibilityCheck'
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Target, Trash2, UserRound } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Target, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
@@ -9,19 +8,21 @@ import {
   type Client, type DocumentItem, type Crm, type Stage,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
-import { bankList, stageTemplates } from '../storage/workspace'
+import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { Proposals } from './Proposals'
 import { ClientMessage } from './ClientMessage'
 import { DocumentPreview } from './DocumentPreview'
-import { ApplicationEditor, applicationIdentityProblem } from './ApplicationEditor'
-import { ApplicationReportContent } from './ApplicationReport'
+import { CaseDataSummary, CaseSectionEditor } from './CaseData'
+import type { CaseSection } from '../calculations/caseSections'
 
 const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
 type Section = keyof typeof sections
 const sectionIcons = { overview: LayoutGrid, data: ClipboardList, work: ListChecks, documents: FileText, schedule: CalendarDays, log: History }
 
-export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }: { vault: Vault; id: string; openEntry: (entry: Entry) => void; initialSection?: Section }) {
+export function ClientCase({ vault, id, openEntry, initialSection = 'overview', dataSection }: {
+  vault: Vault; id: string; openEntry: (entry: Entry) => void; initialSection?: Section; dataSection?: CaseSection
+}) {
   const [section, setSection] = useState<Section>(initialSection)
   const [stageDraft, setStageDraft] = useState<Stage>()
   const changeStageButton = useRef<HTMLButtonElement>(null)
@@ -94,14 +95,16 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview' }
       <div className="case-sections" role="group" aria-label="חלקי התיק">
         {(Object.keys(sections) as Section[]).map(item => {
           const Icon = sectionIcons[item]
-          return <button key={item} type="button" aria-pressed={section === item} onClick={() => setSection(item)}>
+          return <button key={item} type="button" aria-pressed={section === item} onClick={() => item === 'data' && dataSection ? window.location.hash = `client/${client.id}/data` : setSection(item)}>
             <Icon size={17} aria-hidden="true" />
             <span>{sections[item]}</span>
           </button>
         })}
       </div>
       {section === 'overview' && <Overview vault={vault} client={client} crm={crm} onOpenTasks={() => setSection('schedule')} />}
-      {section === 'data' && <Details key={client.id} vault={vault} client={client} />}
+      {section === 'data' && (dataSection
+        ? <CaseSectionEditor key={`${client.id}:${dataSection}`} vault={vault} client={client} section={dataSection} />
+        : <CaseDataSummary vault={vault} client={client} />)}
       {section === 'work' && <><Proposals vault={vault} client={client} crm={crm} /><Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} /></>}
       {section === 'documents' && <Documents vault={vault} client={client} />}
       {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
@@ -196,115 +199,6 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
         </div>
       </details>
     </div>
-  )
-}
-
-function Details({ vault, client }: { vault: Vault; client: Client }) {
-  const [editing, setEditing] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  async function remove() {
-    if (await vault.crm(crm => ({
-      clients: crm.clients.filter(item => item.id !== client.id),
-      meetings: crm.meetings.filter(item => item.clientId !== client.id),
-      tasks: crm.tasks.filter(item => item.clientId !== client.id),
-      proposals: crm.proposals.filter(item => item.clientId !== client.id),
-    }))) window.location.hash = 'clients'
-  }
-
-  if (editing) return <EditDetails client={client} vault={vault} onDone={didSave => {
-    setSaved(didSave)
-    setEditing(false)
-  }} />
-
-  return (
-    <div className="case-section case-data-reader">
-      <div className="section-heading">
-        <h2>נתוני הבקשה</h2>
-        <div className="case-data-actions">
-          <button type="button" className="calculate-button" onClick={() => setEditing(true)}>עריכת נתונים</button>
-          <a className="pill secondary-action" href={`#client/${client.id}/application-report`}>
-            <FileText size={16} aria-hidden="true" />סיכום בקשה (PDF)
-          </a>
-        </div>
-      </div>
-      {saved && <p role="status" className="financing-hint">הנתונים נשמרו.</p>}
-      {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
-      <section className="panel">
-        <h3>פרטי קשר</h3>
-        <p>{client.name}{client.phone && <> · <bdi>{client.phone}</bdi></>}</p>
-      </section>
-      <FeasibilityCheck client={client} target={vault.data?.preferences?.target} />
-      <div className="application-read-content">
-        <ApplicationReportContent client={client} />
-      </div>
-      {client.handoff && <section className="panel">
-        <h3>פרטי העברת התיק</h3>
-        {client.handoff.context && <p className="handoff-context">{client.handoff.context}</p>}
-        {client.handoff.feeAgreement && <p>{client.handoff.feeAgreement}</p>}
-      </section>}
-      <section className="panel danger-zone">
-        <h2>מחיקת התיק</h2>
-        {removing ? <>
-          <p>למחוק את {client.name} עם הפגישות והמשימות שלו? אי אפשר לבטל.</p>
-          <div className="entry-actions">
-            <button type="button" className="pill secondary-action mix-remove" disabled={vault.busy} onClick={() => void remove()}>אישור מחיקה</button>
-            <button type="button" className="pill secondary-action" onClick={() => setRemoving(false)}>ביטול</button>
-          </div>
-        </> : <button type="button" className="pill secondary-action mix-remove" onClick={() => setRemoving(true)}><Trash2 size={16} aria-hidden="true" /> מחיקת התיק</button>}
-      </section>
-    </div>
-  )
-}
-
-function EditDetails({ vault, client, onDone }: { vault: Vault; client: Client; onDone: (saved: boolean) => void }) {
-  const [form, setForm] = useState(client)
-  const [problem, setProblem] = useState('')
-  const set = (change: Partial<Client>) => { setProblem(''); setForm(current => ({ ...current, ...change })) }
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!form.name.trim()) return
-    const invalid = applicationIdentityProblem(form)
-    if (invalid) { setProblem(invalid); return }
-    const { phone, price, recognizedValue, loan, borrowers, application, handoff } = form
-    if (await update(vault, client.id, item => logged({
-      ...item, name: form.name.trim(), phone, price, recognizedValue, loan, borrowers, application, handoff,
-    }, 'הנתונים עודכנו'))) onDone(true)
-  }
-
-  return (
-    <form className="case-section" onSubmit={save}>
-      <section className="panel calc-form case-details-card" aria-labelledby="case-contact-deal">
-        <h2 id="case-contact-deal">עריכת נתונים</h2>
-        <div className="case-detail-group" role="group" aria-labelledby="case-contact-fields">
-          <h3 id="case-contact-fields"><UserRound size={17} aria-hidden="true" />פרטי קשר</h3>
-          <div className="case-detail-fields">
-            <label className="calc-field">שם<input value={form.name} maxLength={80} required onChange={event => set({ name: event.target.value })} /></label>
-            <label className="calc-field">טלפון<input type="tel" value={form.phone} maxLength={30} onChange={event => set({ phone: event.target.value })} /></label>
-          </div>
-        </div>
-      </section>
-      {form.handoff && <section className="panel calc-form">
-        <h2>פרטי העברת התיק</h2>
-        <label className="calc-field">מה כבר נעשה
-          <textarea rows={3} value={form.handoff.context} maxLength={1000}
-            onChange={event => form.handoff && set({ handoff: { ...form.handoff, context: event.target.value } })} />
-        </label>
-        <label className="calc-field">שכר טרחה מוסכם
-          <input value={form.handoff.feeAgreement} maxLength={160}
-            onChange={event => form.handoff && set({ handoff: { ...form.handoff, feeAgreement: event.target.value } })} />
-        </label>
-      </section>}
-      <ApplicationEditor form={form} canEditIdentity={vault.documentAccess} banks={bankList(vault.data?.workspace)} onChange={set} />
-      <FeasibilityCheck client={form} target={vault.data?.preferences?.target} />
-      {problem && <p role="alert" className="form-error">{problem}</p>}
-      {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
-      <div className="entry-actions case-edit-actions">
-        <button className="calculate-button" type="submit" disabled={vault.busy || !form.name.trim()}>שמירת נתונים</button>
-        <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => onDone(false)}>ביטול עריכה</button>
-      </div>
-    </form>
   )
 }
 

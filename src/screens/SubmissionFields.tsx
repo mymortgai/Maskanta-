@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { PanelFold } from './PanelFold'
 import { groupDigits } from '../calculations/display'
 import { banks as defaultBanks, maxPayments, purchaseTypeLabels, type Contact, type SellerPayment, type Submission } from '../storage/crm'
 import { caseAmountInput } from './ApplicationFields'
@@ -8,10 +8,11 @@ const code = (value: string) => value.replace(/[^\d/-]/g, '').slice(0, 12)
 const contacts = [['lawyer', 'עורך דין'], ['appraiser', 'שמאי'], ['seller', 'מוכר / קבלן']] as const
 
 // What the banks need for the submission. The account's bank is kept by name only, never an account number.
-export function SubmissionFields({ value, banks = defaultBanks, onChange }: {
+export function SubmissionFields({ value, banks = defaultBanks, onChange, bare }: {
   value?: Submission
   banks?: readonly string[]
   onChange: (next: Submission) => void
+  bare?: boolean
 }) {
   const submission = value ?? {}
   const set = (change: Partial<Submission>) => onChange({ ...submission, ...change })
@@ -27,8 +28,7 @@ export function SubmissionFields({ value, banks = defaultBanks, onChange }: {
   }
 
   return (
-    <details className="panel overview-disclosure" open={startOpen || undefined}>
-      <summary><strong>להגשה לבנקים</strong><ChevronDown size={16} aria-hidden="true" /></summary>
+    <PanelFold bare={bare} title="להגשה לבנקים" open={startOpen}>
       <div className="calc-form">
         <h3>פרטי הנכס</h3>
         <div className="mix-fields">
@@ -115,6 +115,6 @@ export function SubmissionFields({ value, banks = defaultBanks, onChange }: {
           </label>)}
         </fieldset>
       </div>
-    </details>
+    </PanelFold>
   )
 }
