@@ -16,6 +16,7 @@ import { Calendar } from './screens/Calendar'
 import { Tasks } from './screens/Tasks'
 import { proposalTarget } from './screens/Proposals'
 import { Report } from './screens/Report'
+import { ClosingReport } from './screens/ClosingReport'
 import { ApplicationReport } from './screens/ApplicationReport'
 import { crmOf, Locked, LockScreen } from './screens/crmShared'
 import { stages, type Stage } from './storage/crm'
@@ -164,6 +165,7 @@ export function App() {
   if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'}
     stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
   else if (section === 'client' && param && extra === 'report') screen = <Report vault={vault} clientId={param} />
+  else if (section === 'client' && param && extra === 'closing-report') screen = <ClosingReport vault={vault} clientId={param} />
   else if (section === 'client' && param && (extra === 'application-report' || extra === 'application-report-preview')) {
     screen = <ApplicationReport key={route} vault={vault} clientId={param} preview={extra === 'application-report-preview'} />
   }

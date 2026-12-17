@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Banknote, CalendarClock, Flag, CircleAlert, Copy, Plus, Trash2, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
+import { Banknote, FileText, CalendarClock, Flag, CircleAlert, Copy, Plus, Trash2, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import { closeCase, maxPayments, payoutFromSchedule, savePayout, type Tranche, saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
 import { useBankData } from '../storage/BankData'
@@ -480,6 +480,8 @@ export function ClosingReadinessCard({ vault, client, chosen }: { vault: Vault; 
   if (client.stage === 'closed') return <section className="panel closing-card" aria-labelledby="closing-ready">
     <h2 id="closing-ready"><Flag size={18} aria-hidden="true" />התיק נסגר</h2>
     {client.closedAt && <p className="quiet-text">נסגר ב־{new Date(client.closedAt).toLocaleDateString('he-IL')}.</p>}
+    <a className="pill secondary-action quick-action" href={`#client/${client.id}/closing-report`}>
+      <FileText size={16} aria-hidden="true" />סיכום אישור סופי ללקוח (PDF)</a>
   </section>
   const offerAmount = chosen?.mix ? summarizeMix(chosen.mix)?.amount : undefined
   const items = closingReadiness(client, offerAmount, chosen?.costs?.insurance, limits, localDate())
@@ -489,6 +491,8 @@ export function ClosingReadinessCard({ vault, client, chosen }: { vault: Vault; 
   return (
     <section className="panel closing-card closing-ready" aria-labelledby="closing-ready">
       <h2 id="closing-ready"><Flag size={18} aria-hidden="true" />מוכנות לסגירה</h2>
+      <a className="pill secondary-action quick-action" href={`#client/${client.id}/closing-report`}>
+        <FileText size={16} aria-hidden="true" />סיכום אישור סופי ללקוח (PDF)</a>
       <p className="doc-progress"><strong>הושלמו <bdi>{items.length - open}</bdi> מתוך <bdi>{items.length}</bdi></strong></p>
       <ul className="feasibility-notes">{items.map(item => <li key={item.label} className={item.done ? 'feasibility-ok' : undefined}>
         {item.done ? <CircleCheck size={17} aria-hidden="true" /> : <CircleAlert size={17} aria-hidden="true" className="feasibility-warn" />}
