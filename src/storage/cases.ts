@@ -1,7 +1,7 @@
 import { validDate, validPreferences, type Preferences } from './preferences.ts'
 import { calculatorIds } from '../catalog.ts'
 import type { DraftTrack } from '../types.ts'
-import { validCrm, type Client, type Meeting, type Proposal, type Task } from './crm.ts'
+import { maxCaseMixes, validCrm, type Client, type Meeting, type Proposal, type Task } from './crm.ts'
 import { validWorkspace, type Workspace } from './workspace.ts'
 
 export type EntryData =
@@ -66,5 +66,28 @@ export function readVault(value: unknown): VaultData {
   if (new TextEncoder().encode(JSON.stringify(value)).length > maxVaultSize) {
     throw new Error('הנתונים גדולים מדי.')
   }
-  return value as VaultData
+  return adoptCaseMixes(value as VaultData)
+}
+
+/**
+ * Mixes saved as calculations to a client's case move to the case's own list of mixes, where they
+ * can be compared and one chosen for submission. A case's single existing mix stays the selected one.
+ */
+export function adoptCaseMixes(data: VaultData): VaultData {
+  const clients = new Set((data.clients ?? []).map(client => client.id))
+  let proposals = [...data.proposals ?? []]
+  const ids = new Set(proposals.map(item => item.id))
+  const moved = new Set<string>()
+  for (const entry of [...data.entries].reverse()) {
+    if (entry.data.kind !== 'mix' || !entry.clientId || !clients.has(entry.clientId) || ids.has(entry.id)) continue
+    const clientId = entry.clientId
+    const mixes = proposals.filter(item => item.clientId === clientId && !item.bank)
+    if (mixes.length >= maxCaseMixes) continue
+    if (mixes.length === 1 && !mixes[0].selected && !moved.has(mixes[0].id)) proposals = proposals.map(item => item.id === mixes[0].id ? { ...item, selected: true } : item)
+    const mix: Partial<typeof entry.data> = { ...entry.data }
+    delete mix.kind
+    proposals.push({ id: entry.id, clientId, bank: '', status: 'received', notes: '', mix: mix as NonNullable<Proposal['mix']>, title: entry.title.trim().slice(0, 60), updated: entry.updated })
+    moved.add(entry.id)
+  }
+  return moved.size ? { ...data, proposals, entries: data.entries.filter(entry => !moved.has(entry.id)) } : data
 }

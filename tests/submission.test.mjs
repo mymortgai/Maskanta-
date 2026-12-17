@@ -23,7 +23,7 @@ test('readiness lists what the banks still need', () => {
   assert.equal(result.nextPayment, '2027-01-15')
   assert.deepEqual(result.missing, ['מסמכים (1 מתוך 2 התקבלו)'])
   const empty = submissionReadiness(blankClient('חדש'), false, today)
-  assert.deepEqual(empty.missing, ['תמהיל מבוקש', 'גוש וחלקה', 'סוג הרכישה', 'תאריך חתימת החוזה', 'לוח תשלומים למוכר', 'עורך דין', 'בנקים להגשה'])
+  assert.deepEqual(empty.missing, ['תמהיל להגשה', 'גוש וחלקה', 'סוג הרכישה', 'תאריך חתימת החוזה', 'לוח תשלומים למוכר', 'עורך דין', 'בנקים להגשה'])
 })
 
 test('a payment schedule that does not add up to the price is flagged', () => {

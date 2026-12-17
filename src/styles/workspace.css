@@ -379,3 +379,15 @@
 .closing-card .calc-field-group { position: relative; }
 .closing-card .calc-field-group .icon-button { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
 .closing-ready .feasibility-notes { margin-bottom: 12px; }
+
+/* The case's mixes: one card each, the one chosen for submission outlined. */
+.case-mix-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.case-mix { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 10px; }
+.case-mix.selected { border: 2px solid var(--brand); }
+.case-mix-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.case-mix-head h3 { margin: 0; font-size: 1.05rem; }
+.case-mix-head .stage-chip { display: inline-flex; align-items: center; gap: 4px; }
+.case-mix-actions { flex-wrap: wrap; }
+.case-mix-confirm { background: #f6f8fb; border-radius: 10px; padding: 10px 12px; }
+.case-mix-confirm p { margin: 0 0 8px; color: var(--ink, inherit); }
+.case-mix-compare-title { margin: 18px 0 4px; }

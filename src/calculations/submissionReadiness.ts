@@ -3,7 +3,7 @@ import type { Client } from '../storage/crm.ts'
 const known = (value?: string) => Boolean(value?.trim())
 
 // What is still missing before the case goes to the banks, and how the payment schedule adds up.
-export function submissionReadiness(client: Client, hasRequestedMix: boolean, today: string) {
+export function submissionReadiness(client: Client, hasRequestedMix: boolean, today: string, mixToChoose = false) {
   const submission = client.application?.submission ?? {}
   const payments = submission.payments ?? []
   const scheduled = payments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
@@ -12,7 +12,7 @@ export function submissionReadiness(client: Client, hasRequestedMix: boolean, to
   const documents = (client.documents ?? []).filter(item => item.stage !== 'closing')
   const received = documents.filter(item => item.received).length
   const missing = [
-    !hasRequestedMix && 'תמהיל מבוקש',
+    !hasRequestedMix && (mixToChoose ? 'בחירת תמהיל להגשה' : 'תמהיל להגשה'),
     !known(submission.block) || !known(submission.parcel) ? 'גוש וחלקה' : false,
     !submission.purchaseType && 'סוג הרכישה',
     !submission.contractDate && 'תאריך חתימת החוזה',

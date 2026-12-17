@@ -5,8 +5,8 @@ import { localDate, purchaseTypeLabels, type Client } from '../storage/crm'
 import { dayLabel } from './crmShared'
 
 // Whether the case has what the banks need, shown above the submit button.
-export function SubmissionReadiness({ client, hasRequestedMix }: { client: Client; hasRequestedMix: boolean }) {
-  const ready = submissionReadiness(client, hasRequestedMix, localDate())
+export function SubmissionReadiness({ client, hasRequestedMix, mixToChoose = false }: { client: Client; hasRequestedMix: boolean; mixToChoose?: boolean }) {
+  const ready = submissionReadiness(client, hasRequestedMix, localDate(), mixToChoose)
   const { submission } = ready
   const property = [submission.block && `גוש ${submission.block}`, submission.parcel && `חלקה ${submission.parcel}`,
     submission.subParcel && `תת־חלקה ${submission.subParcel}`, submission.rooms && `${submission.rooms} חדרים`,

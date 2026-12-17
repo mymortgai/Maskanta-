@@ -19,7 +19,7 @@ import { Report } from './screens/Report'
 import { ClosingReport } from './screens/ClosingReport'
 import { ApplicationReport } from './screens/ApplicationReport'
 import { crmOf, Locked, LockScreen } from './screens/crmShared'
-import { stages, type Stage } from './storage/crm'
+import { newId, stages, type Stage } from './storage/crm'
 import { isCaseSection } from './calculations/caseSections'
 
 const caseSectionOf = (value?: string) => isCaseSection(value) ? value : undefined
@@ -48,11 +48,13 @@ function readRoute() {
 }
 
 function ProposalScreen({ vault, clientId, id }: { vault: ReturnType<typeof useVault>; clientId: string; id: string }) {
+  // The id a new mix is saved under, so that saving it again updates the same mix.
+  const [freshId] = useState(newId)
   const crm = crmOf(vault)
   const back = <a className="back" href={`#client/${clientId}/mixes`}><ArrowRight size={17} aria-hidden="true" /> לתיק הלקוח</a>
   if (!crm) return <>{back}<h1>תמהיל</h1><Locked vault={vault} /></>
   const client = crm.clients.find(item => item.id === clientId)
-  const editing = client && proposalTarget(vault, client, crm, id)
+  const editing = client && proposalTarget(vault, client, crm, id, freshId)
   if (!editing) return <>{back}<h1>תמהיל</h1><p className="panel quiet">התמהיל לא נמצא.</p></>
   return <>{back}<Mixes key={`${vault.lockedVersion}:${clientId}:${id}`} vault={vault} initial={editing.initial} target={editing.target} /></>
 }
@@ -169,7 +171,7 @@ export function App() {
   else if (section === 'client' && param && (extra === 'application-report' || extra === 'application-report-preview')) {
     screen = <ApplicationReport key={route} vault={vault} clientId={param} preview={extra === 'application-report-preview'} />
   }
-  else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
+  else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen key={route} vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
   else if (section === 'client' && param) screen = <ClientCase key={route} vault={vault} id={param} openEntry={openEntry}
     initialSection={extra === 'mixes' ? 'work' : extra === 'closing' ? 'closing' : extra === 'documents' ? 'documents' : extra === 'data' ? 'data' : undefined}
     dataSection={extra === 'data' ? caseSectionOf(route.split('/')[3]) : undefined} />

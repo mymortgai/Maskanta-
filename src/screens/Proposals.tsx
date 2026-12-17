@@ -4,12 +4,12 @@ import { Check, ChevronDown, Stamp, CircleAlert, Copy, FileText, Layers, Message
 import { maxAttachment } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { formatMoney, groupDigits } from '../calculations/display'
-import { leaders, negotiationPoints, offerColumns, offerSavings, rateRows, type OfferColumn } from '../calculations/offerComparison'
-import { mixBrief } from '../calculations/mixBrief'
+import { leaders, negotiationPoints, offerColumns, offerSavings, rateRows, stressPeak, type OfferColumn } from '../calculations/offerComparison'
+import { mixBrief, trackShares } from '../calculations/mixBrief'
 import { useBankData } from '../storage/BankData'
 import { summarizeMix } from '../calculations/mixInput'
 import {
-  chooseOffer, daysLeft, localDate, logged, newId, proposalStatuses, receiveOffer, requestedMix, submitToBanks, withOfferEvent, finishNegotiation, stages, whatsappLink,
+  chooseOffer, daysLeft, localDate, logged, proposalStatuses, receiveOffer, requestedMix, submitToBanks, caseMixes, mixName, saveCaseMix, maxCaseMixes, renameMix, selectMix, duplicateMix, removeMix, withOfferEvent, finishNegotiation, stages, whatsappLink,
   type Client, type Crm, type OfferCosts, type Proposal,
 } from '../storage/crm'
 import { dayLabel } from './crmShared'
@@ -32,14 +32,9 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
   return (
     <div className="case-section">
       <MixBrief client={client} mix={requested?.mix} target={vault.data?.preferences?.target} />
-      <section className="panel">
-        <div className="section-heading"><h2>תמהיל מבוקש</h2>
-          <a href={editor(client, 'requested')}>{requested?.mix ? <><Pencil size={15} aria-hidden="true" /> עריכה</> : <><Layers size={15} aria-hidden="true" /> בניית תמהיל</>}</a>
-        </div>
-        {requested?.mix ? <MixFacts mix={requested.mix} summary={requestedSummary} />
-          : <p className="quiet-text">עדיין לא נבנה תמהיל לתיק. סכום ההלוואה מהתיק ימולא אוטומטית.</p>}
-      </section>
-      <SubmissionReadiness client={client} hasRequestedMix={Boolean(requestedSummary)} />
+      <CaseMixes vault={vault} client={client} crm={crm} submitted={offers.length > 0} />
+      <SubmissionReadiness client={client} hasRequestedMix={Boolean(requestedSummary)}
+        mixToChoose={!requested && caseMixes(crm, client.id).length > 1} />
       <Submit vault={vault} client={client} offers={offers} />
       {offers.map(offer => <OfferCard key={offer.id} vault={vault} client={client} offer={offer}
         points={negotiationPoints(columns, offer.id)} />)}
@@ -60,6 +55,104 @@ function MixFacts({ mix, summary }: { mix: NonNullable<Proposal['mix']>; summary
     <div><dt>החזר ראשון</dt><dd><bdi>{formatMoney(summary.first, 0)}</bdi></dd></div>
     <div><dt>סך תשלומים</dt><dd><bdi>{formatMoney(summary.total, 0)}</bdi></dd></div>
   </dl> : <p className="quiet-text">התמהיל לא שלם. פתח לעריכה והשלם סכומים וריביות.</p>
+}
+
+// The mixes built for the case: each can be edited, copied or removed, and one is chosen for submission.
+function CaseMixes({ vault, client, crm, submitted }: { vault: Vault; client: Client; crm: Crm; submitted: boolean }) {
+  const mixes = caseMixes(crm, client.id)
+  const selected = requestedMix(crm, client.id)
+  const [renaming, setRenaming] = useState<string>()
+  const [name, setName] = useState('')
+  const [confirm, setConfirm] = useState<{ id: string; action: 'remove' | 'select' }>()
+  const act = (change: (current: Crm) => Crm) => vault.crm(change).then(done => { if (done) setConfirm(undefined); return done })
+
+  return (
+    <section className="panel case-mixes" aria-labelledby={`mixes-${client.id}`}>
+      <div className="section-heading"><h2 id={`mixes-${client.id}`}>תמהילים</h2>
+        {mixes.length < maxCaseMixes && <a href={editor(client, 'new')}>{mixes.length
+          ? <><Plus size={15} aria-hidden="true" /> תמהיל חדש</> : <><Layers size={15} aria-hidden="true" /> בניית תמהיל</>}</a>}
+      </div>
+      {mixes.length === 0 && <p className="quiet-text">עדיין לא נבנה תמהיל לתיק. אפשר לבנות כמה תמהילים, להשוות ביניהם ולבחור את התמהיל שמגישים לבנקים.</p>}
+      {mixes.length > 1 && !selected && <p className="calc-warning">יש לבחור את התמהיל שמגישים לבנקים.</p>}
+      <ul className="case-mix-list">{mixes.map((mix, index) => {
+        const isSelected = selected?.id === mix.id
+        const title = mixName(mix, index)
+        return <li key={mix.id} className={isSelected ? 'case-mix selected' : 'case-mix'}>
+          <div className="case-mix-head">
+            <h3>{title}</h3>
+            {isSelected && <span className="stage-chip status-chosen"><Check size={13} aria-hidden="true" /> נבחר להגשה</span>}
+          </div>
+          {mix.mix && <MixFacts mix={mix.mix} summary={summarizeMix(mix.mix)} />}
+          {renaming === mix.id && <form className="calc-form" onSubmit={event => {
+            event.preventDefault()
+            void act(current => renameMix(current, mix.id, name)).then(done => done && setRenaming(undefined))
+          }}>
+            <label className="calc-field">שם התמהיל<input value={name} maxLength={60} required onChange={event => setName(event.target.value)} /></label>
+            <div className="entry-actions">
+              <button className="pill secondary-action" type="submit" disabled={vault.busy || !name.trim()}>שמירת השם</button>
+              <button className="pill secondary-action" type="button" onClick={() => setRenaming(undefined)}>ביטול</button>
+            </div>
+          </form>}
+          {confirm?.id === mix.id && <div className="case-mix-confirm" role="alert">
+            <p>{confirm.action === 'remove' ? `למחוק את ${title}?`
+              : 'ההצעות שכבר התקבלו מהבנקים מתייחסות לתמהיל הקודם. לבחור את התמהיל הזה להגשה בכל זאת?'}</p>
+            <div className="entry-actions">
+              <button type="button" className={`pill secondary-action${confirm.action === 'remove' ? ' mix-remove' : ''}`} disabled={vault.busy}
+                onClick={() => void act(current => confirm.action === 'remove' ? removeMix(current, client.id, mix.id) : selectMix(current, client.id, mix.id))}>
+                {confirm.action === 'remove' ? 'אישור מחיקה' : 'אישור בחירה'}</button>
+              <button type="button" className="pill secondary-action" onClick={() => setConfirm(undefined)}>ביטול</button>
+            </div>
+          </div>}
+          <div className="entry-actions case-mix-actions">
+            <a className="pill secondary-action" href={editor(client, mix.id)}><Pencil size={15} aria-hidden="true" /> עריכה</a>
+            {!isSelected && <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => submitted
+              ? setConfirm({ id: mix.id, action: 'select' }) : void act(current => selectMix(current, client.id, mix.id))}>
+              <Check size={15} aria-hidden="true" /> בחירה להגשה</button>}
+            {mixes.length < maxCaseMixes && mix.mix && <button type="button" className="pill secondary-action" disabled={vault.busy}
+              onClick={() => void act(current => duplicateMix(current, client.id, mix.id))}><Copy size={15} aria-hidden="true" /> שכפול</button>}
+            <button type="button" className="pill secondary-action" onClick={() => { setName(title); setRenaming(mix.id) }}>שינוי שם</button>
+            <button type="button" className="pill secondary-action mix-remove" onClick={() => setConfirm({ id: mix.id, action: 'remove' })}>
+              <Trash2 size={15} aria-hidden="true" /> מחיקה</button>
+          </div>
+        </li>
+      })}</ul>
+      {mixes.length > 1 && <MixComparison mixes={mixes} selectedId={selected?.id} />}
+    </section>
+  )
+}
+
+// The case's mixes side by side; the lowest value in each row is marked.
+function MixComparison({ mixes, selectedId }: { mixes: Proposal[]; selectedId?: string }) {
+  const columns = mixes.flatMap((item, index) => {
+    const summary = item.mix && summarizeMix(item.mix)
+    return item.mix && summary ? [{ id: item.id, name: mixName(item, index), summary, stress: stressPeak(item.mix), shares: trackShares(item.mix) }] : []
+  })
+  if (columns.length < 2) return <p className="financing-hint">ההשוואה מוצגת כשיש לפחות שני תמהילים שלמים.</p>
+  const row = (label: string, value: (column: (typeof columns)[number]) => number | undefined, format = (number: number) => formatMoney(number, 0), lowest = true) => {
+    const known = columns.map(value).filter((item): item is number => item !== undefined)
+    const best = lowest && known.length > 1 ? Math.min(...known) : undefined
+    return <tr><th scope="row">{label}</th>{columns.map(column => {
+      const result = value(column)
+      return <td key={column.id} className={result !== undefined && result === best ? 'best' : undefined}><bdi>{result === undefined ? '—' : format(result)}</bdi></td>
+    })}</tr>
+  }
+  const percent = (number: number) => `${Math.round(number)}%`
+  return <>
+    <h3 className="case-mix-compare-title">השוואה בין התמהילים</h3>
+    <p className="financing-hint">הערך הנמוך בכל שורה מודגש. תרחיש קיצון: פריים עולה ב־2% ומדד 3% בשנה, מהשנה השנייה.</p>
+    <div className="schedule-scroll compare-scroll" tabIndex={0} role="region" aria-label="טבלת השוואת תמהילים">
+      <table className="schedule-table compare-table">
+        <thead><tr><th scope="col">מדד</th>{columns.map(column => <th scope="col" key={column.id}>{column.name}{column.id === selectedId && ' ✓'}</th>)}</tr></thead>
+        <tbody>
+          {metrics.map(([label, key]) => <Fragment key={key}>{row(label, column => column.summary[key],
+            key === 'perShekel' ? number => number.toFixed(2) : undefined)}</Fragment>)}
+          {row('החזר מרבי בתרחיש קיצון', column => column.stress)}
+          {row('חלק הפריים', column => column.shares?.prime, percent, false)}
+          {row('חלק צמוד למדד', column => column.shares?.indexed, percent, false)}
+        </tbody>
+      </table>
+    </div>
+  </>
 }
 
 function Submit({ vault, client, offers }: { vault: Vault; client: Client; offers: Proposal[] }) {
@@ -98,7 +191,7 @@ function Submit({ vault, client, offers }: { vault: Vault; client: Client; offer
         </label>)}
       </fieldset>
       <label className="calc-field">בנק אחר<input value={other} maxLength={60} onChange={event => setOther(event.target.value)} /></label>
-      <p className="financing-hint">לכל בנק נפתחת הצעה עם עותק של התמהיל המבוקש, ומשימת מעקב בעוד 5 ימים.</p>
+      <p className="financing-hint">לכל בנק נפתחת הצעה עם עותק של התמהיל שנבחר להגשה, ומשימת מעקב בעוד 5 ימים.</p>
       <div className="entry-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy || !names.length}>הגשה ל־{names.length || '…'} בנקים</button>
         <button className="pill secondary-action" type="button" onClick={() => setOpen(false)}>ביטול</button>
@@ -300,11 +393,14 @@ function OfferTerms({ vault, offer }: { vault: Vault; offer: Proposal }) {
   )
 }
 
-export function proposalTarget(vault: Vault, client: Client, crm: Crm, id: string) {
-  const proposal = id === 'requested' ? requestedMix(crm, client.id) : crm.proposals.find(item => item.id === id && item.clientId === client.id)
-  if (id !== 'requested' && !proposal) return
-  const base = requestedMix(crm, client.id)?.mix
-  const initial = proposal?.mix ?? (id !== 'requested' && base ? base : undefined)
+export function proposalTarget(vault: Vault, client: Client, crm: Crm, id: string, freshId: string) {
+  const requested = requestedMix(crm, client.id)
+  // 'new' starts a mix; 'requested' opens the mix selected for submission, or starts one when the case has none.
+  const mixId = id === 'new' ? freshId : id === 'requested' ? requested?.id ?? freshId : id
+  const proposal = crm.proposals.find(item => item.id === mixId && item.clientId === client.id)
+  if (!proposal && id !== 'new' && id !== 'requested') return
+  const mixes = caseMixes(crm, client.id)
+  const initial = proposal?.mix ?? (proposal?.bank && requested?.mix ? requested.mix : undefined)
   return {
     initial: { kind: 'mix' as const, ...(initial ?? {
       total: client.loan, index: '0', scenarios: false, changeMonth: '13', rateIncrease: '2', indexIncrease: '2',
@@ -313,22 +409,20 @@ export function proposalTarget(vault: Vault, client: Client, crm: Crm, id: strin
         useAnchor: false, anchor: '', margin: '0', reset: '60', repayment: 'annuity' as const, grace: 'none' as const, graceMonths: '0' }],
     }) },
     target: {
-      title: proposal?.bank ? `הצעת ${proposal.bank}` : 'תמהיל מבוקש',
-      subtitle: `${client.name} · ${proposal?.bank ? 'עדכן את המסלולים והריביות כפי שהבנק הציע.' : 'התמהיל שמגישים לבנקים.'}`,
+      title: proposal?.bank ? `הצעת ${proposal.bank}` : proposal ? mixName(proposal, mixes.indexOf(proposal)) : 'תמהיל חדש',
+      subtitle: `${client.name} · ${proposal?.bank ? 'עדכן את המסלולים והריביות כפי שהבנק הציע.' : 'כל תמהיל נשמר בתיק. בוחרים בתיק את התמהיל שמגישים לבנקים.'}`,
       save: (mix: NonNullable<Proposal['mix']>) => vault.crm(current => {
         const now = Date.now()
-        const existing = id === 'requested' ? requestedMix(current, client.id) : current.proposals.find(item => item.id === id)
+        const existing = current.proposals.find(item => item.id === mixId)
+        if (!existing?.bank) return saveCaseMix(current, client.id, mixId, mix, undefined, now)
         // Each saved version of a bank's offer goes to its history: the first is the bank's offer, the later ones its improvements.
         const version = summarizeMix(mix)
-        const proposals = existing
-          ? current.proposals.map(item => item.id !== existing.id ? item
-            : existing.bank && version && existing.status !== 'waiting'
-              ? withOfferEvent({ ...item, mix }, { at: now, kind: 'update', text: item.history?.some(event => event.kind === 'update') ? 'עדכון ההצעה' : 'ההצעה הראשונה',
-                first: Math.round(version.first), total: Math.round(version.total) })
-              : { ...item, mix, updated: now })
-          : [...current.proposals, { id: newId(), clientId: client.id, bank: '', status: 'received' as const, notes: '', mix, updated: now }]
-        const note = existing?.bank ? `עודכנה הצעת ${existing.bank}` : 'התמהיל המבוקש עודכן'
-        return { ...current, proposals, clients: current.clients.map(item => item.id === client.id ? logged(item, note, now) : item) }
+        const proposals = current.proposals.map(item => item.id !== existing.id ? item
+          : version && existing.status !== 'waiting'
+            ? withOfferEvent({ ...item, mix }, { at: now, kind: 'update', text: item.history?.some(event => event.kind === 'update') ? 'עדכון ההצעה' : 'ההצעה הראשונה',
+              first: Math.round(version.first), total: Math.round(version.total) })
+            : { ...item, mix, updated: now })
+        return { ...current, proposals, clients: current.clients.map(item => item.id === client.id ? logged(item, `עודכנה הצעת ${existing.bank}`, now) : item) }
       }),
     },
   }

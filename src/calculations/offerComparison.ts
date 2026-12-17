@@ -41,7 +41,7 @@ export function offerColumns(requested: Proposal | undefined, offers: Proposal[]
     if (!summary || !item.mix) return []
     const extra = extraCosts(item.costs, summary.months)
     return [{
-      id: item.id, bank: isRequested ? 'מבוקש' : item.bank, chosen: item.status === 'chosen', requested: isRequested,
+      id: item.id, bank: isRequested ? 'שהוגש' : item.bank, chosen: item.status === 'chosen', requested: isRequested,
       validUntil: item.validUntil, conditions: item.conditions?.trim() || undefined, costs: item.costs, reason: item.reason,
       summary, extra, totalCost: extra === undefined ? undefined : summary.total + extra, stressPeak: stressPeak(item.mix), mix: item.mix,
     }]

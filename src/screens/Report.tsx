@@ -53,7 +53,7 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
           <button type="button" className="calculate-button" disabled={empty} onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" /> הדפסה / שמירה כ־PDF
           </button>
-          {empty && <p className="calc-warning">אין עדיין תמהיל שלם או הצעה שהתקבלה. בנה תמהיל מבוקש בתיק.</p>}
+          {empty && <p className="calc-warning">אין עדיין תמהיל שלם או הצעה שהתקבלה. בנה תמהיל בתיק ובחר אותו להגשה.</p>}
         </section>
         <h2 className="report-preview-title">תצוגה מקדימה</h2>
       </div>
@@ -83,7 +83,7 @@ export function Report({ vault, clientId }: { vault: Vault; clientId: string }) 
         </section>}
 
         {report.requested && <section>
-          <h3>התמהיל המבוקש</h3>
+          <h3>התמהיל שהוגש לבנקים</h3>
           <table className="report-table">
             <thead><tr><th scope="col">מסלול</th><th scope="col">סכום</th><th scope="col">חלק</th><th scope="col">ריבית</th><th scope="col">תקופה</th><th scope="col">החזר</th></tr></thead>
             <tbody>{report.requested.tracks.map((track, index) => <tr key={index}>

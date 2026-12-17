@@ -24,7 +24,7 @@ test('extra costs add fees and insurance for every month', () => {
 
 test('columns mark the requested mix and add costs to the total', () => {
   const columns = offerColumns(requested, [a, b])
-  assert.deepEqual(columns.map(column => [column.bank, column.requested]), [['מבוקש', true], ['בנק א', false], ['בנק ב', false]])
+  assert.deepEqual(columns.map(column => [column.bank, column.requested]), [['שהוגש', true], ['בנק א', false], ['בנק ב', false]])
   assert.equal(columns[1].extra, 3000 + 100 * 360)
   assert.equal(Math.round(columns[1].totalCost - columns[1].summary.total), 39000)
   assert.equal(columns[1].conditions, 'העברת משכורת')

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { EntryData } from '../storage/cases'
 import type { Vault } from '../storage/useVault'
-import { blankClient } from '../storage/crm'
+import { blankClient, maxCaseMixes, newId, saveCaseMix } from '../storage/crm'
 
 const newClient = 'new'
 
@@ -12,6 +12,7 @@ export function SaveEntry({ vault, data, client }: { vault: Vault; data: EntryDa
   const [saved, setSaved] = useState<string>()
   const [clientId, setClientId] = useState('')
   const [clientName, setClientName] = useState('')
+  const [full, setFull] = useState(false)
   const clients = (vault.data?.clients ?? []).filter(item => item.stage !== 'closed')
   const ready = title.trim() && (clientId !== newClient || clientName.trim())
 
@@ -24,8 +25,18 @@ export function SaveEntry({ vault, data, client }: { vault: Vault; data: EntryDa
       if (!await vault.crm(crm => ({ ...crm, clients: [created, ...crm.clients] }))) return
       target = created.id
     }
-    const entry = await vault.save(title, data, target || undefined)
-    if (entry) {
+    // A mix saved to a case joins the case's mixes, where one is chosen for submission.
+    let done
+    if (data.kind === 'mix' && target) {
+      const mix: Partial<typeof data> = { ...data }
+      delete mix.kind
+      if ((vault.data?.proposals ?? []).filter(item => item.clientId === target && !item.bank).length >= maxCaseMixes) {
+        setFull(true)
+        return
+      }
+      done = await vault.crm(crm => saveCaseMix(crm, target, newId(), mix as Omit<typeof data, 'kind'>, title))
+    } else done = await vault.save(title, data, target || undefined)
+    if (done) {
       setSaved(target)
       setEditing(false)
       setTitle('')
@@ -55,10 +66,11 @@ export function SaveEntry({ vault, data, client }: { vault: Vault; data: EntryDa
           <button className="pill secondary-action" type="submit" disabled={vault.busy || !ready}>שמירה</button>
           <button className="pill secondary-action" type="button" disabled={vault.busy} onClick={() => setEditing(false)}>ביטול</button>
         </div>
-      </form> : <button className="pill secondary-action" type="button" onClick={() => { setSaved(undefined); setEditing(true) }}>
+      </form> : <button className="pill secondary-action" type="button" onClick={() => { setSaved(undefined); setFull(false); setEditing(true) }}>
         {client ? 'שמירה בתיק הלקוח' : 'שמירה לתיק…'}
       </button>}
-      {saved !== undefined && <p role="status">החישוב נשמר. <a href={saved ? `#client/${saved}/mixes` : '#saved'}>{saved ? 'לתיק הלקוח' : 'לחישובים השמורים'}</a></p>}
+      {full && <p className="form-error" role="alert">בתיק כבר יש {maxCaseMixes} תמהילים. יש למחוק תמהיל בתיק לפני שמירה של תמהיל נוסף.</p>}
+      {saved !== undefined && <p role="status">{saved && data.kind === 'mix' ? 'התמהיל נשמר בתמהילי התיק.' : 'החישוב נשמר.'} <a href={saved ? `#client/${saved}/mixes` : '#saved'}>{saved ? 'לתיק הלקוח' : 'לחישובים השמורים'}</a></p>}
       {editing && vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </section>
   )

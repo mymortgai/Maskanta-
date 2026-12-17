@@ -230,6 +230,9 @@ export type Proposal = {
   validUntil?: string
   notes: string
   mix?: ProposalMix
+  // A mix the advisor built for the case (no bank): its name, and whether it is the one submitted to banks.
+  title?: string
+  selected?: true
   // The bank's offer document, kept encrypted apart from the vault.
   file?: Attachment
   // One-off costs and the monthly insurance quoted with the offer, and its conditions.
@@ -351,7 +354,7 @@ export function addClosingDocuments(client: Client, now = Date.now()): Client {
 // Tasks opened automatically when a case enters a stage.
 export const stageTasks: Partial<Record<Stage, { title: string; days: number }[]>> = {
   feasibility: [{ title: 'לבדוק הכנסות, התחייבויות ויחס החזר', days: 2 }],
-  mix: [{ title: 'להכין תמהיל מבוקש', days: 3 }],
+  mix: [{ title: 'לבנות תמהילים ולבחור תמהיל להגשה', days: 3 }],
   submitted: [{ title: 'לעקוב אחרי הצעות הבנקים', days: 5 }],
   offers: [{ title: 'להשוות הצעות ולבדוק תוקף', days: 2 }],
   approval: [
@@ -399,8 +402,74 @@ export function attachmentsInUse(crm: Parameters<typeof attachments>[0]) {
   return new Set(attachments(crm).map(file => file.id))
 }
 
+/** The mixes built for a case, in the order they were added. */
+export const caseMixes = (crm: Crm, clientId: string) => crm.proposals.filter(item => item.clientId === clientId && !item.bank)
+
+export const maxCaseMixes = 10
+export const mixName = (mix: Proposal, index: number) => mix.title?.trim() || `תמהיל ${index + 1}`
+
+/** The mix submitted to banks: the one selected, or the case's only mix. */
 export function requestedMix(crm: Crm, clientId: string) {
-  return crm.proposals.find(item => item.clientId === clientId && !item.bank)
+  const mixes = caseMixes(crm, clientId)
+  return mixes.find(item => item.selected) ?? (mixes.length === 1 ? mixes[0] : undefined)
+}
+
+/**
+ * Adds or updates a case mix. When a second mix joins a case whose only mix was submitted
+ * implicitly, that one is marked as selected, so the choice does not change by itself.
+ */
+export function saveCaseMix(crm: Crm, clientId: string, id: string, mix: ProposalMix, title?: string, now = Date.now()): Crm {
+  const mixes = caseMixes(crm, clientId)
+  const existing = mixes.find(item => item.id === id)
+  if (!existing && mixes.length >= maxCaseMixes) return crm
+  const implicit = !existing && mixes.length === 1 && !mixes[0].selected ? mixes[0].id : undefined
+  const name = title?.trim().slice(0, 60)
+  const proposals = existing
+    ? crm.proposals.map(item => item.id === id ? { ...item, mix, ...name && { title: name }, updated: now } : item)
+    : [...crm.proposals.map(item => item.id === implicit ? { ...item, selected: true as const } : item),
+      { id, clientId, bank: '', status: 'received' as const, notes: '', mix, title: name || `תמהיל ${mixes.length + 1}`, updated: now }]
+  const note = existing ? `עודכן ${mixName(existing, mixes.indexOf(existing))}` : `נבנה ${name || `תמהיל ${mixes.length + 1}`}`
+  return { ...crm, proposals, clients: crm.clients.map(item => item.id === clientId ? logged(item, note, now) : item) }
+}
+
+function unselected(item: Proposal): Proposal {
+  const next = { ...item }
+  delete next.selected
+  return next
+}
+
+/** Marks one of the case's mixes as the one submitted to banks. */
+export function selectMix(crm: Crm, clientId: string, id: string, now = Date.now()): Crm {
+  const mixes = caseMixes(crm, clientId)
+  const index = mixes.findIndex(item => item.id === id)
+  if (index === -1) return crm
+  const ids = new Set(mixes.map(item => item.id))
+  const proposals = crm.proposals.map(item => !ids.has(item.id) ? item
+    : item.id === id ? { ...item, selected: true as const } : unselected(item))
+  return { ...crm, proposals, clients: crm.clients.map(item => item.id === clientId
+    ? logged(item, `נבחר להגשה: ${mixName(mixes[index], index)}`, now) : item) }
+}
+
+/** Renames, copies or removes one of the case's mixes. */
+export function renameMix(crm: Crm, id: string, title: string, now = Date.now()): Crm {
+  const name = title.trim().slice(0, 60)
+  return name ? { ...crm, proposals: crm.proposals.map(item => item.id === id && !item.bank ? { ...item, title: name, updated: now } : item) } : crm
+}
+
+export function duplicateMix(crm: Crm, clientId: string, id: string, now = Date.now()): Crm {
+  const mixes = caseMixes(crm, clientId)
+  const index = mixes.findIndex(item => item.id === id)
+  const source = mixes[index]
+  if (!source?.mix) return crm
+  return saveCaseMix(crm, clientId, newId(), structuredClone(source.mix), `${mixName(source, index)} (עותק)`.slice(0, 60), now)
+}
+
+export function removeMix(crm: Crm, clientId: string, id: string, now = Date.now()): Crm {
+  const mixes = caseMixes(crm, clientId)
+  const index = mixes.findIndex(item => item.id === id)
+  if (index === -1) return crm
+  return { ...crm, proposals: crm.proposals.filter(item => item.id !== id),
+    clients: crm.clients.map(item => item.id === clientId ? logged(item, `נמחק ${mixName(mixes[index], index)}`, now) : item) }
 }
 
 // Submits the requested mix to banks: one waiting offer and one follow-up task per bank.
@@ -885,6 +954,7 @@ function isProposal(value: unknown, validMix: (mix: unknown) => boolean) {
     optional(value.costs, item => record(item) && optional(item.opening, caseAmount) && optional(item.appraisal, caseAmount) &&
       optional(item.insurance, caseAmount)) &&
     optional(value.contact, contact) && optional(value.reason, item => text(item, 300)) &&
+    optional(value.title, item => text(item, 60)) && optional(value.selected, item => item === true && value.bank === '') &&
     optional(value.history, items => Array.isArray(items) && items.length <= maxOfferEvents && items.every(isOfferEvent))
 }
 
@@ -900,5 +970,7 @@ export function validCrm(value: Record<string, unknown>, validMix: (mix: unknown
   const [c, m, t, p] = [clients, meetings, tasks, proposals] as unknown[][]
   if (c.length > 1000 || m.length > 5000 || t.length > 5000 || p.length > 3000) return false
   if (!c.every(isClient) || !m.every(isMeeting) || !t.every(isTask) || !p.every(item => isProposal(item, validMix))) return false
-  return [c, m, t, p].every(items => unique(items as { id: string }[]))
+  // At most one mix per case is selected for submission.
+  const selected = (p as Proposal[]).filter(item => item.selected).map(item => item.clientId)
+  return [c, m, t, p].every(items => unique(items as { id: string }[])) && new Set(selected).size === selected.length
 }
