@@ -1,6 +1,6 @@
 import { bankList } from '../storage/workspace'
 import { Fragment, useState, type FormEvent } from 'react'
-import { Check, ChevronDown, CircleAlert, Copy, FileText, Layers, MessageCircle, Paperclip, Pencil, Phone, Plus, Send, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, Stamp, CircleAlert, Copy, FileText, Layers, MessageCircle, Paperclip, Pencil, Phone, Plus, Send, Trash2, X } from 'lucide-react'
 import { maxAttachment } from '../storage/webVault'
 import type { Vault } from '../storage/useVault'
 import { formatMoney, groupDigits } from '../calculations/display'
@@ -15,7 +15,6 @@ import {
 import { dayLabel } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { MixBrief } from './MixBrief'
-import { AppraisalCard, ClosingDocumentsCard, ClosingReadinessCard, PayoutCard, SigningCard, InsuranceCard, PrincipleApprovalCard } from './Closing'
 import { SubmissionReadiness } from './SubmissionReadiness'
 import { preferredMonths } from '../calculations/mixBrief'
 
@@ -46,16 +45,8 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
         points={negotiationPoints(columns, offer.id)} />)}
       <Comparison client={client} requested={requested} offers={offers} target={vault.data?.preferences?.target} />
       <FinishNegotiation vault={vault} client={client} offers={offers} columns={columns} />
-      {closingOpen && <>
-        <PrincipleApprovalCard key={client.closing?.approval ? 'saved' : 'new'} vault={vault} client={client}
-          chosen={chosen} />
-        <AppraisalCard vault={vault} client={client} />
-        <InsuranceCard vault={vault} client={client} chosen={chosen} />
-        <ClosingDocumentsCard vault={vault} client={client} />
-        <SigningCard vault={vault} client={client} chosen={chosen} />
-        <PayoutCard vault={vault} client={client} />
-        <ClosingReadinessCard vault={vault} client={client} chosen={chosen} />
-      </>}
+      {closingOpen && <a className="pill secondary-action quick-action" href={`#client/${client.id}/closing`}>
+        <Stamp size={16} aria-hidden="true" />לאישור הסופי: אישור עקרוני, שמאות, ביטוחים, חתימות</a>}
       {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
         ? <a className="pill secondary-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
     </div>

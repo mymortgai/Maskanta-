@@ -29,7 +29,7 @@ export function ClosingReport({ vault, clientId }: { vault: Vault; clientId: str
     return () => { document.title = previous }
   }, [client])
 
-  const back = <a className="back" href={`#client/${clientId}/mixes`}><ArrowRight size={17} aria-hidden="true" /> לתיק הלקוח</a>
+  const back = <a className="back" href={`#client/${clientId}/closing`}><ArrowRight size={17} aria-hidden="true" /> לתיק הלקוח</a>
   if (!crm) return <>{back}<h1>סיכום אישור סופי</h1><Locked vault={vault} /></>
   if (!client) return <>{back}<h1>סיכום אישור סופי</h1><p className="panel quiet">התיק לא נמצא.</p></>
 

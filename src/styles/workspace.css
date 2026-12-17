@@ -88,12 +88,12 @@
 .case-stage-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin: 0; padding-inline: 9px; font-size: .85rem; font-weight: 700; }
 .case-advance { flex: 1; }
 .case-stage-actions .pill { color: var(--brand); }
-.case-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-block: 12px; padding: 4px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
+.case-sections { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-block: 12px; padding: 4px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
 .case-sections button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; padding: 5px 2px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); text-align: center; font-size: .8rem; font-weight: 700; line-height: 1.2; }
 .case-sections button:hover { background: #f4f7f8; }
 .case-sections button[aria-pressed="true"] { border-color: #bfd0e8; background: #e3ecf7; color: var(--brand); }
 @media (min-width: 620px) {
-  .case-sections { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .case-sections { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .case-advance { flex: none; }
 }
 .case-section { display: grid; gap: 12px; margin-top: 10px; }

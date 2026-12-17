@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Banknote, FileText, CalendarClock, Flag, CircleAlert, Copy, Plus, Trash2, FileCheck, PenLine, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { closeCase, maxPayments, payoutFromSchedule, savePayout, type Tranche, saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
+import { closeCase, maxPayments, stages, payoutFromSchedule, savePayout, type Tranche, saveSigning, signingChecklist, signingMessage, type Signing, addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
 import { useBankData } from '../storage/BankData'
 import { appraisalCheck, approvalCheck, closingReadiness, insuranceCheck, payoutCheck } from '../calculations/closing'
 import { formatMoney, groupDigits } from '../calculations/display'
@@ -507,5 +507,30 @@ export function ClosingReadinessCard({ vault, client, chosen }: { vault: Vault; 
       </div> : <button type="button" className={open ? 'pill secondary-action' : 'calculate-button'} disabled={vault.busy}
         onClick={() => setConfirming(true)}><Flag size={16} aria-hidden="true" /> סגירת התיק</button>}
     </section>
+  )
+}
+
+// The final-approval tab: open once a bank is chosen, or when the case already reached final approval.
+export function ClosingSection({ vault, client, proposals }: { vault: Vault; client: Client; proposals: Proposal[] }) {
+  const chosen = proposals.find(item => item.clientId === client.id && item.bank && item.status === 'chosen')
+  if (!chosen && stages.indexOf(client.stage) < stages.indexOf('approval')) return (
+    <div className="case-section">
+      <section className="panel">
+        <h2>אישור סופי</h2>
+        <p className="quiet-text">האישור הסופי נפתח אחרי שבוחרים בנק בלשונית „תמהילים והצעות”.</p>
+      </section>
+    </div>
+  )
+  return (
+    <div className="case-section">
+      {chosen && <p className="financing-hint">ההצעה שנבחרה: <strong>{chosen.bank}</strong></p>}
+      <PrincipleApprovalCard key={client.closing?.approval ? 'saved' : 'new'} vault={vault} client={client} chosen={chosen} />
+      <AppraisalCard vault={vault} client={client} />
+      <InsuranceCard vault={vault} client={client} chosen={chosen} />
+      <ClosingDocumentsCard vault={vault} client={client} />
+      <SigningCard vault={vault} client={client} chosen={chosen} />
+      <PayoutCard vault={vault} client={client} />
+      <ClosingReadinessCard vault={vault} client={client} chosen={chosen} />
+    </div>
   )
 }

@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Target, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Stamp, Target, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
 import { calculators } from '../catalog'
@@ -14,11 +14,12 @@ import { Proposals } from './Proposals'
 import { ClientMessage } from './ClientMessage'
 import { DocumentPreview } from './DocumentPreview'
 import { CaseDataSummary, CaseSectionEditor } from './CaseData'
+import { ClosingSection } from './Closing'
 import type { CaseSection } from '../calculations/caseSections'
 
-const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
+const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', closing: 'אישור סופי', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
 type Section = keyof typeof sections
-const sectionIcons = { overview: LayoutGrid, data: ClipboardList, work: ListChecks, documents: FileText, schedule: CalendarDays, log: History }
+const sectionIcons = { overview: LayoutGrid, data: ClipboardList, work: ListChecks, closing: Stamp, documents: FileText, schedule: CalendarDays, log: History }
 
 export function ClientCase({ vault, id, openEntry, initialSection = 'overview', dataSection }: {
   vault: Vault; id: string; openEntry: (entry: Entry) => void; initialSection?: Section; dataSection?: CaseSection
@@ -106,6 +107,7 @@ export function ClientCase({ vault, id, openEntry, initialSection = 'overview', 
         ? <CaseSectionEditor key={`${client.id}:${dataSection}`} vault={vault} client={client} section={dataSection} />
         : <CaseDataSummary vault={vault} client={client} />)}
       {section === 'work' && <><Proposals vault={vault} client={client} crm={crm} /><Work client={client} entries={vault.data?.entries ?? []} openEntry={openEntry} /></>}
+      {section === 'closing' && <ClosingSection vault={vault} client={client} proposals={crm.proposals} />}
       {section === 'documents' && <Documents vault={vault} client={client} />}
       {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
       {section === 'log' && <Log vault={vault} client={client} />}
