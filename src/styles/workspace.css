@@ -368,3 +368,7 @@
 .offer-choose { margin-top: 10px; }
 .finish-negotiation p { margin: 4px 0; }
 .finish-negotiation .calculate-button { margin-top: 8px; }
+
+.closing-card h2 { display: flex; align-items: center; gap: 6px; }
+.closing-card .feasibility-notes { margin-top: 8px; }
+.closing-card .quick-action { margin-top: 10px; }

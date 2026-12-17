@@ -120,6 +120,11 @@ export type MixPreferences = {
   bridge?: { amount: string; months: string }
   refinance?: { tracks: RefinanceTrack[] }
 }
+/** The bank's approval in principle; `changed` marks an approval that differs from the chosen offer. */
+export type PrincipleApproval = { bank?: string; date?: string; validUntil?: string; amount?: string; changed?: boolean; changes?: string }
+export type Closing = { approval?: PrincipleApproval }
+export const approvalReminder = 'תוקף האישור העקרוני מסתיים'
+
 export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
 export type LogItem = { at: number; text: string }
 export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment }
@@ -134,6 +139,8 @@ export type Client = {
   recognizedValue?: string
   application?: Application
   handoff?: { receivedStage: Stage; context: string; feeAgreement: string }
+  // Final approval: the bank's approval in principle, and later appraisal, insurance, signing and payout.
+  closing?: Closing
   nextStep: string
   nextDate?: string
   notes: string
@@ -393,6 +400,24 @@ export function finishNegotiation(crm: Crm, clientId: string, today = localDate(
   return next
 }
 
+// Records the approval in principle and reminds a week before it expires, replacing an earlier reminder.
+export function saveApproval(crm: Crm, clientId: string, approval: PrincipleApproval, today = localDate(), now = Date.now()): Crm {
+  const client = crm.clients.find(item => item.id === clientId)
+  if (!client) return crm
+  const kept = Object.fromEntries(Object.entries(approval).filter(([, value]) => value !== undefined && value !== '' && value !== false)) as PrincipleApproval
+  const tasks = crm.tasks.filter(task => !(task.clientId === clientId && !task.done && task.title === approvalReminder))
+  if (kept.validUntil) {
+    const remind = addDays(kept.validUntil, -7)
+    tasks.unshift({ id: newId(), clientId, title: approvalReminder, due: remind < today ? today : remind, done: false, created: now, stage: 'approval' })
+  }
+  const closing = { ...client.closing, approval: Object.keys(kept).length ? kept : undefined }
+  return {
+    ...crm, tasks,
+    clients: crm.clients.map(item => item.id === clientId ? logged({ ...item, closing },
+      client.closing?.approval ? 'האישור העקרוני עודכן' : `התקבל אישור עקרוני${kept.bank ? ` מ${kept.bank}` : ''}`, now) : item),
+  }
+}
+
 /** Adds a call or an offer version to an offer's history, keeping the latest entries. */
 export function withOfferEvent(offer: Proposal, event: OfferEvent): Proposal {
   return { ...offer, history: [...offer.history ?? [], event].slice(-maxOfferEvents), updated: event.at }
@@ -539,6 +564,12 @@ function isMixPreferences(value: unknown) {
         typeof track.monthsLeft === 'string' && /^\d{0,3}$/.test(track.monthsLeft)))
 }
 
+function isClosing(value: unknown) {
+  return record(value) && optional(value.approval, item => record(item) && optional(item.bank, bank => text(bank, 60)) &&
+    optional(item.date, date) && optional(item.validUntil, date) && optional(item.amount, caseAmount) &&
+    optional(item.changed, flag => typeof flag === 'boolean') && optional(item.changes, notes => text(notes, 500)))
+}
+
 function isClient(value: unknown) {
   return record(value) && id(value.id) && text(value.name, 80) && Boolean(value.name.trim()) && text(value.phone, 30) &&
     stages.includes(value.stage as Stage) && optional(value.closedAt, time) && text(value.loan, 30) && text(value.price, 30) && text(value.nextStep, 160) &&
@@ -548,6 +579,7 @@ function isClient(value: unknown) {
     value.log.every(item => record(item) && time(item.at) && text(item.text, 500)) &&
     optional(value.handoff, item => record(item) && stages.includes(item.receivedStage as Stage) &&
       text(item.context, 1000) && text(item.feeAgreement, 160)) &&
+    optional(value.closing, isClosing) &&
     optional(value.documents, items => Array.isArray(items) && items.length <= 60 && items.every(item => record(item) && id(item.id) &&
       text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time) && optional(item.file, isAttachment)) && unique(items))
 }
