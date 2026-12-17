@@ -22,7 +22,7 @@
 .logo-field img, .logo-empty { width: 64px; height: 64px; border-radius: 12px; border: 1px solid var(--line); object-fit: contain; background: #fff; }
 .logo-empty { display: grid; place-items: center; color: var(--muted); font-size: .8rem; }
 .file-pick { cursor: pointer; }
-.file-pick:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; }
+.file-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
 .danger-zone { border-color: #f1c4c6; }
 .danger-zone h2 { color: #aa252d; margin-bottom: 8px; }
 .backup-reminder { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #704500; background: #fff7e6; border-color: #f3d9a4; }
