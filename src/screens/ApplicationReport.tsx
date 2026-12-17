@@ -3,7 +3,7 @@ import { ArrowRight, Eye, Printer } from 'lucide-react'
 import { applicationSummary, borrowerIncome, primaryIncomeSource } from '../calculations/clientInput'
 import { dealTypes } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
-import { employmentLabels, maritalStatusLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
+import { employmentLabels, maritalStatusLabels, purchaseTypeLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
 import type { Vault } from '../storage/useVault'
 import { crmOf, dayLabel, Locked } from './crmShared'
 import { AdvisorReportBrand } from './AdvisorReportBrand'
@@ -114,15 +114,25 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
   client: Client; showFullIdentity?: boolean; brand?: ReactNode; masthead?: ReactNode
 }) {
   const application = client.application
+  const submission = application?.submission
   const summary = applicationSummary(client)
   const deal = availableFacts([
     ['מטרת ההלוואה', application?.purpose],
     ['סוג הנכס', application?.propertyType && dealTypes[application.propertyType]],
     ['סוג עסקה', application?.dealType],
     ['מיקום הנכס', application?.propertyLocation],
+    ['גוש / חלקה / תת־חלקה', [submission?.block, submission?.parcel, submission?.subParcel].some(Boolean)
+      ? [submission?.block, submission?.parcel, submission?.subParcel].map(item => item || '—').join(' / ') : undefined],
+    ['חדרים', submission?.rooms],
+    ['שטח', submission?.area && `${submission.area} מ״ר`],
+    ['סוג הרכישה', submission?.purchaseType && purchaseTypeLabels[submission.purchaseType]],
+    ['תאריך חתימת החוזה', submission?.contractDate && dayLabel(submission.contractDate, { dateStyle: 'long' })],
     ['מחיר החוזה', savedCash(client.price)],
     ['שווי מוכר לבנק', savedCash(client.recognizedValue)],
+    ['הבנק שבו מתנהל החשבון', submission?.homeBank?.trim() || undefined],
+    ['עורך דין', submission?.lawyer?.name && [submission.lawyer.name, submission.lawyer.phone].filter(Boolean).join(' · ')],
   ])
+  const payments = (submission?.payments ?? []).filter(item => item.amount || item.date)
   const financing = availableFacts([
     ['משכנתא מבוקשת', savedCash(client.loan)],
     ['הון עצמי זמין', savedCash(application?.equity)],
@@ -164,6 +174,16 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
             <Facts facts={financing} className="application-metrics" />
           </section>}
           {deal.length > 0 && <section><h3>פרטי העסקה והנכס</h3><Facts facts={deal} /></section>}
+          {payments.length > 0 && <section className="application-report-table">
+            <h3>לוח תשלומים למוכר</h3>
+            <table className="report-table">
+              <thead><tr><th scope="col">תשלום</th><th scope="col">תאריך</th><th scope="col">סכום</th></tr></thead>
+              <tbody>{payments.map((item, index) => <tr key={index}>
+                <td>{index + 1}</td><td><bdi>{item.date ? dayLabel(item.date, { dateStyle: 'medium' }) : '—'}</bdi></td>
+                <td><bdi>{savedCash(item.amount) ?? '—'}</bdi></td>
+              </tr>)}</tbody>
+            </table>
+          </section>}
           <section>
             <h3>סיכום הכנסות והתחייבויות</h3>
             <Facts className="application-metrics application-income-metrics" facts={[

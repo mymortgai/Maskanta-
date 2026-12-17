@@ -36,6 +36,8 @@ export function yearsSince(date: string | undefined, today = localDate()) {
 export const maritalStatusLabels = { single: 'רווק/ה', married: 'נשוי/אה', partners: 'ידועים בציבור', divorced: 'גרוש/ה', widowed: 'אלמן/ה', separated: 'פרוד/ה' } as const
 export const creditHistoryLabels = { clean: 'תקינה', issues: 'היו בעיות' } as const
 export const maxLoans = 10
+export const purchaseTypeLabels = { contractor: 'מקבלן', 'second-hand': 'יד שנייה' } as const
+export const maxPayments = 12
 export const riskLabels = {
   stable: 'יציבות: החזר קבוע וצפוי', balanced: 'איזון בין יציבות לחיסכון', saving: 'חיסכון: מוכן לשינויים בהחזר',
 } as const
@@ -84,7 +86,27 @@ export type Application = {
   creditHistory?: keyof typeof creditHistoryLabels
   creditNotes?: string
   mixPreferences?: MixPreferences
+  submission?: Submission
 }
+// What the banks need: property registration, the purchase, the payment schedule and the people involved.
+// The account's bank is kept by name only; account numbers are not part of the model.
+export type Submission = {
+  block?: string
+  parcel?: string
+  subParcel?: string
+  rooms?: string
+  area?: string
+  purchaseType?: keyof typeof purchaseTypeLabels
+  contractDate?: string
+  payments?: SellerPayment[]
+  lawyer?: Contact
+  appraiser?: Contact
+  seller?: Contact
+  homeBank?: string
+  targetBanks?: string[]
+}
+export type SellerPayment = { date?: string; amount: string }
+export type Contact = { name: string; phone: string }
 // What the client wants from the mix, gathered before it is built.
 export type MixPreferences = {
   desiredPayment?: string
@@ -443,7 +465,25 @@ function isApplication(value: unknown) {
     optional(value.propertyType, entry => typeof entry === 'string' && Object.hasOwn(dealTypes, entry)) &&
     optional(value.creditHistory, entry => typeof entry === 'string' && Object.hasOwn(creditHistoryLabels, entry)) &&
     optional(value.creditNotes, entry => text(entry, 500)) &&
-    optional(value.mixPreferences, isMixPreferences)
+    optional(value.mixPreferences, isMixPreferences) &&
+    optional(value.submission, isSubmission)
+}
+
+const contact = (value: unknown) => record(value) && text(value.name, 80) && text(value.phone, 30)
+const shortCode = (value: unknown) => typeof value === 'string' && /^[\d/-]{0,12}$/.test(value)
+
+function isSubmission(value: unknown) {
+  return record(value) && optional(value.block, shortCode) && optional(value.parcel, shortCode) && optional(value.subParcel, shortCode) &&
+    optional(value.rooms, entry => typeof entry === 'string' && /^(?:\d{1,2}(?:\.5)?)?$/.test(entry)) &&
+    optional(value.area, entry => typeof entry === 'string' && /^\d{0,4}$/.test(entry)) &&
+    optional(value.purchaseType, entry => typeof entry === 'string' && Object.hasOwn(purchaseTypeLabels, entry)) &&
+    optional(value.contractDate, date) &&
+    optional(value.payments, items => Array.isArray(items) && items.length <= maxPayments &&
+      items.every(item => record(item) && optional(item.date, date) && caseAmount(item.amount))) &&
+    optional(value.lawyer, contact) && optional(value.appraiser, contact) && optional(value.seller, contact) &&
+    optional(value.homeBank, entry => text(entry, 60)) &&
+    optional(value.targetBanks, items => Array.isArray(items) && items.length <= 20 &&
+      items.every(item => text(item, 60) && Boolean(item.trim())) && new Set(items).size === items.length)
 }
 
 const percentText = (value: unknown) => typeof value === 'string' && /^(?:\d{1,2}(?:\.\d{0,3})?)?$/.test(value)

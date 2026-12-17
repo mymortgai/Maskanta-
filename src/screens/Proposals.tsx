@@ -11,6 +11,7 @@ import {
 } from '../storage/crm'
 import { dayLabel } from './crmShared'
 import { MixBrief } from './MixBrief'
+import { SubmissionReadiness } from './SubmissionReadiness'
 import { preferredMonths } from '../calculations/mixBrief'
 
 const editor = (client: Client, id: string) => `#client/${client.id}/proposal/${id}`
@@ -30,6 +31,7 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
         {requested?.mix ? <MixFacts mix={requested.mix} summary={requestedSummary} />
           : <p className="quiet-text">עדיין לא נבנה תמהיל לתיק. סכום ההלוואה מהתיק ימולא אוטומטית.</p>}
       </section>
+      <SubmissionReadiness client={client} hasRequestedMix={Boolean(requestedSummary)} />
       <Submit vault={vault} client={client} offers={offers} />
       {offers.map(offer => <OfferCard key={offer.id} vault={vault} client={client} offer={offer} />)}
       <Comparison requested={requested} offers={offers} />
@@ -64,7 +66,12 @@ function Submit({ vault, client, offers }: { vault: Vault; client: Client; offer
     }
   }
 
-  if (!open) return <button className="pill secondary-action quick-action" onClick={() => setOpen(true)}>
+  if (!open) return <button className="pill secondary-action quick-action" onClick={() => {
+    // Start from the banks chosen in the case data, leaving out any already submitted to.
+    const listed = bankList(vault.data?.workspace)
+    setPicked((client.application?.submission?.targetBanks ?? []).filter(bank => listed.includes(bank) && !used.has(bank)))
+    setOpen(true)
+  }}>
     <Send size={16} aria-hidden="true" /> {offers.length ? 'הגשה לבנק נוסף' : 'הגשה לבנקים'}
   </button>
   return (

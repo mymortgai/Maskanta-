@@ -9,7 +9,7 @@ import {
   type Client, type DocumentItem, type Crm, type Stage,
 } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
-import { stageTemplates } from '../storage/workspace'
+import { bankList, stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { Proposals } from './Proposals'
 import { ClientMessage } from './ClientMessage'
@@ -296,7 +296,7 @@ function EditDetails({ vault, client, onDone }: { vault: Vault; client: Client; 
             onChange={event => form.handoff && set({ handoff: { ...form.handoff, feeAgreement: event.target.value } })} />
         </label>
       </section>}
-      <ApplicationEditor form={form} canEditIdentity={vault.documentAccess} onChange={set} />
+      <ApplicationEditor form={form} canEditIdentity={vault.documentAccess} banks={bankList(vault.data?.workspace)} onChange={set} />
       <FeasibilityCheck client={form} target={vault.data?.preferences?.target} />
       {problem && <p role="alert" className="form-error">{problem}</p>}
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}

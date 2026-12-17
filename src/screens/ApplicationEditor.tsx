@@ -7,6 +7,7 @@ import {
 import { ApplicationTotals, BorrowerApplicationFields, caseAmountInput } from './ApplicationFields'
 import { primaryIncomeSource } from '../calculations/clientInput'
 import { MixPreferencesFields } from './MixPreferencesFields'
+import { SubmissionFields } from './SubmissionFields'
 import { dealTypes, type DealType } from '../storage/preferences'
 
 const emptyBorrower: Borrower = { name: '', income: '', employment: 'salaried', commitments: '' }
@@ -16,9 +17,10 @@ export function applicationIdentityProblem(client: Client) {
   return index === -1 ? '' : `מספר תעודת הזהות של לווה ${index + 1} צריך לכלול 9 ספרות.`
 }
 
-export function ApplicationEditor({ form, canEditIdentity, onChange: set }: {
+export function ApplicationEditor({ form, canEditIdentity, banks, onChange: set }: {
   form: Client
   canEditIdentity: boolean
+  banks?: readonly string[]
   onChange: (change: Partial<Client>) => void
 }) {
   const [borrowerKeys, setBorrowerKeys] = useState(() => form.borrowers.map(() => newId()))
@@ -76,6 +78,7 @@ export function ApplicationEditor({ form, canEditIdentity, onChange: set }: {
         <p className="financing-hint">תאריך לידה, הלוואות קיימות ושומות מס נמצאים בפרטי כל לווה.</p>
       </section>
       <MixPreferencesFields value={application.mixPreferences} onChange={mixPreferences => setApplication({ mixPreferences })} />
+      <SubmissionFields value={application.submission} banks={banks} onChange={submission => setApplication({ submission })} />
       <details className="panel overview-disclosure">
         <summary><strong>מטרת ההלוואה ופרטי הנכס</strong><ChevronDown size={16} aria-hidden="true" /></summary>
         <div className="mix-fields">

@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { bankList } from '../storage/workspace'
 import { ArrowRight, ChevronDown, ChevronLeft, ClipboardList, Search, UserPlus } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, type Client, type Stage } from '../storage/crm'
@@ -182,7 +183,7 @@ function NewClient({ vault }: { vault: Vault }) {
               <span><strong>השלמת פרטי הבקשה (רשות)</strong><small>עסקה, לווים, הכנסות וזכאות</small></span>
               <ChevronDown className="new-application-chevron" size={18} aria-hidden="true" />
             </summary>
-            <ApplicationEditor key={importRevision} form={draft} canEditIdentity={canEditIdentity} onChange={change => {
+            <ApplicationEditor key={importRevision} form={draft} canEditIdentity={canEditIdentity} banks={bankList(vault.data?.workspace)} onChange={change => {
               setFilledApplication(true)
               set(change)
             }} />
