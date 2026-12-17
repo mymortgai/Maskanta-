@@ -19,9 +19,15 @@ export function FeasibilityCheck({ client, target }: { client: Client; target?: 
             {result.ltvLimit !== undefined && ` מתוך ${result.ltvLimit}%`}</bdi></dd>
         </div>
         <div><dt>משכנתא מרבית לפי שיעור המימון</dt><dd><bdi>{cash(result.maxLoan)}</bdi></dd></div>
-        <div><dt>החזר חודשי מרבי{result.ptiLimit !== undefined && <> · <bdi>{result.ptiLimit}%</bdi> מההכנסה הפנויה</>}</dt>
+        {result.support && <>
+          <div><dt>הכנסה פנויה של הלווים</dt><dd><bdi>{cash(result.support.ownDisposable)}</bdi></dd></div>
+          <div><dt>תוספת מ{result.support.count > 1 ? 'הערבים התומכים' : 'הערב התומך'}</dt><dd><bdi>{cash(result.support.amount)}</bdi></dd></div>
+          <div><dt>הכנסה פנויה כולל ערב תומך</dt><dd><bdi>{cash(result.disposable)}</bdi></dd></div>
+        </>}
+        <div><dt>החזר חודשי מרבי{result.support && ' כולל ערב תומך'}{result.ptiLimit !== undefined && <> · <bdi>{result.ptiLimit}%</bdi> מההכנסה הפנויה</>}</dt>
           <dd><bdi>{cash(result.maxPayment)}</bdi></dd>
         </div>
+        {result.support && <div><dt>החזר מרבי בלי הערב</dt><dd><bdi>{cash(result.support.ownMaxPayment)}</bdi></dd></div>}
         {result.targetPayment !== undefined && <div><dt>החזר לפי היעד שלך · <bdi>{target}%</bdi></dt>
           <dd><bdi>{cash(result.targetPayment)}</bdi></dd>
         </div>}
@@ -42,6 +48,9 @@ export function FeasibilityCheck({ client, target }: { client: Client; target?: 
             {result.credit === 'issues' && client.application?.creditNotes && ` · ${client.application.creditNotes}`}</span>
         </li>}
       </ul>
+      {result.support && <p className="financing-hint">
+        ההכנסה של ערב תומך נספרת אחרי ניכוי ההתחייבויות שלו. בנקים שונים מחשבים ערב תומך אחרת, ולכן כדאי לוודא מול הבנק.
+      </p>}
       {!limits && <p className="calc-warning">מגבלות הוראה 329 ממתינות לאימות, ולכן הבדיקה מול המגבלות לא מוצגת.</p>}
       {result.missing.length > 0 && <p className="financing-hint">חסר לבדיקה מלאה: {result.missing.join(', ')}.</p>}
     </section>

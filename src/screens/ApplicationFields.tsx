@@ -37,10 +37,10 @@ export function BorrowerApplicationFields({ borrower, canEditIdentity, onChange 
   </>
 }
 
-export function BorrowerPersonalFields({ borrower, canEditIdentity, onChange, bare }: BorrowerFieldsProps & { canEditIdentity: boolean }) {
+export function BorrowerPersonalFields({ borrower, canEditIdentity, onChange, bare, person = 'הלווה' }: BorrowerFieldsProps & { canEditIdentity: boolean; person?: string }) {
   const [identityVisible, setIdentityVisible] = useState(false)
   const age = yearsSince(borrower.birthDate)
-  const contact = [['phone', 'טלפון הלווה', 30], ['email', 'דוא״ל', 120], ['address', 'כתובת מגורים', 160],
+  const contact = [['phone', `טלפון ${person}`, 30], ['email', 'דוא״ל', 120], ['address', 'כתובת מגורים', 160],
     ['employer', 'מקום עבודה', 100], ['jobTitle', 'תפקיד', 100]] as const
   return <Fold bare={bare} title="פרטים אישיים ותעסוקה" onClose={() => setIdentityVisible(false)}>
       <div className="mix-fields">

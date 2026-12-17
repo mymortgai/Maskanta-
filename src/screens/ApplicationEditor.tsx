@@ -15,8 +15,11 @@ const amount = caseAmountInput
 export const grouped = (value: string) => value && Number(value).toLocaleString('en-US')
 
 export function applicationIdentityProblem(client: Client) {
-  const index = client.borrowers.findIndex(borrower => borrower.identityNumber && !/^\d{9}$/.test(borrower.identityNumber))
-  return index === -1 ? '' : `מספר תעודת הזהות של לווה ${index + 1} צריך לכלול 9 ספרות.`
+  const wrong = (person: { identityNumber?: string }) => person.identityNumber && !/^\d{9}$/.test(person.identityNumber)
+  const index = client.borrowers.findIndex(wrong)
+  if (index !== -1) return `מספר תעודת הזהות של לווה ${index + 1} צריך לכלול 9 ספרות.`
+  const guarantor = (client.guarantors ?? []).findIndex(wrong)
+  return guarantor === -1 ? '' : `מספר תעודת הזהות של ערב ${guarantor + 1} צריך לכלול 9 ספרות.`
 }
 
 type FormProps = { form: Client; onChange: (change: Partial<Client>) => void }

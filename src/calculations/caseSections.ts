@@ -1,14 +1,14 @@
 // The case data split into categories: what each holds, whether it is complete and what is missing.
 // Drives the data summary, where each category opens its own editor.
-import { maritalStatusLabels, stages, type Client, type Stage } from '../storage/crm.ts'
-import { applicationSummary, borrowerIncome } from './clientInput.ts'
+import { guarantorKindLabels, guarantorLabel, maritalStatusLabels, stages, type Client, type Stage } from '../storage/crm.ts'
+import { applicationSummary, borrowerIncome, guarantorSupport } from './clientInput.ts'
 import { groupDigits } from './display.ts'
 
-export const caseSections = ['borrowers', 'deal', 'income', 'commitments', 'mix', 'submission', 'eligibility', 'handoff'] as const
+export const caseSections = ['borrowers', 'guarantors', 'deal', 'income', 'commitments', 'mix', 'submission', 'eligibility', 'handoff'] as const
 export type CaseSection = (typeof caseSections)[number]
 
 export const caseSectionLabels: Record<CaseSection, string> = {
-  borrowers: 'לווים', deal: 'עסקה ונכס', income: 'הכנסות', commitments: 'התחייבויות',
+  borrowers: 'לווים', guarantors: 'ערבים', deal: 'עסקה ונכס', income: 'הכנסות', commitments: 'התחייבויות',
   mix: 'העדפות תמהיל', submission: 'הגשה לבנקים', eligibility: 'זכאות', handoff: 'העברת התיק',
 }
 
@@ -47,6 +47,24 @@ function describe(client: Client, key: CaseSection): { value: string; missing: s
           !borrower.birthDate && `תאריך לידה של ${name(client, index)}`,
         ]),
       ].filter((item): item is string => Boolean(item)),
+    }
+    case 'guarantors': {
+      const guarantors = client.guarantors ?? []
+      const support = guarantorSupport(client)
+      return {
+        value: !guarantors.length ? 'אין ערב'
+          : guarantors.length === 1 ? guarantorKindLabels[guarantors[0].kind]
+            : `${guarantors.length} ערבים${support.count ? ` · ${support.count === 1 ? 'תומך אחד' : `${support.count} תומכים`}` : ''}`,
+        missing: guarantors.flatMap((guarantor, index) => {
+          const label = guarantorLabel(guarantor, index)
+          return [
+            !guarantor.name.trim() && `שם ${label}`,
+            !guarantor.phone?.trim() && `טלפון של ${label}`,
+            guarantor.kind === 'supporting' && borrowerIncome(guarantor) === undefined && `הכנסה של ${label}`,
+            guarantor.kind === 'supporting' && !guarantor.commitments.trim() && `התחייבויות של ${label}`,
+          ]
+        }).filter((item): item is string => Boolean(item)),
+      }
     }
     case 'deal': return {
       value: shekels(client.price) || shekels(client.loan) || '',

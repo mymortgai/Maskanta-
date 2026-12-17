@@ -20,7 +20,7 @@ export const stageLabels: Record<Stage, string> = {
   closed: 'סגירה',
 }
 
-export const employmentLabels = { salaried: 'שכיר', self: 'עצמאי', other: 'אחר' } as const
+export const employmentLabels = { salaried: 'שכיר', self: 'עצמאי', pension: 'פנסיונר', other: 'אחר' } as const
 export type Employment = keyof typeof employmentLabels
 
 export const meetingTypes = {
@@ -73,6 +73,19 @@ export type Borrower = {
   useAssessmentAverage?: boolean
 }
 export type ExistingLoan = { kind: string; monthly: string; ends?: string }
+
+// A guarantor: a regular one only signs; a supporting one's income also counts toward the repayment ratio.
+export const guarantorKindLabels = { regular: 'ערב רגיל', supporting: 'ערב תומך' } as const
+export const guarantorRelationLabels = {
+  parent: 'הורה', sibling: 'אח/אחות', relative: 'קרוב משפחה אחר', friend: 'חבר/ה', other: 'אחר',
+} as const
+export const maxGuarantors = 2
+export type Guarantor = Borrower & {
+  kind: keyof typeof guarantorKindLabels
+  relation?: keyof typeof guarantorRelationLabels
+  maritalStatus?: keyof typeof maritalStatusLabels
+  ownsProperty?: boolean
+}
 export type Application = {
   purpose?: string
   dealType?: string
@@ -141,7 +154,7 @@ export const approvalReminder = 'תוקף האישור העקרוני מסתיי
 export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
 export type LogItem = { at: number; text: string }
 // `stage: 'closing'` marks the documents the bank needs for final approval.
-export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment; stage?: 'closing' }
+export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment; stage?: 'closing' | 'guarantor' }
 export type Client = {
   id: string
   name: string
@@ -159,6 +172,7 @@ export type Client = {
   nextDate?: string
   notes: string
   borrowers: Borrower[]
+  guarantors?: Guarantor[]
   log: LogItem[]
   // Checklist and encrypted file references.
   documents?: DocumentItem[]
@@ -271,6 +285,7 @@ export function documentChecklist(client: Client): DocumentItem[] {
     'צילום תעודות זהות וספח',
     ...kinds.has('salaried') ? ['3 תלושי שכר אחרונים', 'טופס 106 אחרון'] : [],
     ...kinds.has('self') ? ['שומות מס לשנתיים האחרונות', 'אישור רו״ח על הכנסה שוטפת'] : [],
+    ...kinds.has('pension') ? ['אישור על קצבת פנסיה'] : [],
     ...kinds.has('other') ? ['אישור על מקור ההכנסה'] : [],
     'דפי עו״ש ל־3 חודשים אחרונים',
     ...client.borrowers.some(borrower => Number(borrower.commitments) > 0) ? ['דוח יתרות הלוואות קיימות'] : [],
@@ -279,6 +294,31 @@ export function documentChecklist(client: Client): DocumentItem[] {
     'נסח טאבו או אישור זכויות',
   ]
   return titles.map(title => ({ id: newId(), title, received: false }))
+}
+
+export const guarantorLabel = (guarantor: Guarantor, index: number) =>
+  `ערב ${index + 1}${guarantor.name.trim() ? ` · ${guarantor.name.trim().slice(0, 30)}` : ''}`
+
+// The documents the bank asks of each guarantor, by their employment.
+export function guarantorDocumentTitles(client: Client) {
+  return (client.guarantors ?? []).flatMap((guarantor, index) => {
+    const label = guarantorLabel(guarantor, index)
+    const income = {
+      salaried: ['3 תלושי שכר אחרונים'], self: ['שומות מס לשנתיים האחרונות'],
+      pension: ['אישור על קצבת פנסיה'], other: ['אישור על מקור ההכנסה'],
+    }[guarantor.employment]
+    return ['צילום תעודת זהות וספח', ...income, 'דפי עו״ש ל־3 חודשים אחרונים', 'דוח נתוני אשראי']
+      .map(title => `${label}: ${title}`)
+  })
+}
+
+/** Adds the guarantors' documents the case does not list yet. */
+export function addGuarantorDocuments(client: Client, now = Date.now()): Client {
+  const listed = new Set((client.documents ?? []).map(item => item.title))
+  const fresh = guarantorDocumentTitles(client).filter(title => !listed.has(title))
+    .map(title => ({ id: newId(), title, received: false, stage: 'guarantor' as const }))
+  const documents = [...client.documents ?? [], ...fresh].slice(0, 60)
+  return logged({ ...client, documents }, 'נפתחה רשימת מסמכי ערבים', now)
 }
 
 export const closingDocumentsTask = 'להשלים מסמכים לבנק'
@@ -467,6 +507,9 @@ export function signingChecklist(client: Client) {
     'אישור שעבוד ביטוח חיים',
     ...client.closing?.insurance?.property?.viaBank ? [] : ['אישור שעבוד ביטוח מבנה'],
     'חוזה הרכישה',
+    ...client.guarantors?.length
+      ? [client.guarantors.length > 1 ? 'הערבים מגיעים לחתימה עם תעודות זהות מקוריות' : 'הערב מגיע לחתימה עם תעודת זהות מקורית']
+      : [],
   ]
 }
 
@@ -710,6 +753,13 @@ function isBorrower(value: unknown) {
     optional(value.useAssessmentAverage, entry => typeof entry === 'boolean')
 }
 
+function isGuarantor(value: unknown) {
+  return isBorrower(value) && record(value) && Object.hasOwn(guarantorKindLabels, String(value.kind)) &&
+    optional(value.relation, entry => typeof entry === 'string' && Object.hasOwn(guarantorRelationLabels, entry)) &&
+    optional(value.maritalStatus, entry => typeof entry === 'string' && Object.hasOwn(maritalStatusLabels, entry)) &&
+    optional(value.ownsProperty, entry => typeof entry === 'boolean')
+}
+
 function isApplication(value: unknown) {
   return record(value) && optional(value.purpose, entry => text(entry, 100)) &&
     optional(value.dealType, entry => text(entry, 100)) && optional(value.propertyLocation, entry => text(entry, 160)) &&
@@ -786,14 +836,16 @@ function isClient(value: unknown) {
     stages.includes(value.stage as Stage) && optional(value.closedAt, time) && text(value.loan, 30) && text(value.price, 30) && text(value.nextStep, 160) &&
     optional(value.application, isApplication) && optional(value.recognizedValue, item => text(item, 12) && /^(?:[1-9]\d{0,11})?$/.test(item)) && optional(value.nextDate, date) && text(value.notes, 4000) && time(value.created) && time(value.updated) &&
     Array.isArray(value.borrowers) && value.borrowers.length >= 1 && value.borrowers.length <= maxBorrowers &&
-    value.borrowers.every(isBorrower) && Array.isArray(value.log) && value.log.length <= maxLog &&
+    value.borrowers.every(isBorrower) &&
+    optional(value.guarantors, items => Array.isArray(items) && items.length <= maxGuarantors && items.every(isGuarantor)) &&
+    Array.isArray(value.log) && value.log.length <= maxLog &&
     value.log.every(item => record(item) && time(item.at) && text(item.text, 500)) &&
     optional(value.handoff, item => record(item) && stages.includes(item.receivedStage as Stage) &&
       text(item.context, 1000) && text(item.feeAgreement, 160)) &&
     optional(value.closing, isClosing) &&
     optional(value.documents, items => Array.isArray(items) && items.length <= 60 && items.every(item => record(item) && id(item.id) &&
       text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time) && optional(item.file, isAttachment) &&
-      optional(item.stage, stage => stage === 'closing')) && unique(items))
+      optional(item.stage, stage => stage === 'closing' || stage === 'guarantor')) && unique(items))
 }
 
 function isMeeting(value: unknown) {

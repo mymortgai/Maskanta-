@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, Eye, Printer } from 'lucide-react'
-import { applicationSummary, borrowerIncome, primaryIncomeSource } from '../calculations/clientInput'
+import { applicationSummary, borrowerIncome, guarantorSupport, primaryIncomeSource } from '../calculations/clientInput'
 import { dealTypes } from '../storage/preferences'
 import { formatMoney } from '../calculations/display'
-import { employmentLabels, maritalStatusLabels, purchaseTypeLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
+import { employmentLabels, guarantorKindLabels, guarantorLabel, guarantorRelationLabels, maritalStatusLabels, purchaseTypeLabels, serviceTypeLabels, yearsSince, type Client } from '../storage/crm'
 import type { Vault } from '../storage/useVault'
 import { crmOf, dayLabel, Locked } from './crmShared'
 import { AdvisorReportBrand } from './AdvisorReportBrand'
@@ -36,7 +36,7 @@ export function ApplicationReport({ vault, clientId, preview }: { vault: Vault; 
   </a>
   if (!crm) return <>{back}<h1>סיכום בקשת משכנתא</h1><Locked vault={vault} /></>
   if (!client) return <>{back}<h1>סיכום בקשת משכנתא</h1><p className="panel quiet">התיק לא נמצא.</p></>
-  const hasIdentity = client.borrowers.some(borrower => borrower.identityNumber)
+  const hasIdentity = [...client.borrowers, ...client.guarantors ?? []].some(person => person.identityNumber)
   if (hasIdentity && !vault.documentAccess) return <>
     {back}<h1>סיכום בקשת משכנתא</h1>
     <p className="panel">הדוח כולל מספרי זהות. יש לפתוח את הכספת עם קוד בן 12 תווים לפחות כדי להציג אותו.</p>
@@ -116,6 +116,7 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
   const application = client.application
   const submission = application?.submission
   const summary = applicationSummary(client)
+  const support = guarantorSupport(client)
   const deal = availableFacts([
     ['מטרת ההלוואה', application?.purpose],
     ['סוג הנכס', application?.propertyType && dealTypes[application.propertyType]],
@@ -224,6 +225,29 @@ export function ApplicationReportContent({ client, showFullIdentity = false, bra
                 ]} />
               </section>)}
             </div>
+            {client.guarantors?.length ? <div className="application-report-borrowers">
+              <h3>ערבים</h3>
+              {client.guarantors.map((guarantor, index) => <section className="application-report-borrower" key={index}>
+                <h4>{guarantorLabel(guarantor, index)} · {guarantorKindLabels[guarantor.kind]}</h4>
+                <Facts facts={[
+                  ['מספר תעודת זהות', guarantor.identityNumber && (showFullIdentity ? guarantor.identityNumber : `•••••${guarantor.identityNumber.slice(-4)}`)],
+                  ...availableFacts([
+                    ['קרבה ללווים', guarantor.relation && guarantorRelationLabels[guarantor.relation]],
+                    ['מצב משפחתי', guarantor.maritalStatus && maritalStatusLabels[guarantor.maritalStatus]],
+                    ['דירה בבעלותו', guarantor.ownsProperty ? 'כן' : undefined],
+                    ['טלפון', guarantor.phone], ['דוא״ל', guarantor.email], ['כתובת מגורים', guarantor.address],
+                    ['תאריך לידה', guarantor.birthDate && dayLabel(guarantor.birthDate, { dateStyle: 'long' })],
+                    ['תעסוקה', employmentLabels[guarantor.employment]], ['מקום עבודה', guarantor.employer], ['תפקיד', guarantor.jobTitle],
+                    ['תחילת עבודה', guarantor.employmentStart && dayLabel(guarantor.employmentStart, { dateStyle: 'long' })],
+                    ['הכנסה נטו לחודש', cash(borrowerIncome(guarantor))],
+                    ['התחייבויות לחודש', savedCash(guarantor.commitments)],
+                  ]),
+                ]} />
+              </section>)}
+              {support.count > 0 && support.amount !== undefined && <p className="financing-hint">
+                תוספת להכנסה הפנויה מערבות תומכת: <bdi>{cash(support.amount)}</bdi> לחודש.
+              </p>}
+            </div> : null}
             {loans.length > 0 && <section className="application-report-table">
               <h3>הלוואות קיימות</h3>
               <table className="report-table">

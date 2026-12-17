@@ -1,10 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowRight, ChevronLeft, CircleAlert, CircleCheck, FileText, Handshake, Heart, House, Landmark, Layers, ListChecks, Plus,
-  Trash2, Users, Wallet, type LucideIcon,
+  ShieldCheck, Trash2, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { localDate, logged, maxBorrowers, newId, type Client } from '../storage/crm'
+import {
+  guarantorKindLabels, guarantorRelationLabels, localDate, logged, maritalStatusLabels, maxBorrowers, maxGuarantors, newId,
+  type Borrower, type Client, type Guarantor,
+} from '../storage/crm'
 import { bankList } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import { applicationSummary, feasibility } from '../calculations/clientInput'
@@ -22,7 +25,7 @@ import { MixPreferencesFields } from './MixPreferencesFields'
 import { SubmissionFields } from './SubmissionFields'
 
 const icons: Record<CaseSection, LucideIcon> = {
-  borrowers: Users, deal: House, income: Wallet, commitments: ListChecks,
+  borrowers: Users, guarantors: ShieldCheck, deal: House, income: Wallet, commitments: ListChecks,
   mix: Layers, submission: Landmark, eligibility: Heart, handoff: Handshake,
 }
 const cash = (value?: number) => value === undefined ? '—' : formatMoney(Math.round(value), 0)
@@ -82,7 +85,7 @@ export function CaseDataSummary({ vault, client }: { vault: Vault; client: Clien
           <div><dt>שיעור מימון</dt><dd><bdi>{result.ltv === undefined ? '—' : `${result.ltv.toFixed(2)}%`}</bdi>
             {result.ltvLimit !== undefined && <small className={result.ltvOver ? 'feasibility-warn' : 'feasibility-ok'}> מתוך <bdi>{result.ltvLimit}%</bdi></small>}
           </dd></div>
-          <div><dt>הכנסה פנויה</dt><dd><bdi>{cash(result.disposable)}</bdi></dd></div>
+          <div><dt>{result.support ? 'הכנסה פנויה כולל ערב תומך' : 'הכנסה פנויה'}</dt><dd><bdi>{cash(result.disposable)}</bdi></dd></div>
           <div><dt>החזר מרבי</dt><dd><bdi>{cash(result.maxPayment)}</bdi></dd></div>
         </dl>
         <div className="data-progress">
@@ -136,6 +139,10 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
   const [form, setForm] = useState(client)
   const [problem, setProblem] = useState('')
   const [borrowerKeys, setBorrowerKeys] = useState(() => client.borrowers.map(() => newId()))
+  const [guarantorKeys, setGuarantorKeys] = useState(() => (client.guarantors ?? []).map(() => newId()))
+  const guarantors = form.guarantors ?? []
+  const setGuarantor = (index: number, change: Partial<Guarantor> | Partial<Borrower>) =>
+    set({ guarantors: guarantors.map((item, position) => position === index ? { ...item, ...change } : item) })
   const set = (change: Partial<Client>) => { setProblem(''); setForm(current => ({ ...current, ...change })) }
   const props = { form, onChange: set }
   const setBorrower = borrowerSetter(props)
@@ -155,8 +162,9 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
     const invalid = applicationIdentityProblem(form)
     if (invalid) { setProblem(invalid); return }
     const { phone, price, recognizedValue, loan, borrowers, application, handoff } = form
+    const guarantors = form.guarantors?.length ? form.guarantors : undefined
     if (await update(vault, client.id, item => logged({
-      ...item, name: form.name.trim(), phone, price, recognizedValue, loan, borrowers, application, handoff,
+      ...item, name: form.name.trim(), phone, price, recognizedValue, loan, borrowers, guarantors, application, handoff,
     }, `הנתונים עודכנו: ${caseSectionLabels[section]}`))) go()
   }
 
@@ -209,6 +217,55 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
           setBorrowerKeys(keys => [...keys, newId()])
           set({ borrowers: [...form.borrowers, emptyBorrower] })
         }}><Plus size={17} aria-hidden="true" /> הוספת לווה</button>}
+      </>}
+
+      {section === 'guarantors' && <>
+        <p className="financing-hint">ערב רגיל חותם על הערבות בלבד. הכנסה של ערב תומך נכנסת לחישוב יחס ההחזר.</p>
+        {guarantors.map((guarantor, index) => <fieldset className="panel calc-form borrower" key={guarantorKeys[index]}>
+          <legend>ערב {index + 1}{guarantor.name.trim() && <> · {guarantor.name}</>}</legend>
+          <div className="mix-fields">
+            <label className="calc-field">סוג הערבות
+              <select value={guarantor.kind} onChange={event => setGuarantor(index, { kind: event.target.value as Guarantor['kind'] })}>
+                {(Object.keys(guarantorKindLabels) as Guarantor['kind'][]).map(item => <option key={item} value={item}>{guarantorKindLabels[item]}</option>)}
+              </select>
+            </label>
+            <label className="calc-field">קרבה ללווים
+              <select value={guarantor.relation ?? ''} onChange={event => setGuarantor(index, { relation: (event.target.value || undefined) as Guarantor['relation'] })}>
+                <option value="">בחירה</option>
+                {(Object.keys(guarantorRelationLabels) as NonNullable<Guarantor['relation']>[]).map(item => <option key={item} value={item}>{guarantorRelationLabels[item]}</option>)}
+              </select>
+            </label>
+            <BorrowerNameFields borrower={guarantor} onChange={change => setGuarantor(index, change)} />
+            <label className="calc-field">מצב משפחתי
+              <select value={guarantor.maritalStatus ?? ''} onChange={event => setGuarantor(index, { maritalStatus: (event.target.value || undefined) as Guarantor['maritalStatus'] })}>
+                <option value="">בחירה</option>
+                {(Object.keys(maritalStatusLabels) as NonNullable<Guarantor['maritalStatus']>[]).map(item => <option key={item} value={item}>{maritalStatusLabels[item]}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="mix-check">
+            <input type="checkbox" checked={guarantor.ownsProperty ?? false} onChange={event => setGuarantor(index, { ownsProperty: event.target.checked || undefined })} />
+            יש לערב דירה בבעלותו
+          </label>
+          <h3>פרטים אישיים ותעסוקה</h3>
+          <BorrowerPersonalFields bare person="הערב" borrower={guarantor} canEditIdentity={vault.documentAccess}
+            onChange={change => setGuarantor(index, change)} />
+          <h3>הכנסה</h3>
+          <div className="mix-fields"><IncomeInput borrower={guarantor} onChange={change => setGuarantor(index, change)} /></div>
+          <BorrowerIncomeFields bare borrower={guarantor} onChange={change => setGuarantor(index, change)} />
+          <h3>התחייבויות</h3>
+          <div className="mix-fields"><CommitmentsInput borrower={guarantor} onChange={change => setGuarantor(index, change)} /></div>
+          <BorrowerLoanFields bare borrower={guarantor} onChange={change => setGuarantor(index, change)} />
+          <button type="button" className="pill secondary-action mix-remove" onClick={() => {
+            setGuarantorKeys(keys => keys.filter((_, position) => position !== index))
+            set({ guarantors: guarantors.filter((_, position) => position !== index) })
+          }}>הסרת ערב</button>
+        </fieldset>)}
+        {guarantors.length === 0 && <p className="panel quiet">אין ערב בתיק.</p>}
+        {guarantors.length < maxGuarantors && <button type="button" className="pill secondary-action mix-add-track" onClick={() => {
+          setGuarantorKeys(keys => [...keys, newId()])
+          set({ guarantors: [...guarantors, { ...emptyBorrower, kind: 'regular' }] })
+        }}><Plus size={17} aria-hidden="true" /> הוספת ערב</button>}
       </>}
 
       {section === 'deal' && <>

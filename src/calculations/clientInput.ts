@@ -79,6 +79,20 @@ export function monthsLeft(ends: string | undefined, today: string) {
   return (y - ty) * 12 + (m - tm) - (d < td ? 1 : 0)
 }
 
+/**
+ * What supporting guarantors add to the income available for repayment: each one's net income less
+ * their own monthly commitments, never below zero. Regular guarantors only sign, so they add nothing.
+ */
+export function guarantorSupport(client: Client) {
+  const supporting = (client.guarantors ?? []).filter(guarantor => guarantor.kind === 'supporting')
+  const parts = supporting.map(guarantor => {
+    const income = borrowerIncome(guarantor)
+    const commitments = knownAmount(guarantor.commitments)
+    return income === undefined || commitments === undefined ? undefined : Math.max(0, income - commitments)
+  })
+  return { count: supporting.length, amount: supporting.length ? total(parts) : undefined }
+}
+
 export type Feasibility = ReturnType<typeof feasibility>
 
 // What the case's data says about the mortgage it asks for, against Directive 329's limits.
@@ -94,7 +108,11 @@ export function feasibility(client: Client, limits: Limits | undefined, target: 
   const ltvLimit = type ? limits?.[type] : undefined
   const ltv = loan !== undefined && base ? loan / base * 100 : undefined
   const ptiLimit = limits?.pti
-  const disposable = summary.income !== undefined && summary.commitments !== undefined ? summary.income - summary.commitments : undefined
+  const ownDisposable = summary.income !== undefined && summary.commitments !== undefined ? summary.income - summary.commitments : undefined
+  const support = guarantorSupport(client)
+  const disposable = ownDisposable === undefined ? undefined : ownDisposable + (support.amount ?? 0)
+  const paymentAt = (share: number | undefined, base = disposable) =>
+    base !== undefined && base > 0 && share !== undefined ? base * share / 100 : undefined
   const months = limits?.months ?? 360
   const ages = client.borrowers.map((borrower, index) => {
     const age = yearsSince(borrower.birthDate, today)
@@ -109,6 +127,7 @@ export function feasibility(client: Client, limits: Limits | undefined, target: 
     summary.commitments === undefined && 'התחייבויות לכל הלווים',
     ages.some(item => item.age === undefined) && 'תאריך לידה לכל הלווים',
     !application.creditHistory && 'היסטוריית אשראי',
+    support.count > 0 && support.amount === undefined && 'הכנסות והתחייבויות של הערב התומך',
   ].filter((item): item is string => Boolean(item))
   return {
     propertyType: type && dealTypes[type],
@@ -116,8 +135,13 @@ export function feasibility(client: Client, limits: Limits | undefined, target: 
     ltvOver: ltv !== undefined && ltvLimit !== undefined && ltv - ltvLimit > 1e-9,
     maxLoan: base && ltvLimit !== undefined ? Math.floor(base * ltvLimit / 100) : undefined,
     disposable, ptiLimit,
-    maxPayment: disposable !== undefined && disposable > 0 && ptiLimit !== undefined ? disposable * ptiLimit / 100 : undefined,
-    targetPayment: disposable !== undefined && disposable > 0 && target !== undefined ? disposable * target / 100 : undefined,
+    maxPayment: paymentAt(ptiLimit),
+    targetPayment: paymentAt(target),
+    // With a supporting guarantor, the same figures for the borrowers alone.
+    support: support.count > 0 ? {
+      count: support.count, amount: support.amount, ownDisposable,
+      ownMaxPayment: paymentAt(ptiLimit, ownDisposable),
+    } : undefined,
     termYears: Math.ceil(months / 12),
     ages,
     credit: application.creditHistory,
