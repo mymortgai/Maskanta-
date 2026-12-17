@@ -15,7 +15,7 @@ import {
 import { dayLabel } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { MixBrief } from './MixBrief'
-import { AppraisalCard, InsuranceCard, PrincipleApprovalCard } from './Closing'
+import { AppraisalCard, ClosingDocumentsCard, InsuranceCard, PrincipleApprovalCard } from './Closing'
 import { SubmissionReadiness } from './SubmissionReadiness'
 import { preferredMonths } from '../calculations/mixBrief'
 
@@ -50,6 +50,8 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
         <AppraisalCard vault={vault} client={client} />}
       {(offers.some(item => item.status === 'chosen') || stages.indexOf(client.stage) >= stages.indexOf('approval')) &&
         <InsuranceCard vault={vault} client={client} chosen={offers.find(item => item.status === 'chosen')} />}
+      {(offers.some(item => item.status === 'chosen') || stages.indexOf(client.stage) >= stages.indexOf('approval')) &&
+        <ClosingDocumentsCard vault={vault} client={client} />}
       {requestedSummary || offers.some(item => item.status === 'received' || item.status === 'chosen')
         ? <a className="pill secondary-action quick-action" href={`#client/${client.id}/report`}><FileText size={16} aria-hidden="true" />דוח ללקוח (PDF)</a> : null}
     </div>

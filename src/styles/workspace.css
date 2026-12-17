@@ -372,3 +372,5 @@
 .closing-card h2 { display: flex; align-items: center; gap: 6px; }
 .closing-card .feasibility-notes { margin-top: 8px; }
 .closing-card .quick-action { margin-top: 10px; }
+.doc-list li.doc-group { display: block; border: 0; padding-bottom: 0; }
+.doc-list li.doc-group h3 { margin: 8px 0 0; font-size: .95rem; }

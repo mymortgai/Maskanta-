@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarClock, CircleAlert, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
+import { CalendarClock, CircleAlert, FileCheck, Paperclip, ShieldCheck, CircleCheck, MessageCircle, Pencil, Phone, Ruler, Stamp } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
+import { addClosingDocuments, closingDocumentsTask, closingDocumentTitles, logged, localDate, saveAppraisal, saveApproval, saveInsurance, whatsappLink, type Appraisal, type Insurance, type Policy, type Client, type PrincipleApproval, type Proposal } from '../storage/crm'
 import { useBankData } from '../storage/BankData'
 import { appraisalCheck, approvalCheck, insuranceCheck } from '../calculations/closing'
 import { formatMoney, groupDigits } from '../calculations/display'
@@ -255,6 +255,62 @@ export function InsuranceCard({ vault, client, chosen }: { vault: Vault; client:
       </> : <>
         <p className="quiet-text">רושמים את ביטוח החיים וביטוח המבנה, ומסמנים כשהם משועבדים לבנק.</p>
         <button type="button" className="calculate-button" onClick={() => { setForm({}); setEditing(true) }}>רישום ביטוחים</button>
+      </>}
+    </section>
+  )
+}
+
+// The documents the bank needs before signing: a checklist kept with the case's documents, where PDFs are attached.
+export function ClosingDocumentsCard({ vault, client }: { vault: Vault; client: Client }) {
+  const items = (client.documents ?? []).filter(item => item.stage === 'closing')
+  const received = items.filter(item => item.received).length
+  const missingTitles = closingDocumentTitles(client).filter(title => !(client.documents ?? []).some(item => item.title === title))
+
+  const toggle = (id: string, done: boolean) => vault.crm(crm => {
+    const now = Date.now()
+    const clients = crm.clients.map(item => {
+      if (item.id !== client.id) return item
+      const documents = (item.documents ?? []).map(doc => doc.id === id ? { ...doc, received: done, at: done ? now : undefined } : doc)
+      const title = documents.find(doc => doc.id === id)?.title
+      const next = { ...item, documents, updated: now }
+      return done && title ? logged(next, `התקבל מסמך: ${title}`, now) : next
+    })
+    const all = clients.find(item => item.id === client.id)?.documents?.filter(doc => doc.stage === 'closing') ?? []
+    const complete = all.length > 0 && all.every(doc => doc.received)
+    return {
+      ...crm, clients,
+      tasks: complete ? crm.tasks.map(task => task.clientId === client.id && !task.done && task.title === closingDocumentsTask ? { ...task, done: true } : task) : crm.tasks,
+    }
+  })
+
+  return (
+    <section className="panel closing-card" aria-labelledby="closing-documents">
+      <h2 id="closing-documents"><FileCheck size={18} aria-hidden="true" />מסמכים לבנק</h2>
+      {items.length === 0 ? <>
+        <p className="quiet-text">רשימת המסמכים שהבנק מבקש לפני החתימה, לפי סוג העסקה והביטוחים.</p>
+        <button type="button" className="calculate-button" disabled={vault.busy}
+          onClick={() => void vault.crm(crm => ({ ...crm, clients: crm.clients.map(item => item.id === client.id ? addClosingDocuments(item) : item) }))}>
+          יצירת רשימת מסמכים לבנק</button>
+      </> : <>
+        <p className="doc-progress"><strong>התקבלו <bdi>{received}</bdi> מתוך <bdi>{items.length}</bdi></strong></p>
+        <div className="stage-bar" role="img" aria-label={`התקבלו ${received} מתוך ${items.length} מסמכים לבנק`}>
+          {items.map(item => <span key={item.id} className={item.received ? 'done' : undefined} />)}
+        </div>
+        <ul className="doc-list">{items.map(item => <li key={item.id}>
+          <label className="mix-check">
+            <input type="checkbox" checked={item.received} disabled={vault.busy || Boolean(item.file)}
+              onChange={event => void toggle(item.id, event.target.checked)} />
+            <span>{item.title}{item.received && item.at && <small> · {new Date(item.at).toLocaleDateString('he-IL')}</small>}</span>
+          </label>
+          {item.file && <Paperclip size={16} aria-label="מצורף PDF" />}
+        </li>)}</ul>
+        {received === items.length && <Notes warnings={[]} missing={[]} ok="כל המסמכים לבנק התקבלו." />}
+        <div className="entry-actions">
+          <a className="pill secondary-action" href={`#client/${client.id}/documents`}><Paperclip size={15} aria-hidden="true" /> צירוף PDF במסמכים</a>
+          {missingTitles.length > 0 && <button type="button" className="pill secondary-action" disabled={vault.busy}
+            onClick={() => void vault.crm(crm => ({ ...crm, clients: crm.clients.map(item => item.id === client.id ? addClosingDocuments(item) : item) }))}>
+            הוספת {missingTitles.length} מסמכים חסרים לרשימה</button>}
+        </div>
       </>}
     </section>
   )

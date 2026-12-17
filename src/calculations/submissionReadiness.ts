@@ -8,7 +8,8 @@ export function submissionReadiness(client: Client, hasRequestedMix: boolean, to
   const payments = submission.payments ?? []
   const scheduled = payments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
   const price = Number(client.price) || undefined
-  const documents = client.documents ?? []
+  // Documents for final approval come later and do not hold up the submission.
+  const documents = (client.documents ?? []).filter(item => item.stage !== 'closing')
   const received = documents.filter(item => item.received).length
   const missing = [
     !hasRequestedMix && 'תמהיל מבוקש',

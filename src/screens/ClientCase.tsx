@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Target, Trash2 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import type { Entry } from '../storage/cases'
@@ -287,6 +287,8 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
   const [replacing, setReplacing] = useState<string>()
   const items = client.documents
   const received = items?.filter(item => item.received).length ?? 0
+  // The documents for final approval are listed last, under their own heading.
+  const ordered = [...items ?? []].sort((a, b) => Number(a.stage === 'closing') - Number(b.stage === 'closing'))
   const save = (documents: DocumentItem[], note?: string) => update(vault, client.id, item => {
     const next = { ...item, documents, updated: Date.now() }
     return note ? logged(next, note) : next
@@ -306,13 +308,17 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
         {!vault.documentAccess && <p className="quiet-text">
           לצירוף ולצפייה ב־PDF יש לבחור קוד של לפחות 12 תווים בהגדרות, תחת גיבוי ואבטחה. <a className="inline-link" href="#settings">להגדרות</a>
         </p>}
-        {!items ? <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => void save(documentChecklist(client), 'נפתחה רשימת מסמכים')}>
-          יצירת רשימה לפי סוג התעסוקה</button> : <>
+        {!items?.some(item => item.stage !== 'closing') && <button type="button" className="pill secondary-action" disabled={vault.busy}
+          onClick={() => void save([...documentChecklist(client), ...items ?? []], 'נפתחה רשימת מסמכים')}>
+          יצירת רשימה לפי סוג התעסוקה</button>}
+        {items && items.length > 0 && <>
           <p className="doc-progress"><strong>התקבלו <bdi>{received}</bdi> מתוך <bdi>{items.length}</bdi></strong></p>
           <div className="stage-bar" role="img" aria-label={`התקבלו ${received} מתוך ${items.length} מסמכים`}>
             {items.map(item => <span key={item.id} className={item.received ? 'done' : undefined} />)}
           </div>
-          <ul className="doc-list">{items.map(item => <li key={item.id}>
+          <ul className="doc-list">{ordered.map((item, index) => <Fragment key={item.id}>
+            {item.stage === 'closing' && ordered[index - 1]?.stage !== 'closing' && <li className="doc-group"><h3>מסמכים לבנק · אישור סופי</h3></li>}
+            <li>
             <label className="mix-check">
               <input type="checkbox" checked={item.received} disabled={vault.busy || Boolean(item.file)} onChange={event => void save(
                 items.map(doc => doc.id === item.id ? { ...doc, received: event.target.checked, at: event.target.checked ? Date.now() : undefined } : doc),
@@ -357,7 +363,7 @@ function Documents({ vault, client }: { vault: Vault; client: Client }) {
                 }}>אישור הסרה</button>
               <button type="button" className="pill secondary-action" onClick={() => setRemoving(undefined)}>ביטול</button>
             </div>}
-          </li>)}</ul>
+          </li></Fragment>)}</ul>
         </>}
         <form className="inline-add" onSubmit={add}>
           <label className="calc-field">מסמך נוסף<input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} /></label>

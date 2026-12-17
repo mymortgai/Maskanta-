@@ -133,7 +133,8 @@ export const approvalReminder = 'תוקף האישור העקרוני מסתיי
 
 export type RefinanceTrack = { kind: string; balance: string; rate: string; monthsLeft: string }
 export type LogItem = { at: number; text: string }
-export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment }
+// `stage: 'closing'` marks the documents the bank needs for final approval.
+export type DocumentItem = { id: string; title: string; received: boolean; at?: number; file?: Attachment; stage?: 'closing' }
 export type Client = {
   id: string
   name: string
@@ -271,6 +272,33 @@ export function documentChecklist(client: Client): DocumentItem[] {
     'נסח טאבו או אישור זכויות',
   ]
   return titles.map(title => ({ id: newId(), title, received: false }))
+}
+
+export const closingDocumentsTask = 'להשלים מסמכים לבנק'
+
+// The documents the bank asks for before signing, by the deal and the insurance.
+export function closingDocumentTitles(client: Client) {
+  const insurance = client.closing?.insurance
+  return [
+    'צילום תעודות זהות וספח של כל הלווים',
+    'נסח טאבו או אישור זכויות עדכני',
+    'הערת אזהרה לטובת הבנק',
+    'ייפוי כוח בלתי חוזר',
+    'התחייבות לרישום משכנתא',
+    ...client.application?.submission?.purchaseType === 'contractor' ? ['מכתב החרגה וערבות חוק מכר'] : [],
+    'אישור שעבוד ביטוח חיים',
+    ...insurance?.property?.viaBank ? [] : ['אישור שעבוד ביטוח מבנה'],
+    'אישור על יתרת ההון העצמי',
+  ]
+}
+
+/** Adds the final-approval documents the case does not list yet. */
+export function addClosingDocuments(client: Client, now = Date.now()): Client {
+  const listed = new Set((client.documents ?? []).map(item => item.title))
+  const fresh = closingDocumentTitles(client).filter(title => !listed.has(title))
+    .map(title => ({ id: newId(), title, received: false, stage: 'closing' as const }))
+  const documents = [...client.documents ?? [], ...fresh].slice(0, 60)
+  return logged({ ...client, documents }, 'נפתחה רשימת מסמכים לבנק', now)
 }
 
 // Tasks opened automatically when a case enters a stage.
@@ -655,7 +683,8 @@ function isClient(value: unknown) {
       text(item.context, 1000) && text(item.feeAgreement, 160)) &&
     optional(value.closing, isClosing) &&
     optional(value.documents, items => Array.isArray(items) && items.length <= 60 && items.every(item => record(item) && id(item.id) &&
-      text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time) && optional(item.file, isAttachment)) && unique(items))
+      text(item.title, 120) && Boolean(item.title.trim()) && typeof item.received === 'boolean' && optional(item.at, time) && optional(item.file, isAttachment) &&
+      optional(item.stage, stage => stage === 'closing')) && unique(items))
 }
 
 function isMeeting(value: unknown) {

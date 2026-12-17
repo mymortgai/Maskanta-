@@ -95,3 +95,21 @@ test('pledging both policies closes the insurance task; a bank policy drops its 
   assert.equal(crm.tasks[0].done, true)
   assert.equal(validCrm(JSON.parse(JSON.stringify(crm))), true)
 })
+
+import { addClosingDocuments, closingDocumentTitles } from '../src/storage/crm.ts'
+import { submissionReadiness } from '../src/calculations/submissionReadiness.ts'
+
+test('closing documents follow the deal and insurance and are added once', () => {
+  const base = client()
+  assert.ok(!closingDocumentTitles(base).includes('מכתב החרגה וערבות חוק מכר'))
+  const contractor = { ...base, application: { submission: { purchaseType: 'contractor' } }, closing: { insurance: { property: { viaBank: true } } } }
+  const titles = closingDocumentTitles(contractor)
+  assert.ok(titles.includes('מכתב החרגה וערבות חוק מכר'))
+  assert.ok(!titles.includes('אישור שעבוד ביטוח מבנה'))
+  const once = addClosingDocuments(base, 1)
+  assert.equal(once.documents.length, closingDocumentTitles(base).length)
+  assert.ok(once.documents.every(item => item.stage === 'closing' && !item.received))
+  assert.equal(addClosingDocuments(once, 2).documents.length, once.documents.length)
+  assert.equal(validCrm({ clients: [once], meetings: [], proposals: [], tasks: [] }), true)
+  assert.equal(submissionReadiness(once, false, '2026-12-17').documents.total, 0)
+})
