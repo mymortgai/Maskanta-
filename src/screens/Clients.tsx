@@ -1,15 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { bankList } from '../storage/workspace'
-import { ArrowRight, ChevronDown, ChevronLeft, ClipboardList, Search, UserPlus } from 'lucide-react'
+import { ArrowRight, ChevronDown, ClipboardList, MessageCircle, Phone, Search, X } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, type Client, type Stage } from '../storage/crm'
+import { attention, blankClient, localDate, newId, sortClients, stageLabels, stages, whatsappLink, type Client, type Stage } from '../storage/crm'
 import { crmOf, dayLabel, Locked, money, StageChip } from './crmShared'
 import { ApplicationEditor, applicationIdentityProblem } from './ApplicationEditor'
 import { ApplicationPdfImport } from './ApplicationPdfImport'
 import { mergeApplicationImport } from '../calculations/applicationImport'
 import { groupDigits } from '../calculations/display'
 import { caseAmountInput } from './ApplicationFields'
-import { FeeChip, Income } from './Fees'
+import { Income } from './Fees'
 
 type Status = 'open' | 'closed' | 'all'
 const statusLabels: Record<Status, string> = { open: 'פתוחים', closed: 'סגורים', all: 'הכול' }
@@ -31,17 +31,14 @@ export function Clients({ vault, adding, income, query: initialQuery = '', stage
   if (!crm) return <><h1>לקוחות</h1><Locked vault={vault} /></>
   if (adding) return <NewClient vault={vault} />
   const term = query.trim()
-  const shown = sortClients(crm.clients, crm.tasks, today).filter(client =>
-    (status === 'all' || (status === 'closed') === (client.stage === 'closed')) &&
-    (!stage || client.stage === stage) &&
-    (!term || client.name.includes(term) || client.phone.includes(term)))
+  const matching = sortClients(crm.clients, crm.tasks, today).filter(client =>
+    (!stage || client.stage === stage) && (!term || client.name.includes(term) || client.phone.includes(term)))
+  const inStatus = (item: Status, client: Client) => item === 'all' || (item === 'closed') === (client.stage === 'closed')
+  const shown = matching.filter(client => inStatus(status, client))
 
   return (
     <>
-      <div className="title-row">
-        <h1>לקוחות</h1>
-        <a className="calculate-button clients-add" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
-      </div>
+      <h1>לקוחות</h1>
       <div className="client-view" role="group" aria-label="תצוגה">
         <button type="button" aria-pressed={view === 'cases'} onClick={() => { window.location.hash = 'clients' }}>תיקים</button>
         <button type="button" aria-pressed={view === 'income'} onClick={() => { window.location.hash = 'clients/income' }}>הכנסות</button>
@@ -53,21 +50,18 @@ export function Clients({ vault, adding, income, query: initialQuery = '', stage
         </label>
         <div className="client-status" role="group" aria-label="סינון לפי סטטוס">
           {(Object.keys(statusLabels) as Status[]).map(item => (
-            <button key={item} aria-pressed={status === item} onClick={() => setStatus(item)}>{statusLabels[item]}</button>
+            <button key={item} aria-pressed={status === item} onClick={() => setStatus(item)}>
+              {statusLabels[item]} <bdi className="client-status-count">{matching.filter(client => inStatus(item, client)).length}</bdi>
+            </button>
           ))}
         </div>
-        <label className="stage-filter client-stage-filter">
-          <span>סינון לפי שלב</span>
-          <select value={stage} onChange={event => setStage(event.target.value as Stage | '')}>
-            <option value="">כל השלבים</option>
-            {stages.map(item => <option key={item} value={item}>{stageLabels[item]}</option>)}
-          </select>
-        </label>
+        {stage && <button type="button" className="client-stage-chip" onClick={() => setStage('')}
+          aria-label={`ביטול הסינון לפי שלב: ${stageLabels[stage]}`}>שלב: {stageLabels[stage]}<X size={15} aria-hidden="true" /></button>}
       </div>
-      {shown.length === 0 ? <p className="panel quiet section">{crm.clients.length ? 'לא נמצאו לקוחות.' : 'עדיין אין לקוחות. התחל ב„לקוח חדש”.'}</p> : split ?
+      {shown.length === 0 ? <p className="panel quiet section">{crm.clients.length ? 'לא נמצאו לקוחות.' : <>עדיין אין לקוחות. <a href="#clients/new">פתיחת לקוח חדש</a></>}</p> : split ?
         <div className="panel client-table">
           <div className="client-table-head" aria-hidden="true">
-            <span>לקוח</span><span>שלב</span><span>הלוואה</span><span>שכר טרחה</span>
+            <span>לקוח</span><span>שלב</span><span>הלוואה</span>
           </div>
           <ul aria-label="רשימת לקוחות">
           {shown.map(client => {
@@ -75,12 +69,11 @@ export function Clients({ vault, adding, income, query: initialQuery = '', stage
             return (
               <li key={client.id}><a className="client-table-row" href={`#client/${client.id}`} aria-current={selected === client.id ? 'page' : undefined}>
                 <span className="client-table-name"><strong>{client.name}</strong>
-                  <small className={reason && reason !== 'אין צעד הבא' ? 'attention-text' : undefined}>
+                  <small className={!reason || reason === 'אין צעד הבא' ? undefined : reason.startsWith('ללא עדכון') ? 'attention-text' : 'late-text'}>
                     {reason && reason !== 'אין צעד הבא' ? reason : client.nextStep || (client.handoff ? 'תיק משותף' : 'אין צעד הבא')}
                   </small></span>
                 <span><span className="visually-hidden">שלב: </span>{stageLabels[client.stage]}</span>
                 <span>{client.loan ? <><span className="visually-hidden">הלוואה: </span><bdi>{Number(client.loan).toLocaleString('he-IL')}</bdi></> : <span aria-hidden="true">—</span>}</span>
-                <span>{client.fee ? <FeeChip client={client} /> : <span aria-hidden="true">—</span>}</span>
               </a></li>
             )
           })}
@@ -88,28 +81,29 @@ export function Clients({ vault, adding, income, query: initialQuery = '', stage
         </div> :
         <ul className="row-list panel section client-list">{shown.map(client => {
           const reason = attention(client, crm.tasks, today)
+          const late = reason && reason !== 'אין צעד הבא' && !reason.startsWith('ללא עדכון')
+          const whatsapp = whatsappLink(client.phone)
           return (
-            <li key={client.id}>
+            <li key={client.id} className="client-item">
               <a className="row-link client-row" href={`#client/${client.id}`}>
-                <span className="client-avatar" aria-hidden="true">{client.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('')}</span>
-                <span className="row-main">
-                  <span className="client-row-heading">
-                    <strong>{client.name}</strong>
-                    <StageChip stage={client.stage} />
-                  </span>
-                  <small>
-                    {client.nextStep || 'אין צעד הבא'}
-                    {client.nextDate && <> · {dayLabel(client.nextDate)}</>}
-                  </small>
-                  {(client.handoff || client.fee || client.loan || (reason && reason !== 'אין צעד הבא')) && <span className="client-row-meta">
-                    {client.handoff && <span className="client-shared">תיק משותף</span>}
-                    <FeeChip client={client} />
-                    {client.loan && <bdi className="row-amount">{money(client.loan)}</bdi>}
-                    {reason && reason !== 'אין צעד הבא' && <span className="attention">{reason}</span>}
-                  </span>}
+                <span className="client-row-heading">
+                  <strong>{client.name}</strong>
+                  <StageChip stage={client.stage} />
                 </span>
-                <ChevronLeft className="client-chevron" size={18} aria-hidden="true" />
+                {client.stage !== 'closed' && <span className={`client-next${late ? ' late' : !client.nextStep ? ' missing' : ''}`}>
+                  {late ? reason : null}{late && client.nextStep ? ' · ' : null}
+                  {client.nextStep || (late ? null : 'אין צעד הבא')}
+                  {client.nextDate && !late && <> · {dayLabel(client.nextDate)}</>}
+                </span>}
+                {(client.loan || client.handoff) && <span className="client-row-meta">
+                  {client.loan && <bdi className="row-amount">{money(client.loan)}</bdi>}
+                  {client.handoff && <span className="client-shared">משותף</span>}
+                </span>}
               </a>
+              {client.phone && <span className="client-contact">
+                <a className="icon-button" href={`tel:${client.phone.replace(/[^\d+]/g, '')}`} aria-label={`חיוג אל ${client.name}`}><Phone size={18} /></a>
+                {whatsapp && <a className="icon-button" href={whatsapp} target="_blank" rel="noreferrer" aria-label={`וואטסאפ אל ${client.name}`}><MessageCircle size={18} /></a>}
+              </span>}
             </li>
           )
         })}</ul>}

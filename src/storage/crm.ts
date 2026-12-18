@@ -833,7 +833,9 @@ export function pipeline(clients: Client[]) {
 export function sortClients(clients: Client[], tasks: Task[], today = localDate(), now = Date.now()) {
   return [...clients].sort((a, b) => {
     const urgent = Number(Boolean(attention(b, tasks, today, now))) - Number(Boolean(attention(a, tasks, today, now)))
-    return urgent || (a.stage === 'closed' ? 1 : 0) - (b.stage === 'closed' ? 1 : 0) || b.updated - a.updated
+    // Then by the date of the next step (undated last), then the most recently updated.
+    const next = (a.nextDate ?? '9999').localeCompare(b.nextDate ?? '9999')
+    return urgent || (a.stage === 'closed' ? 1 : 0) - (b.stage === 'closed' ? 1 : 0) || next || b.updated - a.updated
   })
 }
 
