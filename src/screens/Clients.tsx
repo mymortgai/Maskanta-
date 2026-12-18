@@ -171,7 +171,7 @@ function NewClient({ vault }: { vault: Vault }) {
         <button type="button" aria-pressed={intakeMode === 'manual'} onClick={() => setIntakeMode('manual')}>פתיחה ידנית</button>
         <button type="button" aria-pressed={intakeMode === 'pdf'} onClick={() => setIntakeMode('pdf')}>ייבוא PDF</button>
       </div>
-      <form className="new-client" onSubmit={create}>
+      <form className="new-client wide-layout" onSubmit={create}>
         {intakeMode === 'pdf' && <ApplicationPdfImport canEditIdentity={canEditIdentity} onApply={(proposals, recognized) => {
           set(mergeApplicationImport(draft, proposals, canEditIdentity, recognized))
           setFilledApplication(true)

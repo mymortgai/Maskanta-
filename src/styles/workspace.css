@@ -519,7 +519,7 @@
   :root:has(.side-nav) .main { padding-block: 28px 48px; }
   :root:has(.side-nav) .result-dock { inset-inline: 240px 0; bottom: 20px; }
   :root:has(.side-nav) .main:has(.result-dock) { padding-bottom: 110px; }
-  :root:has(.wide-layout) .frame { width: min(100% - 56px, 1180px); }
+  :root:has(.wide-layout:not([hidden] *)) .frame { width: min(100% - 56px, 1180px); }
   .side-nav {
     position: fixed; z-index: 2; inset-block: 0; inset-inline-start: 0; width: 240px; display: flex; flex-direction: column; gap: 4px;
     padding: 20px 14px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; background: #0b1f3a; color: #cfd9e6;
@@ -602,17 +602,36 @@
   .client-split { grid-template-columns: 460px minmax(0, 1fr); gap: 22px; }
 }
 
+/* Calculators, the mix builder and the new client form on wide screens. */
+@media (min-width: 1100px) {
+  .calculator-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .calculator-side { position: sticky; top: 16px; display: grid; gap: 12px; }
+  .calculator-side > * { margin: 0; }
+  :root:has(.side-nav) .calculator-side .result-dock { display: none; }
+  :root:has(.side-nav) .main:has(.calculator-side) { padding-bottom: 48px; }
+  .mix-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .mix-form > * { grid-column: 1 / -1; }
+  .mix-form > .mix-track-card { grid-column: auto; }
+  .mix-workspace .mix-navigation { max-width: 520px; }
+  .mix-form > .calculator-field-card:first-child { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mix-form > .calculator-field-card:first-child > :is(.calculator-field-card-heading, .calculator-wide-field) { grid-column: 1 / -1; }
+  .new-client-manual { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .new-client-manual > * { grid-column: 1 / -1; margin: 0; }
+  .new-client-manual > .new-client-contact, .new-client-manual > .new-client-contact + section { grid-column: auto; }
+  .new-client-manual:not(:has(.new-client-contact + section)) > .new-client-contact { grid-column: 1 / -1; }
+}
+
 @media (min-width: 1240px) {
   .today-board { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); }
   .today-board > .today-column:nth-child(3) { grid-column: auto; }
 }
 @media (min-width: 1600px) {
-  :root:has(.wide-layout) .frame { width: min(100% - 80px, 1320px); }
+  :root:has(.wide-layout:not([hidden] *)) .frame { width: min(100% - 80px, 1320px); }
   .case-overview.wide-layout, .today-board { gap: 20px; }
   .income-layout { gap: 24px; }
 }
 @media (min-width: 1800px) {
-  :root:has(.wide-layout) .frame { width: min(100% - 96px, 1480px); }
+  :root:has(.wide-layout:not([hidden] *)) .frame { width: min(100% - 96px, 1480px); }
   .client-split { grid-template-columns: 500px minmax(0, 1fr); }
 }
 @media print {

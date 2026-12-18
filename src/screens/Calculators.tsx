@@ -199,6 +199,7 @@ export function CalculatorDetails({ item, initialInput, historical, vault, clien
       </section>}
       {client && <p className="client-bar">לקוח: <a href={`#client/${client.id}`}>{client.name}</a></p>}
       {historical && <p className="panel financing-hint">חישוב קודם · <a className="back" href={`#calculator/${item.id}`}>פתיחת חישוב חדש</a></p>}
+      <div className="calculator-body wide-layout">
       <form className="calc-form redesigned-calculator" onSubmit={event => event.preventDefault()} noValidate>
         {isFinancing ? <FinancingFields
           deal={dealSelector}
@@ -323,6 +324,7 @@ export function CalculatorDetails({ item, initialInput, historical, vault, clien
         </>}
         {message && <p className="form-error" role="alert">{message}</p>}
       </form>
+      <div className="calculator-side">
       {result ? <>
         <section className={`panel calc-result calculator-highlight${isFinancing ? ' financing-result' : ''}`} ref={resultPanel} tabIndex={-1} aria-labelledby="result-heading">
           <h2 id="result-heading">תוצאת החישוב</h2>
@@ -377,6 +379,8 @@ export function CalculatorDetails({ item, initialInput, historical, vault, clien
           notice: 'סימולציה — אינה אישור בנקאי',
         }} />
       </>}
+      </div>
+      </div>
     </>
   )
 }

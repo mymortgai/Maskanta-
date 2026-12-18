@@ -137,7 +137,7 @@ export function Mixes({ initial, vault, target }: { initial?: SavedMix; vault: V
   }
 
   return (
-    <div className="mix-workspace">
+    <div className="mix-workspace wide-layout">
       <div className="no-print">
         <header className="page-header">
           <h1>{target?.title ?? 'תמהיל משכנתא'}</h1>
