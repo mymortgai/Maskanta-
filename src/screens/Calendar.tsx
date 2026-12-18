@@ -36,6 +36,7 @@ export function Calendar({ vault, adding, clientId }: { vault: Vault; adding: bo
         {!adding && <a className="calculate-button quick-action" href="#calendar/new"><Plus size={18} aria-hidden="true" />פגישה חדשה</a>}
       </div>
       {adding && <MeetingForm vault={vault} clients={crm.clients} clientId={clientId} date={selected < today ? today : selected} />}
+      <div className="calendar-layout wide-layout">
       <section className="panel week">
         <div className="rate-mode" role="group" aria-label="תצוגת היומן">
           <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>שבוע</button>
@@ -66,11 +67,12 @@ export function Calendar({ vault, adding, clientId }: { vault: Vault; adding: bo
         })}</div>
         {selected !== today && <button className="pill secondary-action" onClick={() => setSelected(today)}>חזרה להיום</button>}
       </section>
-      <section className="section">
+      <section className="section calendar-day">
         <h2>{dayLabel(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
         {meetings.length === 0 ? <p className="panel quiet">אין פגישות ביום הזה.</p> :
           <div className="meeting-list">{meetings.map(meeting => <MeetingCard key={meeting.id} vault={vault} crm={crm} meeting={meeting} />)}</div>}
       </section>
+      </div>
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </>
   )

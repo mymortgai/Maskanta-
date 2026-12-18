@@ -621,6 +621,17 @@
   .new-client-manual:not(:has(.new-client-contact + section)) > .new-client-contact { grid-column: 1 / -1; }
 }
 
+/* Calendar and tasks on wide screens. */
+@media (min-width: 1100px) {
+  .calendar-layout { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+  .calendar-layout > .week { position: sticky; top: 16px; }
+  .calendar-layout > .calendar-day { margin-top: 0; }
+  .calendar-layout .month-days button { min-height: 58px; }
+  .calendar-layout .week-days:not(.month-days) button { min-height: 70px; }
+  .task-board.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; margin-top: 14px; }
+  .task-board.columns > .task-list-group { margin: 0; }
+}
+
 @media (min-width: 1240px) {
   .today-board { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); }
   .today-board > .today-column:nth-child(3) { grid-column: auto; }

@@ -390,13 +390,15 @@ export function Tasks({ vault }: { vault: Vault }) {
           <button type="button" className="pill secondary-action" onClick={() => selectView('open')}>הצגת המשימות הפתוחות</button>}
       </div>}
       {view === 'stage' && <StageGroups tasks={visible} vault={vault} clients={crm.clients} today={today} templates={templates} />}
-      {view !== 'stage' && groups.filter(group => group.tasks.length > 0).map(group => (
+      {view !== 'stage' && <div className={`task-board wide-layout${groups.filter(group => group.tasks.length > 0).length > 1 ? ' columns' : ''}`}>
+      {groups.filter(group => group.tasks.length > 0).map(group => (
         <section key={group.label} className="task-list-group">
           {group.label && <h2 className={group.label === 'באיחור' ? 'late' : undefined}>{group.label}</h2>}
           <ul className="row-list task-list">{group.tasks.map(task =>
             <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} stage={taskStage(task, templates)} compact />)}</ul>
         </section>
       ))}
+      </div>}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </>
   )
