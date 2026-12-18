@@ -1,3 +1,4 @@
+import { AgendaSwitch } from './Agenda'
 import { useState, type FormEvent } from 'react'
 import { CalendarPlus, ChevronLeft, ChevronRight, MapPin, Navigation, Plus, Trash2 } from 'lucide-react'
 import { meetingIcs, monthGrid } from '../storage/ics'
@@ -35,6 +36,7 @@ export function Calendar({ vault, adding, clientId }: { vault: Vault; adding: bo
         <h1>יומן</h1>
         {!adding && <a className="calculate-button quick-action" href="#calendar/new"><Plus size={18} aria-hidden="true" />פגישה חדשה</a>}
       </div>
+      <AgendaSwitch active="calendar" />
       {adding && <MeetingForm vault={vault} clients={crm.clients} clientId={clientId} date={selected < today ? today : selected} />}
       <div className="calendar-layout wide-layout">
       <section className="panel week">

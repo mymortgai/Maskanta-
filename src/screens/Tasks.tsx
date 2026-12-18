@@ -1,3 +1,4 @@
+import { AgendaSwitch } from './Agenda'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { CalendarPlus, ChevronDown, ClipboardList, EllipsisVertical, ListFilter, Pencil, Plus, Trash2 } from 'lucide-react'
 import { taskIcs } from '../storage/ics'
@@ -330,9 +331,9 @@ function StageGroups({ tasks, vault, clients, today, templates }: {
 const views = { urgent: 'להיום ובאיחור', open: 'כל הפתוחות', stage: 'לפי שלב', done: 'בוצעו' } as const
 type TaskView = keyof typeof views
 
-export function Tasks({ vault }: { vault: Vault }) {
+export function Tasks({ vault, adding: startAdding = false }: { vault: Vault; adding?: boolean }) {
   const [view, setView] = useState<TaskView>('urgent')
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(startAdding)
   const [stage, setStage] = useState('')
   const addButton = useRef<HTMLButtonElement>(null)
   const crm = crmOf(vault)
@@ -364,6 +365,7 @@ export function Tasks({ vault }: { vault: Vault }) {
           {adding ? 'סגירת טופס' : <><Plus size={18} aria-hidden="true" />משימה חדשה</>}
         </button>
       </div>
+      <AgendaSwitch active="tasks" />
       <div id="tasks-add-form" hidden={!adding}>
         {adding && <AddTask vault={vault} clients={crm.clients} onAdded={() => {
           selectView('open')

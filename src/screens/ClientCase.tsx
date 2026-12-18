@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ClipboardList, FileText, History, LayoutGrid, ListChecks, MessageCircle, Phone, Plus, Stamp, Target, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarPlus, ChevronDown, ChevronLeft, House, MessageCircle, Phone, Plus, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import {
   addGuarantorDocuments, correctStage, documentChecklist, guarantorDocumentTitles, localDate, logged, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
@@ -8,7 +8,7 @@ import {
 import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
-import { Proposals } from './Proposals'
+import { MixesWork, OffersWork } from './Proposals'
 import { ClientMessage } from './ClientMessage'
 import { DocumentPreview } from './DocumentPreview'
 import { CaseDataSummary, CaseSectionEditor } from './CaseData'
@@ -16,14 +16,31 @@ import { ClosingSection } from './Closing'
 import { FeeCard, FeeChip, FeeOutcome } from './Fees'
 import type { CaseSection } from '../calculations/caseSections'
 
-const sections = { overview: 'סקירה', data: 'נתונים', work: 'תמהילים והצעות', closing: 'אישור סופי', documents: 'מסמכים', schedule: 'פגישות ומשימות', log: 'יומן פעילות' } as const
-type Section = keyof typeof sections
-const sectionIcons = { overview: LayoutGrid, data: ClipboardList, work: ListChecks, closing: Stamp, documents: FileText, schedule: CalendarDays, log: History }
+// The case has two pages: the client (who they are and what happens with them) and the mortgage (the professional work).
+const sections = {
+  overview: 'סקירה', data: 'נתונים', documents: 'מסמכים', activity: 'פעילות',
+  mixes: 'תמהילים', offers: 'הגשה והצעות', closing: 'אישור סופי',
+} as const
+export type Section = keyof typeof sections
+const pages = {
+  client: { label: 'הלקוח', icon: UserRound, sections: ['overview', 'data', 'documents', 'activity'] },
+  mortgage: { label: 'המשכנתא', icon: House, sections: ['mixes', 'offers', 'closing'] },
+} as const satisfies Record<string, { label: string; icon: LucideIcon; sections: readonly Section[] }>
+type Page = keyof typeof pages
+const pageOf = (section: Section): Page => (pages.mortgage.sections as readonly Section[]).includes(section) ? 'mortgage' : 'client'
 
 export function ClientCase({ vault, id, initialSection = 'overview', dataSection }: {
   vault: Vault; id: string; initialSection?: Section; dataSection?: CaseSection
 }) {
   const [section, setSection] = useState<Section>(initialSection)
+  // Each page remembers the part last opened on it.
+  const [last, setLast] = useState<Record<Page, Section>>(() => ({ client: 'overview', mortgage: 'mixes', [pageOf(initialSection)]: initialSection }))
+  const page = pageOf(section)
+  const open = (next: Section) => {
+    if (next === 'data' && dataSection && client) { window.location.hash = `client/${client.id}/data`; return }
+    setSection(next)
+    setLast(current => ({ ...current, [pageOf(next)]: next }))
+  }
   const [stageDraft, setStageDraft] = useState<Stage>()
   const changeStageButton = useRef<HTMLButtonElement>(null)
   const crm = crmOf(vault)
@@ -93,24 +110,31 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
           </form>}
         </div>
       </header>
-      <div className="case-sections" role="group" aria-label="חלקי התיק">
-        {(Object.keys(sections) as Section[]).map(item => {
-          const Icon = sectionIcons[item]
-          return <button key={item} type="button" aria-pressed={section === item} onClick={() => item === 'data' && dataSection ? window.location.hash = `client/${client.id}/data` : setSection(item)}>
-            <Icon size={17} aria-hidden="true" />
-            <span>{sections[item]}</span>
+      <div className="case-pages rate-mode" role="group" aria-label="דפי התיק">
+        {(Object.keys(pages) as Page[]).map(item => {
+          const Icon = pages[item].icon
+          return <button key={item} type="button" aria-pressed={page === item} onClick={() => open(last[item])}>
+            <Icon size={18} aria-hidden="true" />{pages[item].label}
           </button>
         })}
       </div>
-      {section === 'overview' && <Overview vault={vault} client={client} crm={crm} onOpenTasks={() => setSection('schedule')} />}
+      <div className="case-tabs" role="group" aria-label={`חלקי ${pages[page].label}`}>
+        {pages[page].sections.map(item => <button key={item} type="button" aria-pressed={section === item} onClick={() => open(item)}>
+          {sections[item]}
+        </button>)}
+      </div>
+      {section === 'overview' && <Overview vault={vault} client={client} crm={crm} onOpenTasks={() => open('activity')} />}
       {section === 'data' && (dataSection
         ? <CaseSectionEditor key={`${client.id}:${dataSection}`} vault={vault} client={client} section={dataSection} />
         : <CaseDataSummary vault={vault} client={client} />)}
-      {section === 'work' && <Proposals vault={vault} client={client} crm={crm} />}
+      {section === 'mixes' && <MixesWork vault={vault} client={client} crm={crm} />}
+      {section === 'offers' && <OffersWork vault={vault} client={client} crm={crm} />}
       {section === 'closing' && <ClosingSection vault={vault} client={client} proposals={crm.proposals} />}
       {section === 'documents' && <Documents vault={vault} client={client} />}
-      {section === 'schedule' && <Schedule vault={vault} client={client} crm={crm} />}
-      {section === 'log' && <Log vault={vault} client={client} />}
+      {section === 'activity' && <>
+        <Schedule vault={vault} client={client} crm={crm} />
+        <Log vault={vault} client={client} />
+      </>}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
     </>
   )
@@ -224,6 +248,7 @@ function Schedule({ vault, client, crm }: { vault: Vault; client: Client; crm: C
             <span className="row-main"><span>{meetingTypes[item.type]}</span>{item.summary && <small>{item.summary}</small>}</span>
           </li>)}</ul>}
       </section>
+      <h2 className="case-section-title">משימות</h2>
       <AddTask vault={vault} clients={crm.clients} clientId={client.id} />
       {tasks.length > 0 && <ul className="row-list panel">{tasks.map(task =>
         <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} showClient={false} />)}</ul>}
@@ -239,6 +264,7 @@ function Log({ vault, client }: { vault: Vault; client: Client }) {
   }
   return (
     <div className="case-section">
+      <h2 className="case-section-title">יומן פעילות</h2>
       <form className="panel calc-form" onSubmit={add}>
         <label className="calc-field">רישום ביומן<textarea rows={2} maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
         <button className="pill secondary-action" type="submit" disabled={vault.busy || !note.trim()}>הוספה</button>

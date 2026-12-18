@@ -88,12 +88,16 @@
 .case-stage-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin: 0; padding-inline: 9px; font-size: .85rem; font-weight: 700; }
 .case-advance { flex: 1; }
 .case-stage-actions .pill { color: var(--brand); }
-.case-sections { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-block: 12px; padding: 4px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
-.case-sections button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; padding: 5px 2px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); text-align: center; font-size: .8rem; font-weight: 700; line-height: 1.2; }
-.case-sections button:hover { background: #f4f7f8; }
-.case-sections button[aria-pressed="true"] { border-color: #bfd0e8; background: #e3ecf7; color: var(--brand); }
+.case-pages { margin-top: 12px; }
+.case-pages button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 1rem; }
+.case-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 6px 0 4px; background: #f5f7f9; border-bottom: 1px solid var(--line); }
+.case-tabs::-webkit-scrollbar { display: none; }
+@media (max-width: 540px) { .case-tabs { margin-inline: -16px; padding-inline: 16px; } }
+.case-tabs button { flex: none; min-height: 48px; padding: 0 12px; border: none; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: .95rem; font-weight: 600; white-space: nowrap; }
+.case-tabs button:hover { color: var(--brand); }
+.case-tabs button[aria-pressed="true"] { color: var(--brand); border-bottom-color: var(--brand); font-weight: 800; }
+.case-section-title { margin: 8px 0 0; font-size: 1.1rem; }
 @media (min-width: 620px) {
-  .case-sections { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .case-advance { flex: none; }
 }
 .case-section { display: grid; gap: 12px; margin-top: 10px; }
@@ -649,3 +653,25 @@
   body { padding: 0 !important; }
   .side-nav { display: none !important; }
 }
+
+/* Calendar and tasks share one place: a switch between them. */
+.agenda-switch { margin-bottom: 12px; }
+.agenda-switch a { display: grid; place-items: center; min-height: 44px; border-radius: 9px; font-weight: 700; color: var(--muted); text-decoration: none; }
+.agenda-switch a[aria-current="page"] { background: #fff; color: var(--brand); box-shadow: 0 1px 3px #0f1f3a26; }
+
+/* The "+" in the bottom bar and its sheet. */
+.quick-add { display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 56px; padding: 0 0 4px; border: none; background: transparent; font: inherit; font-size: .78rem; font-weight: 700; color: var(--brand); cursor: pointer; }
+.quick-add-circle { display: grid; place-items: center; width: 52px; height: 52px; margin-top: -24px; border-radius: 50%; background: var(--brand); color: #fff; box-shadow: 0 4px 12px #0f3c7859; }
+.quick-add:focus-visible { outline: none; }
+.quick-add:focus-visible .quick-add-circle { outline: 3px solid #7fb0e8; outline-offset: 2px; }
+.quick-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 14px 18px calc(22px + env(safe-area-inset-bottom)); border: none; border-radius: 22px 22px 0 0; background: #fff; color: inherit; }
+.quick-sheet::backdrop { background: #0a192d73; }
+.quick-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.quick-sheet-head h2 { margin: 0; font-size: 1.15rem; }
+.quick-sheet nav { display: grid; gap: 10px; }
+.quick-sheet nav a { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; color: inherit; text-decoration: none; }
+.quick-sheet nav a:hover { background: #f4f7fb; }
+.quick-sheet nav a .icon-tile { grid-row: span 2; width: 44px; height: 44px; }
+.quick-sheet nav a strong, .quick-sheet nav a small { justify-self: start; text-align: start; }
+.quick-sheet nav a strong { font-size: 1.02rem; }
+.quick-sheet nav a small { color: var(--muted); }

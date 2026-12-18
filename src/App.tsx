@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, CalendarDays, ListChecks, LockKeyholeOpen, Settings as SettingsIcon, Sun, Users, Wrench } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, CalendarDays, LockKeyholeOpen, Settings as SettingsIcon, Sun, Users, Wrench } from 'lucide-react'
 import { calculators, type Calculator as CalculatorItem } from './catalog'
 import { caseCalculator, CalculatorDetails } from './screens/Calculators'
 import { CalculatorLibrary, type RecentCalculation } from './screens/CalculatorLibrary'
@@ -13,7 +13,8 @@ import { Today } from './screens/Today'
 import { SideNav } from './screens/SideNav'
 import { useMedia } from './useMedia'
 import { Clients } from './screens/Clients'
-import { ClientCase } from './screens/ClientCase'
+import { ClientCase, type Section } from './screens/ClientCase'
+import { QuickAdd } from './screens/QuickAdd'
 import { Calendar } from './screens/Calendar'
 import { Tasks } from './screens/Tasks'
 import { proposalTarget } from './screens/Proposals'
@@ -34,16 +35,15 @@ const tabs = [
   { id: 'home', label: 'היום', icon: Sun },
   { id: 'clients', label: 'לקוחות', icon: Users },
   { id: 'calendar', label: 'יומן', icon: CalendarDays },
-  { id: 'tasks', label: 'משימות', icon: ListChecks },
   { id: 'calculators', label: 'כלים', icon: Wrench },
 ] as const
 
-const caseTabs = ['mixes', 'closing', 'documents', 'data']
+const caseTabs = ['mixes', 'offers', 'closing', 'documents', 'data', 'activity']
 const splitQuery = '(min-width: 1200px)'
 
 function tabFor(route: string) {
   if (route.startsWith('client')) return 'clients'
-  if (route.startsWith('calendar')) return 'calendar'
+  if (route.startsWith('calendar') || route.startsWith('tasks')) return 'calendar'
   if (['calculators', 'mixes', 'saved'].includes(route) || /^(calculator|history|example)\//.test(route)) return 'calculators'
   return route
 }
@@ -56,7 +56,9 @@ function ProposalScreen({ vault, clientId, id }: { vault: ReturnType<typeof useV
   // The id a new mix is saved under, so that saving it again updates the same mix.
   const [freshId] = useState(newId)
   const crm = crmOf(vault)
-  const back = <a className="back" href={`#client/${clientId}/mixes`}><ArrowRight size={17} aria-hidden="true" /> לתיק הלקוח</a>
+  // A bank's offer goes back to the offers; a mix of the case goes back to the mixes.
+  const isOffer = crm?.proposals.some(item => item.id === id && item.bank)
+  const back = <a className="back" href={`#client/${clientId}/${isOffer ? 'offers' : 'mixes'}`}><ArrowRight size={17} aria-hidden="true" /> לתיק הלקוח</a>
   if (!crm) return <>{back}<h1>תמהיל</h1><Locked vault={vault} /></>
   const client = crm.clients.find(item => item.id === clientId)
   const editing = client && proposalTarget(vault, client, crm, id, freshId)
@@ -180,10 +182,10 @@ export function App() {
   }
   else if (section === 'client' && param && extra === 'proposal') screen = <ProposalScreen key={route} vault={vault} clientId={param} id={route.split('/')[3] ?? ''} />
   else if (section === 'client' && param) screen = <ClientCase key={route} vault={vault} id={param}
-    initialSection={extra === 'mixes' ? 'work' : extra === 'closing' ? 'closing' : extra === 'documents' ? 'documents' : extra === 'data' ? 'data' : undefined}
+    initialSection={caseTabs.includes(extra) ? extra as Section : undefined}
     dataSection={extra === 'data' ? caseSectionOf(route.split('/')[3]) : undefined} />
   else if (section === 'calendar') screen = <Calendar key={route} vault={vault} adding={param === 'new'} clientId={extra} />
-  else if (route === 'tasks') screen = <Tasks vault={vault} />
+  else if (section === 'tasks') screen = <Tasks key={route} vault={vault} adding={param === 'new'} />
   else if (route === 'calculators') screen = null
   else if (route === 'saved') screen = <Saved vault={vault} openEntry={openEntry} />
   else if (route === 'settings') screen = <Settings vault={vault} />
@@ -245,11 +247,12 @@ export function App() {
         <div hidden={route !== 'mixes'}><Mixes key={`${vault.lockedVersion}:${activeMix?.sequence ?? ''}`} initial={activeMix?.data} vault={vault} /></div>
       </main>
       <nav className="bottom-bar" aria-label="ניווט ראשי">
-        <div className="frame tabs">{tabs.map(tab => (
-          <a key={tab.id} href={`#${tab.id}`} aria-current={activeTab === tab.id ? 'page' : undefined}>
+        <div className="frame tabs">{tabs.map((tab, index) => <Fragment key={tab.id}>
+          {index === 2 && <QuickAdd />}
+          <a href={`#${tab.id}`} aria-current={activeTab === tab.id ? 'page' : undefined}>
             <tab.icon size={22} aria-hidden="true" /><span>{tab.label}</span>
           </a>
-        ))}</div>
+        </Fragment>)}</div>
       </nav>
     </>
   )

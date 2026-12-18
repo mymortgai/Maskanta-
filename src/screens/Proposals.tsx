@@ -21,7 +21,22 @@ import { preferredMonths } from '../calculations/mixBrief'
 
 const editor = (client: Client, id: string) => `#client/${client.id}/proposal/${id}`
 
-export function Proposals({ vault, client, crm }: { vault: Vault; client: Client; crm: Crm }) {
+/** The mixes built for the case, and the client's wishes for the mix. */
+export function MixesWork({ vault, client, crm }: { vault: Vault; client: Client; crm: Crm }) {
+  const requested = requestedMix(crm, client.id)
+  const offers = crm.proposals.filter(item => item.clientId === client.id && item.bank)
+  return (
+    <div className="case-section">
+      <MixBrief client={client} mix={requested?.mix} target={vault.data?.preferences?.target} />
+      <CaseMixes vault={vault} client={client} crm={crm} submitted={offers.length > 0} />
+      {caseMixes(crm, client.id).length > 0 && <a className="pill secondary-action quick-action" href={`#client/${client.id}/offers`}>
+        <Send size={16} aria-hidden="true" />להגשה ולהצעות מהבנקים</a>}
+    </div>
+  )
+}
+
+/** Submission to banks, their offers, the comparison and the negotiation. */
+export function OffersWork({ vault, client, crm }: { vault: Vault; client: Client; crm: Crm }) {
   const requested = requestedMix(crm, client.id)
   const offers = crm.proposals.filter(item => item.clientId === client.id && item.bank)
   const requestedSummary = requested?.mix && summarizeMix(requested.mix)
@@ -32,8 +47,6 @@ export function Proposals({ vault, client, crm }: { vault: Vault; client: Client
 
   return (
     <div className="case-section">
-      <MixBrief client={client} mix={requested?.mix} target={vault.data?.preferences?.target} />
-      <CaseMixes vault={vault} client={client} crm={crm} submitted={offers.length > 0} />
       <SubmissionReadiness client={client} hasRequestedMix={Boolean(requestedSummary)}
         mixToChoose={!requested && caseMixes(crm, client.id).length > 1} />
       <Submit vault={vault} client={client} offers={offers} />

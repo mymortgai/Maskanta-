@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, ChevronLeft, Coins, ListChecks, LockKeyholeOpen, Settings as SettingsIcon, Sun, UserPlus, Users, Wrench } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronLeft, Coins, ListPlus, LockKeyholeOpen, Settings as SettingsIcon, Sun, UserPlus, Users, Wrench } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import { useBankData } from '../storage/BankData'
 import { localDate, taskGroup } from '../storage/crm'
@@ -7,8 +7,7 @@ import { crmOf } from './crmShared'
 const links = [
   { id: 'home', href: '#home', label: 'היום', icon: Sun },
   { id: 'clients', href: '#clients', label: 'לקוחות', icon: Users },
-  { id: 'calendar', href: '#calendar', label: 'יומן', icon: CalendarDays },
-  { id: 'tasks', href: '#tasks', label: 'משימות', icon: ListChecks },
+  { id: 'calendar', href: '#calendar', label: 'יומן ומשימות', icon: CalendarDays },
   { id: 'income', href: '#clients/income', label: 'הכנסות', icon: Coins },
   { id: 'calculators', href: '#calculators', label: 'כלים', icon: Wrench },
 ] as const
@@ -20,7 +19,7 @@ export function SideNav({ vault, active }: { vault: Vault; active: string }) {
   const today = localDate()
   const counts: Partial<Record<string, number>> = crm ? {
     clients: crm.clients.filter(client => client.stage !== 'closed').length,
-    tasks: crm.tasks.filter(task => !task.done && ['overdue', 'today'].includes(taskGroup(task, today))).length,
+    calendar: crm.tasks.filter(task => !task.done && ['overdue', 'today'].includes(taskGroup(task, today))).length,
   } : {}
   return (
     <aside className="side-nav" aria-label="תפריט ראשי">
@@ -35,7 +34,7 @@ export function SideNav({ vault, active }: { vault: Vault; active: string }) {
             <a key={link.id} href={link.href} aria-current={active === link.id ? 'page' : undefined}>
               <link.icon size={19} aria-hidden="true" />
               <span>{link.label}</span>
-              {count ? <bdi className="side-count" aria-label={`${count} ${link.id === 'tasks' ? 'לטיפול היום' : 'פתוחים'}`}>{count}</bdi> : null}
+              {count ? <bdi className="side-count" aria-label={`${count} ${link.id === 'calendar' ? 'משימות לטיפול היום' : 'פתוחים'}`}>{count}</bdi> : null}
             </a>
           )
         })}
@@ -43,6 +42,7 @@ export function SideNav({ vault, active }: { vault: Vault; active: string }) {
       {crm && <div className="side-actions">
         <a className="side-primary" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
         <a className="side-secondary" href="#calendar/new"><CalendarPlus size={18} aria-hidden="true" />פגישה חדשה</a>
+        <a className="side-secondary" href="#tasks/new"><ListPlus size={18} aria-hidden="true" />משימה חדשה</a>
       </div>}
       <div className="side-footer">
         <a className="side-rate" href="#settings">פריים <bdi>{(rate.value + 1.5).toFixed(2)}%</bdi><ChevronLeft size={14} aria-hidden="true" /></a>
