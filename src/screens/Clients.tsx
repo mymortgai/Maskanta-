@@ -14,9 +14,11 @@ import { FeeChip, Income } from './Fees'
 type Status = 'open' | 'closed' | 'all'
 const statusLabels: Record<Status, string> = { open: 'פתוחים', closed: 'סגורים', all: 'הכול' }
 
-export function Clients({ vault, adding, income, stage: initialStage }: { vault: Vault; adding: boolean; income?: boolean; stage?: Stage }) {
+export function Clients({ vault, adding, income, query: initialQuery = '', stage: initialStage }: {
+  vault: Vault; adding: boolean; income?: boolean; query?: string; stage?: Stage
+}) {
   const [view, setView] = useState<'cases' | 'income'>(income ? 'income' : 'cases')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const [status, setStatus] = useState<Status>(initialStage === 'closed' ? 'closed' : 'open')
   const [stage, setStage] = useState<Stage | ''>(initialStage ?? '')
   const crm = crmOf(vault)

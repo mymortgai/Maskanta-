@@ -1,4 +1,5 @@
-import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ListChecks, MapPin, ShieldAlert, UserPlus, UsersRound } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ListChecks, MapPin, Search, ShieldAlert, UserPlus, UsersRound } from 'lucide-react'
 import { backupAge, backupDue, documentsDueForReview } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
 import type { Vault } from '../storage/useVault'
@@ -6,6 +7,7 @@ import { attention, localDate, meetingTypes, pipeline, stageLabels, taskActionDa
 import { clientName, crmOf, Locked, StageChip } from './crmShared'
 import { TaskRow } from './Tasks'
 import { TodayIncome } from './Fees'
+import { desktopQuery, useMedia } from '../useMedia'
 
 function greeting(hour: number) {
   if (hour < 12) return 'בוקר טוב'
@@ -19,6 +21,28 @@ export function Today({ vault }: { vault: Vault }) {
   const today = localDate(now)
   const crm = crmOf(vault)
   const prime = rate.value + 1.5
+  const desktop = useMedia(desktopQuery)
+  const [query, setQuery] = useState('')
+  const date = now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    window.location.hash = query.trim() ? `clients/search/${encodeURIComponent(query.trim())}` : 'clients'
+  }
+
+  if (desktop) return (
+    <>
+      <header className="today-desk-head">
+        <div><h1>{greeting(now.getHours())}</h1><p>{date}</p></div>
+        {crm && <form role="search" onSubmit={search}>
+          <label className="search"><Search size={19} aria-hidden="true" />
+            <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="חיפוש לקוח" placeholder="חיפוש לקוח לפי שם או טלפון" />
+          </label>
+        </form>}
+      </header>
+      {!crm ? <Locked vault={vault} /> : <TodayLists vault={vault} crm={crm} today={today} desktop />}
+    </>
+  )
 
   return (
     <>
@@ -26,7 +50,7 @@ export function Today({ vault }: { vault: Vault }) {
         <div className="today-intro">
           <div>
             <h1>{greeting(now.getHours())}</h1>
-            <p>{now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            <p>{date}</p>
           </div>
         </div>
         <a className="today-rate" href="#settings">פריים <bdi>{prime.toFixed(2)}%</bdi><ChevronLeft size={15} aria-hidden="true" /></a>
@@ -40,7 +64,7 @@ export function Today({ vault }: { vault: Vault }) {
   )
 }
 
-function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<ReturnType<typeof crmOf>>; today: string }) {
+function TodayLists({ vault, crm, today, desktop = false }: { vault: Vault; crm: NonNullable<ReturnType<typeof crmOf>>; today: string; desktop?: boolean }) {
   const meetings = crm.meetings.filter(item => item.date === today).sort((a, b) => a.time.localeCompare(b.time))
   const tasks = crm.tasks.filter(task => !task.done && ['overdue', 'today'].includes(taskGroup(task, today)))
     .sort((a, b) => (taskActionDate(a) ?? '').localeCompare(taskActionDate(b) ?? '') ||
@@ -56,6 +80,15 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
   const workspace = vault.data?.workspace
   const age = backupAge(workspace)
   const review = crm.clients.filter(client => documentsDueForReview(client, workspace))
+  const pipelineList = <ul className="pipeline">{counts.map(({ stage, count }) => (
+    <li key={stage}>
+      <a href={`#clients/stage/${stage}`}>
+        <span>{stageLabels[stage]}</span>
+        <span className="pipeline-bar"><span style={{ width: `${count / most * 100}%` }} /></span>
+        <bdi>{count}</bdi>
+      </a>
+    </li>
+  ))}</ul>
   return (
     <>
       <div className="today-metrics" aria-label="תמונת מצב להיום">
@@ -63,6 +96,8 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
         <a href="#calendar"><CalendarDays size={18} aria-hidden="true" /><strong>{meetings.length}</strong><span>פגישות היום</span></a>
         <a href="#clients"><UsersRound size={18} aria-hidden="true" /><strong>{open}</strong><span>תיקים פתוחים</span></a>
       </div>
+      <div className="today-board wide-layout">
+      <div className="today-column">
       {flagged.length > 0 && <section className="section today-section">
         <div className="section-heading"><h2>תיקים שדורשים טיפול</h2><a href="#clients">ללקוחות <ChevronLeft size={15} aria-hidden="true" /></a></div>
         <ul className="row-list panel">{flagged.map(({ client, reason }) => (
@@ -74,12 +109,16 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
             </li>
           ))}</ul>
       </section>}
-      {tasks.length > 0 && <section className="section today-section">
+      {(tasks.length > 0 || desktop) && <section className="section today-section">
         <div className="section-heading"><h2>משימות להיום ובאיחור</h2><a href="#tasks">לכל המשימות <ChevronLeft size={15} aria-hidden="true" /></a></div>
-        <ul className="row-list panel">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} compact />)}</ul>
+        {tasks.length === 0 ? <p className="panel quiet-text today-empty">אין משימות להיום.</p> :
+        <ul className="row-list panel">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} compact />)}</ul>}
       </section>}
-      {meetings.length > 0 && <section className="section today-section">
+      </div>
+      <div className="today-column">
+      {(meetings.length > 0 || desktop) && <section className="section today-section">
         <div className="section-heading"><h2>פגישות היום</h2><a href="#calendar">ליומן <ChevronLeft size={15} aria-hidden="true" /></a></div>
+        {meetings.length === 0 ? <p className="panel quiet-text today-empty">אין פגישות היום.</p> :
         <ul className="row-list panel">{meetings.map(meeting => (
             <li key={meeting.id}>
               <a className="row-link" href={meeting.clientId ? `#client/${meeting.clientId}` : '#calendar'}>
@@ -90,7 +129,7 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
                 </span>
               </a>
             </li>
-          ))}</ul>
+          ))}</ul>}
       </section>}
       <TodayIncome crm={crm} />
       {review.length > 0 && <section className="section today-section">
@@ -110,18 +149,17 @@ function TodayLists({ vault, crm, today }: { vault: Vault; crm: NonNullable<Retu
           <small>יצירת גיבוי מוצפן</small></span>
         <ChevronLeft size={17} aria-hidden="true" />
       </a>}
-      {open > 0 && <details className="section panel overview-disclosure">
+      </div>
+      {desktop ? <div className="today-column">
+        <section className="section panel today-pipeline" aria-labelledby="today-pipeline">
+          <h2 id="today-pipeline">תיקים פתוחים לפי שלב · <bdi>{open}</bdi></h2>
+          {open === 0 ? <p className="quiet-text">אין תיקים פתוחים.</p> : pipelineList}
+        </section>
+      </div> : open > 0 && <details className="section panel overview-disclosure">
         <summary><strong>תיקים פתוחים · <bdi>{open}</bdi></strong><ChevronDown size={18} aria-hidden="true" /></summary>
-        <ul className="pipeline">{counts.map(({ stage, count }) => (
-          <li key={stage}>
-            <a href={`#clients/stage/${stage}`}>
-              <span>{stageLabels[stage]}</span>
-              <span className="pipeline-bar"><span style={{ width: `${count / most * 100}%` }} /></span>
-              <bdi>{count}</bdi>
-            </a>
-          </li>
-        ))}</ul>
+        {pipelineList}
       </details>}
+      </div>
     </>
   )
 }

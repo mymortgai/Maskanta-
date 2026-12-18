@@ -10,6 +10,7 @@ import type { Entry, EntryData } from './storage/cases'
 import { Mixes } from './screens/Mixes'
 import { defaultTrack } from './screens/MixTracks'
 import { Today } from './screens/Today'
+import { SideNav } from './screens/SideNav'
 import { Clients } from './screens/Clients'
 import { ClientCase } from './screens/ClientCase'
 import { Calendar } from './screens/Calendar'
@@ -165,6 +166,7 @@ export function App() {
   const [section, param, extra] = route.split('/')
   let screen: ReactNode = <Today vault={vault} />
   if (section === 'clients') screen = <Clients key={route} vault={vault} adding={param === 'new'} income={param === 'income'}
+    query={param === 'search' && extra ? decodeURIComponent(extra) : undefined}
     stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
   else if (section === 'client' && param && extra === 'report') screen = <Report vault={vault} clientId={param} />
   else if (section === 'client' && param && extra === 'closing-report') screen = <ClosingReport vault={vault} clientId={param} />
@@ -192,6 +194,7 @@ export function App() {
   const activeTab = tabFor(route)
   return (
     <>
+      <SideNav vault={vault} active={route === 'clients/income' ? 'income' : activeTab} />
       <header className="topbar">
         <div className="frame header-inner">
           <a className="brand" href="#home">
