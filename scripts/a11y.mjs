@@ -28,7 +28,7 @@ try {
   await page.fill('.lock-form input[autocomplete="new-password"] >> nth=0', 'test-passphrase')
   await page.fill('.lock-form input[autocomplete="new-password"] >> nth=1', 'test-passphrase')
   await page.click('.lock-form button[type=submit]')
-  await page.waitForSelector('.today-metrics')
+  await page.waitForSelector('.today-hero')
   await page.evaluate(() => { window.location.hash = 'clients/new' })
   await page.waitForSelector('.new-client')
   await page.fill('input[maxlength="80"]', 'לקוח בדיקה')

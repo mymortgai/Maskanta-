@@ -1,6 +1,5 @@
-import { CalendarDays, CalendarPlus, ChevronLeft, Coins, ListPlus, LockKeyholeOpen, Settings as SettingsIcon, Sun, UserPlus, Users, Wrench } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Coins, ListPlus, LockKeyholeOpen, Settings as SettingsIcon, Sun, UserPlus, Users, Wrench } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
-import { useBankData } from '../storage/BankData'
 import { localDate, taskGroup } from '../storage/crm'
 import { crmOf } from './crmShared'
 
@@ -14,7 +13,6 @@ const links = [
 
 /** The main menu on wide screens: always in view at the side, in place of the bottom bar. */
 export function SideNav({ vault, active }: { vault: Vault; active: string }) {
-  const { rate } = useBankData()
   const crm = crmOf(vault)
   const today = localDate()
   const counts: Partial<Record<string, number>> = crm ? {
@@ -45,7 +43,6 @@ export function SideNav({ vault, active }: { vault: Vault; active: string }) {
         <a className="side-secondary" href="#tasks/new"><ListPlus size={18} aria-hidden="true" />משימה חדשה</a>
       </div>}
       <div className="side-footer">
-        <a className="side-rate" href="#settings">פריים <bdi>{(rate.value + 1.5).toFixed(2)}%</bdi><ChevronLeft size={14} aria-hidden="true" /></a>
         <div className="side-tools">
           <a href="#settings" aria-current={active === 'settings' ? 'page' : undefined}><SettingsIcon size={18} aria-hidden="true" />הגדרות</a>
           <button type="button" onClick={vault.lock}><LockKeyholeOpen size={18} aria-hidden="true" />נעילה</button>

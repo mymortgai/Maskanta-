@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronLeft, Coins, Handshake, Pencil, UserRound } from 'lucide-react'
+import { Coins, Handshake, Pencil, UserRound } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import {
   feeKindLabels, feeStatusLabels, localDate, saveFee, settleFee, stageLabels,
@@ -188,20 +188,3 @@ export function Income({ crm }: { crm: Crm }) {
   )
 }
 
-/** A short income card for the today screen, once any case has a fee. */
-export function TodayIncome({ crm }: { crm: Crm }) {
-  if (!crm.clients.some(client => client.fee)) return null
-  const today = localDate()
-  const summary = incomeSummary(crm.clients, 'month', today)
-  return (
-    <a className="panel section today-income" href="#clients/income">
-      <span className="today-income-title"><Coins size={18} aria-hidden="true" /><strong>הכנסות</strong></span>
-      <span className="income-kpis">
-        <span className="pending"><span>ממתין לתשלום</span><strong><bdi>{shekels(summary.pending.amount)}</bdi></strong>
-          <small>{summary.pending.count === 1 ? 'תיק אחד' : `${summary.pending.count} תיקים`}</small></span>
-        <span className="received"><span>התקבל החודש</span><strong><bdi>{shekels(summary.received.amount)}</bdi></strong></span>
-      </span>
-      <span className="today-income-link">למסך ההכנסות <ChevronLeft size={15} aria-hidden="true" /></span>
-    </a>
-  )
-}

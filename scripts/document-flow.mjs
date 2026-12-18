@@ -43,7 +43,7 @@ try {
     await page.goto(origin)
     for (const i of [0, 1]) await page.locator('.lock-form input[autocomplete="new-password"]').nth(i).fill(pass)
     await page.getByRole('button', { name: 'יצירה ופתיחה' }).click()
-    await page.locator('.today-metrics').waitFor()
+    await page.locator('.today-hero').waitFor()
     return page
   }
   async function settings(page) {
@@ -60,7 +60,8 @@ try {
   }
 
   const page = await createPage()
-  await page.getByRole('link', { name: 'לקוח חדש' }).click()
+  await page.getByRole('button', { name: 'חדש', exact: true }).click()
+  await page.getByRole('dialog', { name: 'מה להוסיף?' }).getByRole('link', { name: /^לקוח חדש/ }).click()
   await page.getByLabel('שם הלקוח').fill('לקוח מדומה')
   await page.getByRole('button', { name: 'פתיחת תיק' }).click()
   await page.waitForURL(/#client\//)
@@ -125,8 +126,7 @@ try {
   await restored.getByLabel('קוד נעילה', { exact: true }).fill(pass)
   await restored.getByRole('button', { name: 'כניסה', exact: true }).click()
   await restored.goto(origin + '#home')
-  await restored.getByRole('heading', { name: 'מסמכים לבדיקה בתיקים סגורים' }).waitFor()
-  await restored.getByRole('link', { name: /לקוח מדומה.*לעבור על המסמכים/ }).click()
+  await restored.getByRole('region', { name: 'תזכורות' }).getByRole('link', { name: /מסמכים לבדיקה · לקוח מדומה/ }).click()
   await restored.waitForURL(/#client\/[^/]+\/documents$/)
   await restored.getByRole('button', { name: 'הסרת תלוש בדיקה' }).click()
   await restored.getByRole('button', { name: 'אישור הסרה' }).click()
