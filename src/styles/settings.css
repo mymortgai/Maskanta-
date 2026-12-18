@@ -28,3 +28,36 @@
 .backup-reminder { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #704500; background: #fff7e6; border-color: #f3d9a4; }
 .backup-reminder span { flex: 1; display: grid; gap: 2px; }
 .backup-reminder small { color: #5c4510; }
+
+/* Settings on wide screens: a slim rates strip, then topics beside the chosen topic. */
+@media (min-width: 1100px) {
+  .settings-desk { gap: 16px; }
+  .settings-rates { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "head rates source refresh" "head rates status refresh" "warn warn warn warn"; align-items: center; gap: 2px 20px; padding-block: 12px; }
+  .settings-rates > .calculator-field-card-heading { grid-area: head; margin: 0; }
+  .settings-rates > .calculator-field-card-heading h2 { font-size: 1rem; max-width: 8em; line-height: 1.25; }
+  .settings-rates > .bank-rates { grid-area: rates; display: flex; gap: 8px; }
+  .settings-rates > .bank-rates div { min-width: 150px; padding: 6px 14px; gap: 0; }
+  .settings-rates > .bank-rates dt { font-size: .8rem; }
+  .settings-rates > .bank-rates dd { font-size: 1.35rem; }
+  .settings-rates > .settings-source { grid-area: source; justify-content: start; align-self: end; }
+  .settings-rates > .settings-source p { margin: 0; }
+  .settings-rates > .settings-status { grid-area: status; margin: 0; font-size: .8rem; align-self: start; }
+  .settings-rates > .calc-warning { grid-area: warn; margin-top: 8px; }
+  .settings-rates > .settings-refresh { grid-area: refresh; }
+  .settings-split { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .settings-topics { position: sticky; top: 16px; display: grid; gap: 4px; padding: 8px; }
+  .settings-topics button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-height: 58px; padding: 8px 12px; border: none; border-radius: 12px; background: transparent; color: var(--ink, inherit); font: inherit; text-align: start; cursor: pointer; }
+  .settings-topics button .icon-tile { grid-row: span 2; width: 34px; height: 34px; }
+  .settings-topics button strong { font-size: .95rem; }
+  .settings-topics button bdi { justify-self: start; color: var(--muted); font-size: .78rem; }
+  .settings-topics button:hover { background: #f1f5fa; }
+  .settings-topics button[aria-current] { background: #e3ecf7; box-shadow: inset -3px 0 0 var(--brand); }
+  .settings-topics button.danger strong { color: #aa252d; }
+  .settings-topics button.danger .icon-tile { background: #fde8e8; color: #aa252d; }
+  .settings-topic { display: grid; gap: 14px; align-content: start; padding: 20px 24px; min-height: 360px; }
+  .settings-topic > h2 { margin: 0; font-size: 1.3rem; }
+  .settings-topic .settings-limits { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .settings-topic .settings-topic-content { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+  .settings-topic .settings-topic-content > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .settings-topic .calc-form { max-width: 520px; }
+}

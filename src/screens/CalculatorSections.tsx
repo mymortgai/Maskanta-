@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from 'react'
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 
-export function CalculatorCard({ title, icon: Icon, color, children, id }: {
+export function CalculatorCard({ title, icon: Icon, color, children, id, className }: {
   id?: string
+  className?: string
   title: string
   icon: LucideIcon
   color: 'mint' | 'blue'
@@ -10,7 +11,7 @@ export function CalculatorCard({ title, icon: Icon, color, children, id }: {
 }) {
   const titleId = useId()
   return (
-    <section className="panel calculator-field-card" aria-labelledby={titleId} id={id}>
+    <section className={`panel calculator-field-card${className ? ` ${className}` : ''}`} aria-labelledby={titleId} id={id}>
       <div className="calculator-field-card-heading">
         <span className={`icon-tile ${color}`}><Icon size={20} aria-hidden="true" /></span>
         <h2 id={titleId}>{title}</h2>
