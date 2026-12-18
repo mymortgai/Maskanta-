@@ -11,6 +11,7 @@ import { Mixes } from './screens/Mixes'
 import { defaultTrack } from './screens/MixTracks'
 import { Today } from './screens/Today'
 import { SideNav } from './screens/SideNav'
+import { useMedia } from './useMedia'
 import { Clients } from './screens/Clients'
 import { ClientCase } from './screens/ClientCase'
 import { Calendar } from './screens/Calendar'
@@ -36,6 +37,9 @@ const tabs = [
   { id: 'tasks', label: 'משימות', icon: ListChecks },
   { id: 'calculators', label: 'כלים', icon: Wrench },
 ] as const
+
+const caseTabs = ['mixes', 'closing', 'documents', 'data']
+const splitQuery = '(min-width: 1200px)'
 
 function tabFor(route: string) {
   if (route.startsWith('client')) return 'clients'
@@ -74,6 +78,7 @@ function readFavorites() {
 
 export function App() {
   const [route, setRoute] = useState(readRoute)
+  const split = useMedia(splitQuery)
   const vault = useVault()
   const unlocked = Boolean(vault.data)
   const [openedCalculator, setOpenedCalculator] = useState<Opened<CalculatorDraft>>()
@@ -182,6 +187,25 @@ export function App() {
   else if (route === 'calculators') screen = null
   else if (route === 'saved') screen = <Saved vault={vault} openEntry={openEntry} />
   else if (route === 'settings') screen = <Settings vault={vault} />
+  // Wide screens show the clients list beside the open case.
+  const listRoute = section === 'clients' && (!param || param === 'stage' || param === 'search')
+  const openCase = section === 'client' && param && (!extra || caseTabs.includes(extra)) ? param : undefined
+  if (split && (listRoute || openCase)) screen = (
+    <div className="client-split wide-layout">
+      <div className="client-split-list">
+        <Clients key="split-list" vault={vault} adding={false} split selected={openCase}
+          query={param === 'search' && extra ? decodeURIComponent(extra) : undefined}
+          stage={param === 'stage' && stages.includes(extra as Stage) ? extra as Stage : undefined} />
+      </div>
+      <div className="client-split-case">
+        {openCase ? screen : <div className="panel client-split-empty">
+          <Users size={30} aria-hidden="true" />
+          <h2>בחר לקוח מהרשימה</h2>
+          <p>התיק ייפתח כאן, והרשימה תישאר לידו.</p>
+        </div>}
+      </div>
+    </div>
+  )
   const initialCalculator = (historical || example) && activeCalculator?.data.calculator === item?.id ? activeCalculator : undefined
   const caseClientId = caseRoute?.[1] ?? initialCalculator?.clientId
   const caseClient = caseClientId ? vault.data?.clients?.find(client => client.id === caseClientId) : undefined

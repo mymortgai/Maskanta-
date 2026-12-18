@@ -14,10 +14,14 @@ import { FeeChip, Income } from './Fees'
 type Status = 'open' | 'closed' | 'all'
 const statusLabels: Record<Status, string> = { open: 'פתוחים', closed: 'סגורים', all: 'הכול' }
 
-export function Clients({ vault, adding, income, query: initialQuery = '', stage: initialStage }: {
-  vault: Vault; adding: boolean; income?: boolean; query?: string; stage?: Stage
+/**
+ * The clients list, or the income view. With `split` (wide screens) the list is a compact table
+ * beside the open case, and `selected` marks that case's row.
+ */
+export function Clients({ vault, adding, income, query: initialQuery = '', stage: initialStage, split = false, selected }: {
+  vault: Vault; adding: boolean; income?: boolean; query?: string; stage?: Stage; split?: boolean; selected?: string
 }) {
-  const [view, setView] = useState<'cases' | 'income'>(income ? 'income' : 'cases')
+  const view = income ? 'income' : 'cases'
   const [query, setQuery] = useState(initialQuery)
   const [status, setStatus] = useState<Status>(initialStage === 'closed' ? 'closed' : 'open')
   const [stage, setStage] = useState<Stage | ''>(initialStage ?? '')
@@ -39,8 +43,8 @@ export function Clients({ vault, adding, income, query: initialQuery = '', stage
         <a className="calculate-button clients-add" href="#clients/new"><UserPlus size={18} aria-hidden="true" />לקוח חדש</a>
       </div>
       <div className="client-view" role="group" aria-label="תצוגה">
-        <button type="button" aria-pressed={view === 'cases'} onClick={() => setView('cases')}>תיקים</button>
-        <button type="button" aria-pressed={view === 'income'} onClick={() => setView('income')}>הכנסות</button>
+        <button type="button" aria-pressed={view === 'cases'} onClick={() => { window.location.hash = 'clients' }}>תיקים</button>
+        <button type="button" aria-pressed={view === 'income'} onClick={() => { window.location.hash = 'clients/income' }}>הכנסות</button>
       </div>
       {view === 'income' ? <Income crm={crm} /> : <>
       <div className="client-filters">
@@ -60,7 +64,28 @@ export function Clients({ vault, adding, income, query: initialQuery = '', stage
           </select>
         </label>
       </div>
-      {shown.length === 0 ? <p className="panel quiet section">{crm.clients.length ? 'לא נמצאו לקוחות.' : 'עדיין אין לקוחות. התחל ב„לקוח חדש”.'}</p> :
+      {shown.length === 0 ? <p className="panel quiet section">{crm.clients.length ? 'לא נמצאו לקוחות.' : 'עדיין אין לקוחות. התחל ב„לקוח חדש”.'}</p> : split ?
+        <div className="panel client-table">
+          <div className="client-table-head" aria-hidden="true">
+            <span>לקוח</span><span>שלב</span><span>הלוואה</span><span>שכר טרחה</span>
+          </div>
+          <ul aria-label="רשימת לקוחות">
+          {shown.map(client => {
+            const reason = attention(client, crm.tasks, today)
+            return (
+              <li key={client.id}><a className="client-table-row" href={`#client/${client.id}`} aria-current={selected === client.id ? 'page' : undefined}>
+                <span className="client-table-name"><strong>{client.name}</strong>
+                  <small className={reason && reason !== 'אין צעד הבא' ? 'attention-text' : undefined}>
+                    {reason && reason !== 'אין צעד הבא' ? reason : client.nextStep || (client.handoff ? 'תיק משותף' : 'אין צעד הבא')}
+                  </small></span>
+                <span><span className="visually-hidden">שלב: </span>{stageLabels[client.stage]}</span>
+                <span>{client.loan ? <><span className="visually-hidden">הלוואה: </span><bdi>{Number(client.loan).toLocaleString('he-IL')}</bdi></> : <span aria-hidden="true">—</span>}</span>
+                <span>{client.fee ? <FeeChip client={client} /> : <span aria-hidden="true">—</span>}</span>
+              </a></li>
+            )
+          })}
+          </ul>
+        </div> :
         <ul className="row-list panel section client-list">{shown.map(client => {
           const reason = attention(client, crm.tasks, today)
           return (
