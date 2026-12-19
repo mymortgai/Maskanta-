@@ -4,6 +4,7 @@ import { dealTypes } from '../storage/preferences'
 import { useBankData } from '../storage/BankData'
 import { feasibility } from '../calculations/clientInput'
 import { formatMoney } from '../calculations/display'
+import { purchaseKindOf } from './ApplicationEditor'
 
 const cash = (value: string | undefined) => {
   const number = Number(value)
@@ -25,7 +26,7 @@ export function DealView({ client, target, onEdit }: { client: Client; target?: 
     { icon: <Home size={17} />, label: 'סוג הנכס', value: application.propertyType && dealTypes[application.propertyType], need: true },
     { icon: <Landmark size={17} />, label: 'שווי מוכר לבנק', value: cash(client.recognizedValue) },
     { icon: <Target size={17} />, label: 'מטרת ההלוואה', value: application.purpose?.trim() },
-    { icon: <Building2 size={17} />, label: 'סוג עסקה', value: application.dealType?.trim() || (application.submission?.purchaseType && purchaseTypeLabels[application.submission.purchaseType]) },
+    { icon: <Building2 size={17} />, label: 'סוג עסקה', value: (() => { const kind = purchaseKindOf(application); return kind ? purchaseTypeLabels[kind] : application.dealType?.trim() })() },
     { icon: <MapPin size={17} />, label: 'מיקום הנכס', value: application.propertyLocation?.trim() },
   ]
   return <section className="panel person-card deal-card" aria-label="עסקה ונכס">

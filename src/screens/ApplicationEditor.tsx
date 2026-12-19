@@ -81,6 +81,12 @@ export function CreditFields(props: FormProps) {
 const purposes = ['רכישה', 'מחזור משכנתא', 'הלוואה לכל מטרה', 'בנייה עצמית'] as const
 const purchaseKinds = purchaseTypeLabels
 
+/** The kind of purchase: the one chosen (kept with the submission details), else text written before that names one. */
+export function purchaseKindOf(application: Application) {
+  return application.submission?.purchaseType ?? (Object.keys(purchaseKinds) as (keyof typeof purchaseKinds)[])
+    .find(key => purchaseKinds[key] === application.dealType?.trim())
+}
+
 /** The loan's purpose and the kind of purchase as choices; text written before the choices stays as "other". */
 export function PurposeFields(props: FormProps) {
   const application = props.form.application ?? {}
@@ -88,8 +94,7 @@ export function PurposeFields(props: FormProps) {
   const purpose = application.purpose?.trim() ?? ''
   const listed = (purposes as readonly string[]).includes(purpose)
   const [other, setOther] = useState(Boolean(purpose) && !listed)
-  const kind = (Object.keys(purchaseKinds) as (keyof typeof purchaseKinds)[])
-    .find(key => purchaseKinds[key] === application.dealType?.trim()) ?? application.submission?.purchaseType
+  const kind = purchaseKindOf(application)
   const oldKind = !kind && application.dealType?.trim()
   return <div className="mix-fields">
     <label className="calc-field">מטרת ההלוואה
