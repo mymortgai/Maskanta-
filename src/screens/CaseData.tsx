@@ -25,6 +25,7 @@ import { MixPreferencesFields } from './MixPreferencesFields'
 import { crmOf } from './crmShared'
 import { caseStages, type StageStep } from '../calculations/stageProgress'
 import { SubmissionFields } from './SubmissionFields'
+import { BorrowerEditFields, BorrowersView } from './BorrowersPage'
 
 const icons: Record<CaseSection, LucideIcon> = {
   borrowers: Users, guarantors: ShieldCheck, deal: House, income: Wallet, commitments: ListChecks,
@@ -173,6 +174,8 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
   const [form, setForm] = useState(client)
   const [problem, setProblem] = useState('')
   const [borrowerKeys, setBorrowerKeys] = useState(() => client.borrowers.map(() => newId()))
+  // The borrowers open as cards to read; the other categories open as forms.
+  const [editing, setEditing] = useState(section !== 'borrowers')
   const [guarantorKeys, setGuarantorKeys] = useState(() => (client.guarantors ?? []).map(() => newId()))
   const guarantors = form.guarantors ?? []
   const setGuarantor = (index: number, change: Partial<Guarantor> | Partial<Borrower>) =>
@@ -183,15 +186,18 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
   const order = sectionsOf(form)
   const next = order.at(order.indexOf(section) + 1)
   const states = sectionStates(form)
-  const changed = JSON.stringify(form) !== JSON.stringify(client)
+  // Only what the editor saves counts as a change (saving also adds a log entry to the case).
+  const saved = (item: Client) => JSON.stringify([item.name, item.phone, item.price, item.recognizedValue, item.loan,
+    item.borrowers, item.guarantors?.length ? item.guarantors : undefined, item.application, item.handoff])
+  const changed = saved(form) !== saved(client)
   const summary = applicationSummary(form)
 
-  async function save(target?: CaseSection) {
+  async function save(target?: CaseSection, stay = false) {
     // Moving between categories replaces the history entry, so the phone's back button returns to the summary.
     const go = () => target === undefined && summaryShown === client.id
       ? window.history.back()
       : window.location.replace(sectionLink(client, target))
-    if (!changed) return go()
+    if (!changed) return stay ? setEditing(false) : go()
     if (!form.name.trim()) { setProblem('יש למלא את שם הלקוח.'); return }
     const invalid = applicationIdentityProblem(form)
     if (invalid) { setProblem(invalid); return }
@@ -199,12 +205,15 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
     const guarantors = form.guarantors?.length ? form.guarantors : undefined
     if (await update(vault, client.id, item => logged({
       ...item, name: form.name.trim(), phone, price, recognizedValue, loan, borrowers, guarantors, application, handoff,
-    }, `הנתונים עודכנו: ${caseSectionLabels[section]}`))) go()
+    }, `הנתונים עודכנו: ${caseSectionLabels[section]}`))) {
+      if (stay) setEditing(false)
+      else go()
+    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void save()
+    void save(undefined, section === 'borrowers' && editing)
   }
 
   const perBorrower = (render: (index: number) => ReactNode) => form.borrowers.map((borrower, index) =>
@@ -219,7 +228,8 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
 
   return (
     <form className="case-section case-section-editor" onSubmit={submit}>
-      <a className="back" href={sectionLink(client)}><ArrowRight size={17} aria-hidden="true" /> חזרה לסיכום{changed && ' (בלי לשמור)'}</a>
+      <a className="back case-compact-back" href={sectionLink(client)}><ArrowRight size={17} aria-hidden="true" />
+        <span><strong>{client.name}</strong> · נתונים{changed && ' (בלי לשמור)'}</span></a>
       <nav className="data-chips" aria-label="קטגוריות הנתונים">
         {states.map(state => <button key={state.key} type="button" aria-current={state.key === section ? 'page' : undefined}
           disabled={vault.busy} onClick={() => state.key !== section && void save(state.key)}>
@@ -228,30 +238,21 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
       </nav>
       <h2 className="data-section-title">{caseSectionLabels[section]}</h2>
 
-      {section === 'borrowers' && <>
-        <section className="panel calc-form">
-          <h3>פרטי התיק</h3>
-          <div className="mix-fields">
-            <label className="calc-field">שם הלקוח<input value={form.name} maxLength={80} required onChange={event => set({ name: event.target.value })} /></label>
-            <label className="calc-field">טלפון<input type="tel" value={form.phone} maxLength={30} onChange={event => set({ phone: event.target.value })} /></label>
-          </div>
-        </section>
-        {perBorrower(index => <>
-          <div className="mix-fields">
-            <BorrowerNameFields borrower={form.borrowers[index]} onChange={change => setBorrower(index, change)} />
-          </div>
-          <BorrowerPersonalFields bare borrower={form.borrowers[index]} canEditIdentity={vault.documentAccess}
-            onChange={change => setBorrower(index, change)} />
+      {section === 'borrowers' && (editing ? <>
+        {form.borrowers.map((borrower, index) => <fieldset className="panel calc-form borrower" key={borrowerKeys[index]}>
+          <legend>לווה {index + 1}{(index === 0 ? borrower.name.trim() || form.name : borrower.name).trim() && <> · {index === 0 ? borrower.name.trim() || form.name : borrower.name}</>}</legend>
+          <BorrowerEditFields form={form} index={index} canEditIdentity={vault.documentAccess}
+            onBorrower={change => setBorrower(index, change)} onCase={set} />
           {form.borrowers.length > 1 && <button type="button" className="pill secondary-action mix-remove" onClick={() => {
             setBorrowerKeys(keys => keys.filter((_, position) => position !== index))
             set({ borrowers: form.borrowers.filter((_, position) => position !== index) })
           }}>הסרת לווה</button>}
-        </>)}
+        </fieldset>)}
         {form.borrowers.length < maxBorrowers && <button type="button" className="pill secondary-action mix-add-track" onClick={() => {
           setBorrowerKeys(keys => [...keys, newId()])
           set({ borrowers: [...form.borrowers, emptyBorrower] })
         }}><Plus size={17} aria-hidden="true" /> הוספת לווה</button>}
-      </>}
+      </> : <BorrowersView client={form} onEdit={() => setEditing(true)} />)}
 
       {section === 'guarantors' && <>
         <p className="financing-hint">ערב רגיל חותם על הערבות בלבד. הכנסה של ערב תומך נכנסת לחישוב יחס ההחזר.</p>
@@ -351,12 +352,15 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
 
       {problem && <p role="alert" className="form-error">{problem}</p>}
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
-      <div className="entry-actions case-edit-actions data-edit-actions">
+      {section === 'borrowers' && editing ? <div className="entry-actions case-edit-actions data-edit-actions">
+        <button className="calculate-button" type="submit" disabled={vault.busy}>שמירה</button>
+        <button type="button" className="pill secondary-action" onClick={() => { setForm(client); setEditing(false) }}>ביטול</button>
+      </div> : <div className="entry-actions case-edit-actions data-edit-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy}>{changed ? 'שמירה וחזרה לסיכום' : 'חזרה לסיכום'}</button>
         {next && <button type="button" className="pill secondary-action" disabled={vault.busy} onClick={() => void save(next)}>
           הבא: {caseSectionLabels[next]} <ChevronLeft size={15} aria-hidden="true" />
         </button>}
-      </div>
+      </div>}
     </form>
   )
 }

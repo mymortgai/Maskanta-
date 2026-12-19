@@ -737,3 +737,29 @@
 .stage-work .data-row-main { grid-template-columns: auto 1fr; }
 .case-ready { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--ok); font-size: .86rem; font-weight: 700; }
 .case-advance.ready { box-shadow: 0 0 0 3px #bfe8d5; }
+/* A data category on its own: a slim bar back to the case, then the category. */
+.case-compact-back { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 4px; font-size: .95rem; }
+.case-compact-back strong { font-weight: 800; }
+/* The borrowers as cards to read. */
+.person-card { padding-block: 14px 6px; }
+.person-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #eef1f4; }
+.person-avatar { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, #e3ecf7, #d6f0e6); color: var(--brand); font-weight: 800; font-size: 1.05rem; }
+.person-title { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.person-title strong { font-size: 1.15rem; }
+.person-title small { color: var(--muted); font-size: .84rem; }
+.person-edit { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.person-rows { margin: 0; }
+.person-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding-block: 6px; }
+.person-row + .person-row { border-top: 1px solid #f1f3f6; }
+.person-row-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #f1f5fa; color: #47617f; flex: none; }
+.person-row dt { color: var(--muted); font-size: .86rem; flex: none; width: 92px; }
+.person-row dd { margin: 0; flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.person-row dd a { color: inherit; text-decoration: none; }
+.person-missing { color: #9a4a00; font-weight: 700; font-size: .86rem; }
+.person-action { flex: none; width: 40px; height: 40px; }
+.person-group { margin: 6px 0 -2px; font-size: .92rem; color: #3c4d63; }
+.person-wide { grid-column: 1 / -1; }
+.field-need { color: #9a4a00; font-weight: 700; }
+.field-note { color: var(--muted); font-weight: 600; }
+.person-work { display: grid; gap: 1px; } .person-work small { color: var(--muted); font-weight: 500; font-size: .82rem; }

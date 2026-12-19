@@ -69,6 +69,11 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
     if (await vault.crm(current => correctStage(current, client.id, stageDraft))) closeStageEditor()
   }
 
+  // A data category opens on its own, under a slim bar that leads back to the case data.
+  if (dataSection) return <>
+    <CaseSectionEditor key={`${client.id}:${dataSection}`} vault={vault} client={client} section={dataSection} />
+  </>
+
   return (
     <>
       {back}

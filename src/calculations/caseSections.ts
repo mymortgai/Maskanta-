@@ -4,7 +4,8 @@ import { guarantorKindLabels, guarantorLabel, maritalStatusLabels, stageLabels, 
 import { applicationSummary, borrowerIncome, guarantorSupport } from './clientInput.ts'
 import { groupDigits } from './display.ts'
 
-export const caseSections = ['borrowers', 'guarantors', 'deal', 'income', 'commitments', 'mix', 'submission', 'eligibility', 'handoff'] as const
+// In the order of the case's stages: first meeting, feasibility, mix, submission; the handoff last.
+export const caseSections = ['borrowers', 'deal', 'income', 'commitments', 'guarantors', 'eligibility', 'mix', 'submission', 'handoff'] as const
 export type CaseSection = (typeof caseSections)[number]
 
 export const caseSectionLabels: Record<CaseSection, string> = {
