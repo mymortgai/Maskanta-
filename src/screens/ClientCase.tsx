@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, House, MessageCircle, Phone, Plus, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, CircleCheck, ChevronLeft, House, MessageCircle, Phone, Plus, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import {
   addGuarantorDocuments, correctStage, documentChecklist, guarantorDocumentTitles, localDate, logged, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
@@ -16,6 +16,8 @@ import { ClosingSection } from './Closing'
 import { FeeCard, FeeOutcome } from './Fees'
 import type { CaseSection } from '../calculations/caseSections'
 import { applicationSummary } from '../calculations/clientInput'
+import { caseStages } from '../calculations/stageProgress'
+import { useBankData } from '../storage/BankData'
 
 // The case has two pages: the client (who they are and what happens with them) and the mortgage (the professional work).
 const sections = {
@@ -43,6 +45,7 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
     setLast(current => ({ ...current, [pageOf(next)]: next }))
   }
   const [stageDraft, setStageDraft] = useState<Stage>()
+  const { limits } = useBankData()
   const changeStageButton = useRef<HTMLButtonElement>(null)
   const crm = crmOf(vault)
   const back = <a className="back" href="#clients"><ArrowRight size={17} aria-hidden="true" /> ללקוחות</a>
@@ -52,6 +55,8 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
   const whatsapp = whatsappLink(client.phone)
   const position = stages.indexOf(client.stage)
   const next = stages.at(position + 1)
+  // The current stage is done by what the case holds: suggest the next one.
+  const ready = Boolean(next) && caseStages(crm, client, limits)[position]?.done
 
   function closeStageEditor() {
     setStageDraft(undefined)
@@ -85,7 +90,7 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
         <StageBar stage={client.stage} />
         <div className="case-stage">
           <div className="case-stage-actions">
-            {next && <button className="calculate-button case-advance" type="button" disabled={vault.busy || stageDraft !== undefined}
+            {next && <button className={`calculate-button case-advance${ready ? ' ready' : ''}`} type="button" disabled={vault.busy || stageDraft !== undefined}
               onClick={() => void vault.crm(current => moveStage(current, client.id, next, undefined, undefined, stageTemplates(vault.data?.workspace)))}>
               מעבר ל{stageLabels[next]} <ChevronLeft size={15} aria-hidden="true" />
             </button>}
@@ -94,6 +99,7 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
               onClick={() => stageDraft === undefined ? setStageDraft(client.stage) : closeStageEditor()}>שינוי שלב</button>
           </div>
         </div>
+        {ready && <p className="case-ready"><CircleCheck size={16} aria-hidden="true" />כל מה שנדרש ל{stageLabels[client.stage]} הושלם</p>}
         <div id="case-stage-editor" hidden={stageDraft === undefined}>
           {stageDraft !== undefined && <form className="calc-form case-stage-editor" onSubmit={saveStage}>
             <label className="calc-field">בחר שלב בתיק

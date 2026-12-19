@@ -12,6 +12,8 @@ try {
   await page.route('**/api/bank-rate', route => route.fulfill({ status: 503 }))
   const button = name => page.getByRole('button', { name, exact: true })
   const link = name => page.getByRole('link', { name, exact: true })
+  // Stage groups other than the current one start folded in the data tab.
+  const unfoldStages = async () => { await page.locator('.stage-path').waitFor(); await page.locator('.stage-step details:not([open]) > summary').evaluateAll(items => items.forEach(item => item.click())) }
 
   await page.goto('http://localhost:4175/#home')
   for (const index of [0, 1]) await page.locator('.lock-form input[autocomplete="new-password"]').nth(index).fill('test-passphrase')
@@ -27,6 +29,7 @@ try {
   await page.waitForURL(/#client\/[^/]+\/data$/)
   await page.getByText('סיכום ובדיקת היתכנות', { exact: true }).waitFor()
   assert.match(await page.locator('.case-data-reader').innerText(), /1,800,000/)
+  await unfoldStages()
   await link(/^עסקה ונכס/).click()
   await page.waitForURL(/\/data\/deal$/)
   await page.getByLabel('מחיר הרכישה (₪)', { exact: true }).fill('999')
@@ -59,6 +62,7 @@ try {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'הודעה ערוכה לבדיקה')
 
   await button('נתונים').click()
+  await unfoldStages()
   await link(/^עסקה ונכס/).click()
   await page.getByLabel('מחיר הרכישה (₪)', { exact: true }).fill('2000000')
   await page.getByLabel(/שווי מוכר לבנק/).fill('1900000')
@@ -87,6 +91,7 @@ try {
   await page.getByLabel('חודשי שירות', { exact: true }).fill('30')
   await button('שמירה וחזרה לסיכום').click()
   await page.waitForURL(/\/data$/)
+  await unfoldStages()
   assert.match(await page.locator('.case-data-reader').innerText(), /2,000,000/)
   await link('סיכום בקשה (PDF)').click()
   await button('הדפסה / שמירה כ־PDF').waitFor()
@@ -110,6 +115,7 @@ try {
   await application.getByText('30', { exact: true }).waitFor()
   await link('חזרה לסיכום הבקשה').click()
   await link('לנתוני התיק').click()
+  await unfoldStages()
   await link(/^לווים/).click()
   await page.getByText('•••••0018', { exact: true }).waitFor()
   await link(/חזרה לסיכום/).click()
@@ -232,7 +238,7 @@ try {
   await button('פתיחת תיק').click()
   await page.getByRole('heading', { name: 'תיק שהועבר' }).waitFor()
   await button('נתונים').click()
-  await page.locator('.data-row-handoff').click()
+  await page.locator('.data-handoff').click()
   assert.equal(await page.getByLabel('מה כבר נעשה').inputValue(), 'התמהיל הוגש לבנק א׳')
   await page.goBack()
   await button('סקירה').click()

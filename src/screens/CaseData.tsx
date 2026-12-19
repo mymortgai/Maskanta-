@@ -1,12 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import {
-  ArrowRight, ChevronLeft, CircleAlert, CircleCheck, FileText, Handshake, Heart, House, Landmark, Layers, ListChecks, Plus,
+  ArrowRight, ChevronDown, ChevronLeft, CircleAlert, CircleCheck, FileText, Handshake, Heart, House, Landmark, Layers, ListChecks, Plus,
   ShieldCheck, Trash2, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import {
-  guarantorKindLabels, guarantorRelationLabels, localDate, logged, maritalStatusLabels, maxBorrowers, maxGuarantors, newId,
-  type Borrower, type Client, type Guarantor,
+  guarantorKindLabels, guarantorRelationLabels, localDate, logged, maritalStatusLabels, maxBorrowers, maxGuarantors, newId, stageLabels,
+  type Stage, type Borrower, type Client, type Guarantor,
 } from '../storage/crm'
 import { bankList } from '../storage/workspace'
 import { useBankData } from '../storage/BankData'
@@ -22,6 +22,8 @@ import {
   EligibilityFields, emptyBorrower, IncomeInput, PropertyFields, PurposeFields,
 } from './ApplicationEditor'
 import { MixPreferencesFields } from './MixPreferencesFields'
+import { crmOf } from './crmShared'
+import { caseStages, type StageStep } from '../calculations/stageProgress'
 import { SubmissionFields } from './SubmissionFields'
 
 const icons: Record<CaseSection, LucideIcon> = {
@@ -55,6 +57,37 @@ function SectionRow({ client, state }: { client: Client; state: SectionState }) 
   </a></li>
 }
 
+const workTab: Partial<Record<Stage, string>> = {
+  mix: 'mixes', submitted: 'offers', offers: 'offers', negotiation: 'offers', approval: 'closing', closed: 'closing',
+}
+
+function StageItem({ client, step, index }: { client: Client; step: StageStep; index: number }) {
+  const open = [...step.sections.filter(state => !state.done && state.key !== 'eligibility').map(state => state.missing.length),
+    ...step.work.filter(item => !item.done).map(() => 1)].reduce((sum, count) => sum + count, 0)
+  const status = step.done ? 'בוצע' : step.position === 'past' ? 'עבר בלי שהושלם'
+    : step.position === 'current' ? open ? `${open === 1 ? 'נשאר פרט אחד' : `נשארו ${open} פרטים`}` : 'בעבודה' : ''
+  const tab = workTab[step.stage]
+  return <li className={`stage-step ${step.position}${step.done ? ' done' : ''}`}>
+    <details open={step.position === 'current'}>
+      <summary>
+        <span className="stage-step-mark" aria-hidden="true">{step.done ? <CircleCheck size={20} /> : step.position === 'past' ? <CircleAlert size={20} /> : <bdi>{index + 1}</bdi>}</span>
+        <span className="stage-step-title"><strong>{step.done ? `${index + 1}. ` : ''}{step.label}</strong>{status && <small>{status}</small>}</span>
+        <ChevronDown className="stage-step-chevron" size={18} aria-hidden="true" />
+      </summary>
+      <ul className="stage-step-items">
+        {step.sections.map(state => <SectionRow key={state.key} client={client} state={state} />)}
+        {step.work.map(item => <li key={item.label}><a className="data-row stage-work" href={tab ? `#client/${client.id}/${tab}` : undefined}>
+          <span className="data-row-main"><strong>{item.label}</strong>
+            {item.detail && <span className="data-row-value">{item.detail}</span>}</span>
+          {item.done ? <CircleCheck className="data-row-status done" size={19} aria-label="בוצע" />
+            : <CircleAlert className="data-row-status" size={19} aria-label="פתוח" />}
+          <ChevronLeft className="data-row-chevron" size={17} aria-hidden="true" />
+        </a></li>)}
+      </ul>
+    </details>
+  </li>
+}
+
 /** The data tab: key numbers, how complete the case is, and a card per category. */
 export function CaseDataSummary({ vault, client }: { vault: Vault; client: Client }) {
   summaryShown = client.id
@@ -64,8 +97,8 @@ export function CaseDataSummary({ vault, client }: { vault: Vault; client: Clien
   const result = feasibility(client, limits, vault.data?.preferences?.target, localDate())
   const states = sectionStates(client)
   const progress = completion(states)
-  const needed = states.filter(state => state.needed)
-  const later = states.filter(state => !state.needed)
+  const crm = crmOf(vault)
+  const steps = crm ? caseStages(crm, client, limits) : []
   const gaps = states.filter(state => !state.done && !state.optional)
   const missingCount = gaps.reduce((sum, state) => sum + state.missing.length, 0)
 
@@ -115,14 +148,13 @@ export function CaseDataSummary({ vault, client }: { vault: Vault; client: Clien
         </ul>}
       </section>
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
-      {needed.length > 0 && <section className="panel data-list" aria-labelledby="data-needed">
-        <h2 id="data-needed">נדרש לשלב הנוכחי</h2>
-        <ul>{needed.map(state => <SectionRow key={state.key} client={client} state={state} />)}</ul>
-      </section>}
-      {later.length > 0 && <section className="panel data-list" aria-labelledby="data-later">
-        <h2 id="data-later">לשלבים הבאים</h2>
-        <ul>{later.map(state => <SectionRow key={state.key} client={client} state={state} />)}</ul>
-      </section>}
+      {client.handoff && <a className="data-handoff" href={sectionLink(client, 'handoff')}>
+        <Handshake size={16} aria-hidden="true" />תיק משותף · התקבל בשלב {stageLabels[client.handoff.receivedStage]}
+        <ChevronLeft size={16} aria-hidden="true" /></a>}
+      <section className="panel stage-path" aria-labelledby="stage-path">
+        <h2 id="stage-path">שלבי התיק</h2>
+        <ol>{steps.map((step, index) => <StageItem key={step.stage} client={client} step={step} index={index} />)}</ol>
+      </section>
       <div className="data-remove">
         {removing ? <div className="saved-confirm">
           <p>למחוק את {client.name} עם הפגישות והמשימות שלו? אי אפשר לבטל.</p>
