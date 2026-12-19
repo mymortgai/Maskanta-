@@ -80,7 +80,17 @@
 .case-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .case-title > div:first-child { min-width: 0; }
 .case-title h1 { overflow-wrap: anywhere; }
-.case-stage-status { margin-block: 4px; }
+.case-stage-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 4px; color: var(--muted); font-size: .9rem; }
+.case-stage-line strong { color: var(--ink, #14243a); }
+.case-ahead .row-list { margin-bottom: 6px; }
+.case-ahead-meeting { display: flex; align-items: center; gap: 10px; min-height: 54px; }
+.case-ahead-meeting > svg { color: var(--brand); flex: none; }
+.case-ahead .task-row .row-main { flex: 1 1 100%; min-width: 0; }
+.case-ahead .task-row .task-more { margin-inline-start: auto; }
+.fee-card-folded > summary strong { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; }
+.fee-card-folded > summary strong svg { color: var(--brand); }
+.fee-card-folded[open] > summary strong svg { transform: none; }
+.fee-card-folded .entry-actions { margin-top: 10px; }
 .case-phone { color: var(--muted); overflow-wrap: anywhere; }
 .case-contact { display: flex; flex: none; gap: 6px; }
 .case-contact .icon-button { color: var(--brand); background: #edf7f4; }
@@ -112,6 +122,15 @@
 .case-overview .next-step { background: #f3faf7; }
 .case-overview .next-step h2 { display: flex; align-items: center; gap: 7px; }
 .case-overview .next-step h2 svg { color: var(--brand); flex: none; }
+.case-overview .next-step-empty { background: var(--panel, #fff); border-inline-start: 0; padding-block: 4px; }
+.next-step-empty summary { gap: 10px; }
+.next-step-none { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-weight: 600; }
+.overview-disclosure > summary .next-step-none svg { color: var(--muted); }
+.overview-disclosure[open] > summary .next-step-none svg { transform: none; }
+.next-step-empty summary strong { margin-inline-start: auto; }
+.case-notes-title { display: grid; gap: 2px; min-width: 0; }
+.case-notes-preview { color: var(--muted); font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.case-notes[open] .case-notes-preview { display: none; }
 .case-overview-facts .case-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .case-overview-facts .case-facts div { display: grid; gap: 3px; padding: 7px 9px; border-radius: 9px; background: #f4f6f8; }
 .case-overview-facts .case-facts div:last-child { grid-column: 1 / -1; }
@@ -671,3 +690,4 @@
 .quick-sheet nav a strong, .quick-sheet nav a small { justify-self: start; text-align: start; }
 .quick-sheet nav a strong { font-size: 1.02rem; }
 .quick-sheet nav a small { color: var(--muted); }
+.fee-card-folded[open] > summary .fee-chip { display: none; }

@@ -120,7 +120,7 @@ try {
   await restored.getByRole('button', { name: 'שינוי שלב', exact: true }).click()
   await restored.getByLabel('בחר שלב בתיק').selectOption('closed')
   await restored.getByRole('button', { name: 'שמירת שלב', exact: true }).click()
-  await restored.getByText('שלב 8 מתוך 8', { exact: true }).waitFor()
+  await restored.locator('.case-stage-line').filter({ hasText: 'שלב 8 מתוך 8' }).waitFor()
   await restored.getByRole('button', { name: 'נעילת הנתונים' }).click()
   await restored.clock.fastForward(24 * 60 * 60 * 1000 + 1000)
   await restored.getByLabel('קוד נעילה', { exact: true }).fill(pass)

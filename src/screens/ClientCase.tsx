@@ -1,11 +1,11 @@
 import { Fragment, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarPlus, ChevronDown, ChevronLeft, House, MessageCircle, Phone, Plus, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, House, MessageCircle, Phone, Plus, Target, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import {
   addGuarantorDocuments, correctStage, documentChecklist, guarantorDocumentTitles, localDate, logged, meetingTypes, moveStage, stageLabels, stages, newId, whatsappLink,
   type Client, type DocumentItem, type Crm, type Stage,
 } from '../storage/crm'
-import { crmOf, dayLabel, Locked, money, StageBar, StageChip } from './crmShared'
+import { crmOf, dayLabel, Locked, money, StageBar } from './crmShared'
 import { stageTemplates } from '../storage/workspace'
 import { AddTask, TaskRow } from './Tasks'
 import { MixesWork, OffersWork } from './Proposals'
@@ -13,8 +13,9 @@ import { ClientMessage } from './ClientMessage'
 import { DocumentPreview } from './DocumentPreview'
 import { CaseDataSummary, CaseSectionEditor } from './CaseData'
 import { ClosingSection } from './Closing'
-import { FeeCard, FeeChip, FeeOutcome } from './Fees'
+import { FeeCard, FeeOutcome } from './Fees'
 import type { CaseSection } from '../calculations/caseSections'
+import { applicationSummary } from '../calculations/clientInput'
 
 // The case has two pages: the client (who they are and what happens with them) and the mortgage (the professional work).
 const sections = {
@@ -71,12 +72,10 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
           <div>
             <h1>{client.name}</h1>
             {client.phone && <bdi className="case-phone">{client.phone}</bdi>}
-            <div className="case-stage case-stage-status">
-              <StageChip stage={client.stage} />
+            <p className="case-stage-line">
+              <span>שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi> · <strong>{stageLabels[client.stage]}</strong></span>
               {client.handoff && <span className="stage-chip">תיק משותף</span>}
-              <FeeChip client={client} />
-              <span className="financing-hint">שלב <bdi>{position + 1}</bdi> מתוך <bdi>{stages.length}</bdi></span>
-            </div>
+            </p>
           </div>
           <div className="case-contact">
             {client.phone && <a className="icon-button" href={`tel:${client.phone.replace(/[^\d+]/g, '')}`} aria-label={`חיוג אל ${client.name}`}><Phone size={20} /></a>}
@@ -126,13 +125,21 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
       {section === 'overview' && <Overview vault={vault} client={client} crm={crm} onOpenTasks={() => open('activity')} />}
       {section === 'data' && (dataSection
         ? <CaseSectionEditor key={`${client.id}:${dataSection}`} vault={vault} client={client} section={dataSection} />
-        : <CaseDataSummary vault={vault} client={client} />)}
+        : <>
+          {client.handoff && <details className="panel overview-disclosure case-handoff">
+            <summary><strong>פרטי העברת התיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
+            <p>שלב בקבלה · {stageLabels[client.handoff.receivedStage]}</p>
+            {client.handoff.context && <p className="handoff-context">{client.handoff.context}</p>}
+          </details>}
+          <CaseDataSummary vault={vault} client={client} />
+        </>)}
       {section === 'mixes' && <MixesWork vault={vault} client={client} crm={crm} />}
       {section === 'offers' && <OffersWork vault={vault} client={client} crm={crm} />}
       {section === 'closing' && <ClosingSection vault={vault} client={client} proposals={crm.proposals} />}
       {section === 'documents' && <Documents vault={vault} client={client} />}
       {section === 'activity' && <>
         <Schedule vault={vault} client={client} crm={crm} />
+        <ClientMessage key={`${client.id}:${client.stage}:${client.name}`} client={client} />
         <Log vault={vault} client={client} />
       </>}
       {vault.error && <p className="form-error" role="alert">{vault.error}</p>}
@@ -165,18 +172,26 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
     }
   }
 
+  const borrowers = client.borrowers.length
+  const financing = applicationSummary(client).financingRatio
+  const upcoming = meetings.length + tasks.length
+
   return (
     <div className="case-section case-overview wide-layout">
       <div className="overview-column">
       <FeeOutcome vault={vault} client={client} />
-      <section className="panel next-step" aria-labelledby="case-next-step">
-        <h2 id="case-next-step"><Target size={18} aria-hidden="true" />הצעד הבא</h2>
-        {client.nextStep && <p className="next-step-label">{client.nextStep}</p>}
-        {client.nextDate && <p className={client.nextDate < today ? 'late' : 'quiet-text'}>
-          {client.nextDate < today ? 'באיחור · ' : 'יעד · '}{dayLabel(client.nextDate)}
-        </p>}
+      <section className={`panel next-step${client.nextStep || client.nextDate ? '' : ' next-step-empty'}`} aria-labelledby="case-next-step">
+        {client.nextStep || client.nextDate ? <>
+          <h2 id="case-next-step"><Target size={18} aria-hidden="true" />הצעד הבא</h2>
+          {client.nextStep && <p className="next-step-label">{client.nextStep}</p>}
+          {client.nextDate && <p className={client.nextDate < today ? 'late' : 'quiet-text'}>
+            {client.nextDate < today ? 'באיחור · ' : 'יעד · '}{dayLabel(client.nextDate)}
+          </p>}
+        </> : <h2 id="case-next-step" className="visually-hidden">הצעד הבא</h2>}
         <details className="overview-disclosure" ref={stepEditor}>
-          <summary><strong>{client.nextStep ? 'עריכת הצעד' : 'הגדרת צעד הבא'}</strong><ChevronDown size={17} aria-hidden="true" /></summary>
+          <summary>{client.nextStep || client.nextDate ? <strong>עריכת הצעד</strong> : <>
+            <span className="next-step-none"><Target size={18} aria-hidden="true" />אין צעד הבא</span>
+            <strong>הגדרת צעד הבא</strong></>}<ChevronDown size={17} aria-hidden="true" /></summary>
           <form className="calc-form" onSubmit={saveStep}>
             <div className="mix-fields">
               <label className="calc-field">מה עושים<input value={step} maxLength={160} onChange={event => setStep(event.target.value)} /></label>
@@ -187,41 +202,36 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
           </form>
         </details>
       </section>
-      <FeeCard key={client.fee ? 'saved' : 'new'} vault={vault} client={client} />
-      {client.handoff && <details className="panel overview-disclosure">
-        <summary><strong>פרטי העברת התיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
-        <p>שלב בקבלה · {stageLabels[client.handoff.receivedStage]}</p>
-        {client.handoff.context && <p className="handoff-context">{client.handoff.context}</p>}
-      </details>}
+      <section className="panel case-ahead" aria-labelledby="case-ahead">
+        <div className="section-heading">
+          <h2 id="case-ahead">מה הלאה{upcoming > 0 && <> · <bdi>{upcoming}</bdi></>}</h2>
+          <button type="button" className="pill secondary-action" onClick={onOpenTasks}>{client.handoff ? 'ניהול משימות' : 'כל הפעילות'}</button>
+        </div>
+        {upcoming === 0 ? <p className="quiet-text">אין פגישות או משימות פתוחות.</p> : <ul className="row-list">
+          {meetings.map(item => <li key={item.id} className="row-link case-ahead-meeting">
+            <CalendarDays size={17} aria-hidden="true" />
+            <span className="row-main"><span>{meetingTypes[item.type]}</span><small><bdi>{dayLabel(item.date)} {item.time}</bdi></small></span>
+          </li>)}
+          {tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} showClient={false} compact />)}
+        </ul>}
+        <a className="back" href={`#calendar/new/${client.id}`}><CalendarPlus size={16} aria-hidden="true" /> קביעת פגישה</a>
+      </section>
+      </div>
+      <div className="overview-column">
       <section className="panel case-overview-facts" aria-labelledby="case-overview-facts">
         <h2 id="case-overview-facts">נתוני העסקה</h2>
         <dl className="case-facts">
           <div><dt>סכום הלוואה</dt><dd><bdi>{money(client.loan) || '—'}</bdi></dd></div>
           <div><dt>מחיר הרכישה</dt><dd><bdi>{money(client.price) || '—'}</bdi></dd></div>
-          <div><dt>לווים</dt><dd>{client.borrowers.map(item => item.name || 'ללא שם').join(', ')}</dd></div>
+          {financing !== undefined && <div><dt>אחוז מימון</dt><dd><bdi>{Math.round(financing)}%</bdi></dd></div>}
+          {borrowers > 1 && <div><dt>לווים</dt><dd><bdi>{borrowers}</bdi> לווים</dd></div>}
         </dl>
       </section>
-      </div>
-      <div className="overview-column">
-      <section className="panel">
-        <h2>פגישות קרובות</h2>
-        {meetings.length === 0 ? <p className="quiet-text">אין פגישות מתוכננות.</p> :
-          <ul className="row-list">{meetings.map(item => <li key={item.id} className="row-link">
-            <bdi className="row-time">{dayLabel(item.date)} {item.time}</bdi><span>{meetingTypes[item.type]}</span>
-          </li>)}</ul>}
-        <a className="back" href={`#calendar/new/${client.id}`}><CalendarPlus size={16} aria-hidden="true" /> קביעת פגישה</a>
-      </section>
-      <section className="panel">
-        <div className="section-heading">
-          <h2>{client.handoff ? 'באחריותי' : 'משימות פתוחות'} · <bdi>{tasks.length}</bdi></h2>
-          {client.handoff && <button type="button" className="pill secondary-action" onClick={onOpenTasks}>ניהול משימות</button>}
-        </div>
-        {tasks.length === 0 ? <p className="quiet-text">אין משימות פתוחות.</p> :
-          <ul className="row-list">{tasks.map(task => <TaskRow key={task.id} task={task} vault={vault} clients={crm.clients} today={today} showClient={false} />)}</ul>}
-      </section>
-      <ClientMessage key={`${client.id}:${client.stage}:${client.name}`} client={client} />
-      <details className="panel overview-disclosure">
-        <summary><strong>הערות לתיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
+      <FeeCard key={client.fee ? 'saved' : 'new'} vault={vault} client={client} folded />
+      <details className="panel overview-disclosure case-notes">
+        <summary><span className="case-notes-title"><strong>הערות לתיק</strong>
+          {client.notes.trim() && <small className="case-notes-preview">{client.notes.trim().split('\n')[0]}</small>}</span>
+          <ChevronDown size={18} aria-hidden="true" /></summary>
         <div className="calc-form">
           <label className="calc-field">הערות<textarea value={notes} maxLength={4000} rows={4} onChange={event => setNotes(event.target.value)} /></label>
           <button className="pill secondary-action" disabled={vault.busy || notes === client.notes}

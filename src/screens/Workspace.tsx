@@ -11,7 +11,7 @@ import { useMedia } from '../useMedia'
 /** Settings show topics beside their content from this width. */
 const settingsWideQuery = '(min-width: 1100px)'
 
-export const appVersion = '0.65.0'
+export const appVersion = '0.66.0'
 
 type Topic = { id: string; title: string; icon: LucideIcon; summary: string; danger?: boolean; content: ReactNode }
 

@@ -182,7 +182,7 @@ function TaskWork({ task, vault, inline = false }: { task: Task; vault: Vault; i
   )
   if (inline) return fields
   return <details className="overview-disclosure task-work">
-    <summary><strong>צעדים ותוצאה{checklist.length > 0 && <> · <bdi>{checklist.filter(item => item.done).length}/{checklist.length}</bdi></>}</strong>
+    <summary><strong>פירוט המשימה{checklist.length > 0 && <> · <bdi>{checklist.filter(item => item.done).length}/{checklist.length}</bdi></>}</strong>
       <ChevronDown size={16} aria-hidden="true" /></summary>
     {fields}
   </details>

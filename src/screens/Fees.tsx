@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Coins, Handshake, Pencil, UserRound } from 'lucide-react'
+import { ChevronDown, Coins, Handshake, Pencil, UserRound } from 'lucide-react'
 import type { Vault } from '../storage/useVault'
 import {
   feeKindLabels, feeStatusLabels, localDate, saveFee, settleFee, stageLabels,
@@ -41,9 +41,11 @@ export function FeeOutcome({ vault, client }: { vault: Vault; client: Client }) 
 }
 
 /** The case's fee: shared or own, how much, on what condition, and whether it was paid. */
-export function FeeCard({ vault, client }: { vault: Vault; client: Client }) {
+export function FeeCard({ vault, client, folded = false }: { vault: Vault; client: Client; folded?: boolean }) {
   const fee = client.fee
   const [form, setForm] = useState<Fee>()
+  // A folded card stays open after editing, so the saved details show.
+  const [unfolded, setUnfolded] = useState(false)
   const set = (change: Partial<Fee>) => setForm(current => current && { ...current, ...change })
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -95,6 +97,28 @@ export function FeeCard({ vault, client }: { vault: Vault; client: Client }) {
   )
 
   const status = feeStatus(client)
+  const edit = fee && <button type="button" className="pill secondary-action" onClick={() => setForm({ ...fee, ...(fee.status !== 'received' && fee.status !== 'lost' && { settledAt: undefined }) })}>
+    <Pencil size={14} aria-hidden="true" />עריכה</button>
+  const body = !fee || !status ? <>
+    <p className="quiet-text">עוד לא הוגדר כמה אני מקבל מהתיק.</p>
+    <button type="button" className="pill secondary-action" onClick={() => setForm({ kind: client.handoff ? 'shared' : 'own', status: 'expected' })}>הגדרת שכר טרחה</button>
+  </> : <dl className="case-facts">
+    <div><dt>סוג</dt><dd>{feeKindLabels[fee.kind]}{fee.partner && <> · {fee.partner}</>}</dd></div>
+    <div><dt>הסכום שאני מקבל</dt><dd><bdi>{money(fee.amount ?? '') || '—'}</bdi></dd></div>
+    <div><dt>סטטוס</dt><dd><FeeChip client={client} />{fee.settledAt && <> · <bdi>{shortDate(fee.settledAt)}</bdi></>}</dd></div>
+    {fee.status === 'received' && fee.receivedAmount && fee.receivedAmount !== fee.amount &&
+      <div><dt>התקבל בפועל</dt><dd><bdi>{money(fee.receivedAmount)}</bdi></dd></div>}
+    {fee.condition && <div className="fee-condition"><dt>תנאי לתשלום</dt><dd>{fee.condition}</dd></div>}
+  </dl>
+  if (folded) return (
+    <details className="panel overview-disclosure fee-card fee-card-folded" open={unfolded} onToggle={event => setUnfolded(event.currentTarget.open)}>
+      <summary><strong><Coins size={18} aria-hidden="true" />שכר טרחה</strong>
+        {fee && status ? <FeeChip client={client} /> : <span className="quiet-text">לא הוגדר</span>}
+        <ChevronDown size={18} aria-hidden="true" /></summary>
+      {body}
+      {edit && <div className="entry-actions">{edit}</div>}
+    </details>
+  )
   return (
     <section className="panel fee-card" aria-labelledby="fee-card">
       <div className="section-heading">
