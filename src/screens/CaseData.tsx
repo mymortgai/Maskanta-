@@ -26,6 +26,7 @@ import { crmOf } from './crmShared'
 import { caseStages, type StageStep } from '../calculations/stageProgress'
 import { SubmissionFields } from './SubmissionFields'
 import { BorrowerEditFields, BorrowersView } from './BorrowersPage'
+import { DealView } from './DealPage'
 
 const icons: Record<CaseSection, LucideIcon> = {
   borrowers: Users, guarantors: ShieldCheck, deal: House, income: Wallet, commitments: ListChecks,
@@ -174,8 +175,9 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
   const [form, setForm] = useState(client)
   const [problem, setProblem] = useState('')
   const [borrowerKeys, setBorrowerKeys] = useState(() => client.borrowers.map(() => newId()))
-  // The borrowers open as cards to read; the other categories open as forms.
-  const [editing, setEditing] = useState(section !== 'borrowers')
+  // The borrowers and the deal open as cards to read; the other categories open as forms.
+  const viewable = section === 'borrowers' || section === 'deal'
+  const [editing, setEditing] = useState(!viewable)
   const [guarantorKeys, setGuarantorKeys] = useState(() => (client.guarantors ?? []).map(() => newId()))
   const guarantors = form.guarantors ?? []
   const setGuarantor = (index: number, change: Partial<Guarantor> | Partial<Borrower>) =>
@@ -213,7 +215,7 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void save(undefined, section === 'borrowers' && editing)
+    void save(undefined, viewable && editing)
   }
 
   const perBorrower = (render: (index: number) => ReactNode) => form.borrowers.map((borrower, index) =>
@@ -303,19 +305,19 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
         }}><Plus size={17} aria-hidden="true" /> הוספת ערב</button>}
       </>}
 
-      {section === 'deal' && <>
+      {section === 'deal' && (editing ? <>
         <section className="panel calc-form">
           <h3>סכומי העסקה</h3>
           <DealAmountFields {...props} />
           <div className="mix-fields"><PropertyFields {...props} /></div>
         </section>
+        {total(form.recognizedValue ? 'שיעור מימון לפי שווי מוכר' : 'שיעור מימון לפי מחיר חוזה',
+          summary.financingRatio === undefined ? '—' : `${summary.financingRatio.toFixed(1)}%`)}
         <section className="panel calc-form">
           <h3>מטרת ההלוואה ופרטי הנכס</h3>
           <PurposeFields {...props} />
         </section>
-        {total(form.recognizedValue ? 'שיעור מימון לפי שווי מוכר' : 'שיעור מימון לפי מחיר חוזה',
-          summary.financingRatio === undefined ? '—' : `${summary.financingRatio.toFixed(2)}%`)}
-      </>}
+      </> : <DealView client={form} target={vault.data?.preferences?.target} onEdit={() => setEditing(true)} />)}
 
       {section === 'income' && <>
         {perBorrower(index => <>
@@ -352,7 +354,7 @@ export function CaseSectionEditor({ vault, client, section }: { vault: Vault; cl
 
       {problem && <p role="alert" className="form-error">{problem}</p>}
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
-      {section === 'borrowers' && editing ? <div className="entry-actions case-edit-actions data-edit-actions">
+      {viewable && editing ? <div className="entry-actions case-edit-actions data-edit-actions">
         <button className="calculate-button" type="submit" disabled={vault.busy}>שמירה</button>
         <button type="button" className="pill secondary-action" onClick={() => { setForm(client); setEditing(false) }}>ביטול</button>
       </div> : <div className="entry-actions case-edit-actions data-edit-actions">

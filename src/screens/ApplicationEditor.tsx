@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, House, Plus } from 'lucide-react'
 import {
-  employmentLabels, localDate, maritalStatusLabels, maxBorrowers, newId, serviceTypeLabels, yearsSince,
+  employmentLabels, localDate, purchaseTypeLabels, maritalStatusLabels, maxBorrowers, newId, serviceTypeLabels, yearsSince,
   creditHistoryLabels, type Application, type Borrower, type Client, type Employment,
 } from '../storage/crm'
 import { ApplicationTotals, BorrowerApplicationFields, caseAmountInput } from './ApplicationFields'
@@ -78,16 +78,49 @@ export function CreditFields(props: FormProps) {
   </>
 }
 
+const purposes = ['רכישה', 'מחזור משכנתא', 'הלוואה לכל מטרה', 'בנייה עצמית'] as const
+const purchaseKinds = purchaseTypeLabels
+
+/** The loan's purpose and the kind of purchase as choices; text written before the choices stays as "other". */
 export function PurposeFields(props: FormProps) {
   const application = props.form.application ?? {}
   const setApplication = applicationSetter(props)
+  const purpose = application.purpose?.trim() ?? ''
+  const listed = (purposes as readonly string[]).includes(purpose)
+  const [other, setOther] = useState(Boolean(purpose) && !listed)
+  const kind = (Object.keys(purchaseKinds) as (keyof typeof purchaseKinds)[])
+    .find(key => purchaseKinds[key] === application.dealType?.trim()) ?? application.submission?.purchaseType
+  const oldKind = !kind && application.dealType?.trim()
   return <div className="mix-fields">
-    {([['purpose', 'מטרת ההלוואה', 100], ['dealType', 'סוג עסקה', 100],
-      ['propertyLocation', 'מיקום הנכס', 160]] as const).map(([key, label, maxLength]) =>
-      <label className="calc-field" key={key}>{label}
-        <input value={application[key] ?? ''} maxLength={maxLength}
-          onChange={event => setApplication({ [key]: event.target.value })} />
-      </label>)}
+    <label className="calc-field">מטרת ההלוואה
+      <select value={other ? 'other' : purpose} onChange={event => {
+        const value = event.target.value
+        setOther(value === 'other')
+        setApplication({ purpose: value === 'other' ? (listed ? '' : purpose) : value })
+      }}>
+        <option value="">בחירה</option>
+        {purposes.map(item => <option key={item} value={item}>{item}</option>)}
+        <option value="other">אחר</option>
+      </select>
+    </label>
+    {other && <label className="calc-field">פירוט המטרה
+      <input value={application.purpose ?? ''} maxLength={100} onChange={event => setApplication({ purpose: event.target.value })} />
+    </label>}
+    <label className="calc-field">סוג עסקה
+      <select value={kind ?? (oldKind ? 'old' : '')} onChange={event => {
+        const value = event.target.value as keyof typeof purchaseKinds | ''
+        if (value === 'old' as string) return
+        setApplication({ dealType: value ? purchaseKinds[value] : '',
+          submission: { ...application.submission, purchaseType: value || undefined } })
+      }}>
+        <option value="">בחירה</option>
+        {(Object.keys(purchaseKinds) as (keyof typeof purchaseKinds)[]).map(key => <option key={key} value={key}>{purchaseKinds[key]}</option>)}
+        {oldKind && <option value="old">{oldKind} (נכתב קודם)</option>}
+      </select>
+    </label>
+    <label className="calc-field">מיקום הנכס
+      <input value={application.propertyLocation ?? ''} maxLength={160} onChange={event => setApplication({ propertyLocation: event.target.value })} />
+    </label>
   </div>
 }
 
