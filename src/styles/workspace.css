@@ -397,7 +397,25 @@
 .data-card-status { display: flex; gap: 4px; align-items: flex-start; font-size: .78rem; font-weight: 700; color: #9a4a00; }
 .data-card-status svg { flex: none; margin-top: 2px; }
 .data-card-status.done { color: var(--ok); }
-.data-hint { text-align: center; margin: 0; }
+.data-list { padding-block: 12px 4px; }
+.data-list h2 { font-size: 1rem; margin-bottom: 2px; }
+.data-list ul { list-style: none; margin: 0; padding: 0; }
+.data-list li + li .data-row { border-top: 1px solid #eef1f4; }
+.data-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 9px 2px; color: inherit; text-decoration: none; }
+.data-row:hover .data-row-main strong, .data-row:focus-visible .data-row-main strong { color: var(--brand); }
+.data-row-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #e6effa; color: #1f5fa8; flex: none; }
+.data-row-main { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px; flex: 1; min-width: 0; }
+.data-row-main strong { font-size: .95rem; }
+.data-row-value { color: #3c4d63; font-size: .9rem; text-align: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.data-row-missing { grid-column: 1 / -1; color: #9a4a00; font-size: .78rem; font-weight: 600; overflow-wrap: anywhere; }
+.data-row-status { flex: none; color: #c46a00; }
+.data-row-status.done { color: var(--ok); }
+.data-row-chevron { flex: none; color: var(--muted); }
+.data-summary .feasibility-check { margin-top: 10px; }
+.data-summary .feasibility-notes { margin: 0; }
+.data-remove { display: flex; justify-content: center; margin-top: 4px; }
+.data-remove .saved-confirm { width: 100%; }
+.data-remove-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: #aa252d; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
 .data-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .data-chips button { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px;
   border: 1px solid var(--line); background: #fff; font: inherit; font-size: .85rem; font-weight: 600; color: inherit; cursor: pointer; }

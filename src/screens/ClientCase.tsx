@@ -126,11 +126,6 @@ export function ClientCase({ vault, id, initialSection = 'overview', dataSection
       {section === 'data' && (dataSection
         ? <CaseSectionEditor key={`${client.id}:${dataSection}`} vault={vault} client={client} section={dataSection} />
         : <>
-          {client.handoff && <details className="panel overview-disclosure case-handoff">
-            <summary><strong>פרטי העברת התיק</strong><ChevronDown size={18} aria-hidden="true" /></summary>
-            <p>שלב בקבלה · {stageLabels[client.handoff.receivedStage]}</p>
-            {client.handoff.context && <p className="handoff-context">{client.handoff.context}</p>}
-          </details>}
           <CaseDataSummary vault={vault} client={client} />
         </>)}
       {section === 'mixes' && <MixesWork vault={vault} client={client} crm={crm} />}
@@ -223,7 +218,7 @@ function Overview({ vault, client, crm, onOpenTasks }: { vault: Vault; client: C
         <dl className="case-facts">
           <div><dt>סכום הלוואה</dt><dd><bdi>{money(client.loan) || '—'}</bdi></dd></div>
           <div><dt>מחיר הרכישה</dt><dd><bdi>{money(client.price) || '—'}</bdi></dd></div>
-          {financing !== undefined && <div><dt>אחוז מימון</dt><dd><bdi>{Math.round(financing)}%</bdi></dd></div>}
+          {financing !== undefined && <div><dt>אחוז מימון</dt><dd><bdi>{financing.toFixed(1)}%</bdi></dd></div>}
           {borrowers > 1 && <div><dt>לווים</dt><dd><bdi>{borrowers}</bdi> לווים</dd></div>}
         </dl>
       </section>

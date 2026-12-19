@@ -15,7 +15,7 @@ import { formatMoney } from '../calculations/display'
 import {
   caseSectionLabels, completion, sectionsOf, sectionStates, type CaseSection, type SectionState,
 } from '../calculations/caseSections'
-import { FeasibilityCheck } from './FeasibilityCheck'
+import { FeasibilityNotes } from './FeasibilityCheck'
 import { BorrowerIncomeFields, BorrowerLoanFields, BorrowerPersonalFields } from './ApplicationFields'
 import {
   applicationIdentityProblem, borrowerSetter, BorrowerNameFields, CommitmentsInput, CreditFields, DealAmountFields,
@@ -38,19 +38,21 @@ function update(vault: Vault, id: string, change: (client: Client) => Client) {
 // The case whose data summary was shown last, so that leaving an editor can step back to it.
 let summaryShown: string | undefined
 
-function SectionCard({ client, state }: { client: Client; state: SectionState }) {
+function SectionRow({ client, state }: { client: Client; state: SectionState }) {
   const Icon = icons[state.key]
-  return <a className={`data-card data-card-${state.key}`} href={sectionLink(client, state.key)}>
-    <span className="data-card-head">
+  return <li><a className={`data-row data-row-${state.key}`} href={sectionLink(client, state.key)}>
+    <span className="data-row-icon"><Icon size={17} aria-hidden="true" /></span>
+    <span className="data-row-main">
       <strong>{state.label}</strong>
-      <span className="data-card-icon"><Icon size={16} aria-hidden="true" /></span>
+      <span className="data-row-value">{state.value || 'טרם הוזן'}</span>
+      {!state.done && <small className="data-row-missing">
+        חסר: {state.missing.slice(0, 2).join(', ')}{state.missing.length > 2 && ` ועוד ${state.missing.length - 2}`}</small>}
     </span>
-    <span className="data-card-value">{state.value || 'טרם הוזן'}</span>
     {state.done
-      ? <span className="data-card-status done"><CircleCheck size={14} aria-hidden="true" />הושלם</span>
-      : <span className="data-card-status"><CircleAlert size={14} aria-hidden="true" />
-        חסר: {state.missing.slice(0, 2).join(', ')}{state.missing.length > 2 && ` ועוד ${state.missing.length - 2}`}</span>}
-  </a>
+      ? <CircleCheck className="data-row-status done" size={19} aria-label="הושלם" />
+      : <CircleAlert className="data-row-status" size={19} aria-label="חסרים פרטים" />}
+    <ChevronLeft className="data-row-chevron" size={17} aria-hidden="true" />
+  </a></li>
 }
 
 /** The data tab: key numbers, how complete the case is, and a card per category. */
@@ -79,15 +81,18 @@ export function CaseDataSummary({ vault, client }: { vault: Vault; client: Clien
   return (
     <div className="case-section case-data-reader">
       <section className="panel case-overview-facts data-summary" aria-labelledby="case-data-summary">
-        <h2 id="case-data-summary">סיכום נתוני הלקוח</h2>
+        <h2 id="case-data-summary">סיכום ובדיקת היתכנות</h2>
         <dl className="case-facts data-key-facts">
-          <div><dt>משכנתא מבוקשת</dt><dd><bdi>{cash(Number(client.loan) || undefined)}</bdi></dd></div>
-          <div><dt>שיעור מימון</dt><dd><bdi>{result.ltv === undefined ? '—' : `${result.ltv.toFixed(2)}%`}</bdi>
+          <div><dt>משכנתא מבוקשת</dt><dd><bdi>{cash(Number(client.loan) || undefined)}</bdi>
+            {result.maxLoan !== undefined && <small className={result.ltvOver ? 'feasibility-warn' : 'feasibility-ok'}> מתוך <bdi>{cash(result.maxLoan)}</bdi></small>}
+          </dd></div>
+          <div><dt>שיעור מימון</dt><dd><bdi>{result.ltv === undefined ? '—' : `${result.ltv.toFixed(1)}%`}</bdi>
             {result.ltvLimit !== undefined && <small className={result.ltvOver ? 'feasibility-warn' : 'feasibility-ok'}> מתוך <bdi>{result.ltvLimit}%</bdi></small>}
           </dd></div>
           <div><dt>{result.support ? 'הכנסה פנויה כולל ערב תומך' : 'הכנסה פנויה'}</dt><dd><bdi>{cash(result.disposable)}</bdi></dd></div>
-          <div><dt>החזר מרבי</dt><dd><bdi>{cash(result.maxPayment)}</bdi></dd></div>
+          <div><dt>החזר מרבי{result.ptiLimit !== undefined && <> · <bdi>{result.ptiLimit}%</bdi></>}</dt><dd><bdi>{cash(result.maxPayment)}</bdi></dd></div>
         </dl>
+        <FeasibilityNotes client={client} target={vault.data?.preferences?.target} />
         <div className="data-progress">
           <p><strong>הנתונים מלאים ב־<bdi dir="ltr">{progress.percent}%</bdi></strong>
             <span><bdi>{progress.done}</bdi> מתוך <bdi>{progress.total}</bdi> קטגוריות</span></p>
@@ -101,7 +106,7 @@ export function CaseDataSummary({ vault, client }: { vault: Vault; client: Clien
             <FileText size={16} aria-hidden="true" />סיכום בקשה (PDF)
           </a>
           {missingCount > 0 && <button type="button" className="pill secondary-action" aria-expanded={showMissing}
-            onClick={() => setShowMissing(!showMissing)}>{`מה חסר? (${missingCount})`}</button>}
+            onClick={() => setShowMissing(!showMissing)}>{missingCount === 1 ? 'פרט אחד חסר' : `${missingCount} פרטים חסרים`}</button>}
         </div>
         {showMissing && <ul className="data-missing">
           {gaps.map(state => <li key={state.key}>
@@ -110,26 +115,23 @@ export function CaseDataSummary({ vault, client }: { vault: Vault; client: Clien
         </ul>}
       </section>
       {vault.error && <p role="alert" className="form-error">{vault.error}</p>}
-      {needed.length > 0 && <>
-        <h2 className="data-group-title">נדרש לשלב הנוכחי</h2>
-        <div className="data-cards">{needed.map(state => <SectionCard key={state.key} client={client} state={state} />)}</div>
-      </>}
-      {later.length > 0 && <>
-        <h2 className="data-group-title">לשלבים הבאים</h2>
-        <div className="data-cards">{later.map(state => <SectionCard key={state.key} client={client} state={state} />)}</div>
-      </>}
-      <p className="financing-hint data-hint">לחיצה על כרטיס פותחת עריכה של הקטגוריה בלבד.</p>
-      <FeasibilityCheck client={client} target={vault.data?.preferences?.target} />
-      <section className="panel danger-zone">
-        <h2>מחיקת התיק</h2>
-        {removing ? <>
+      {needed.length > 0 && <section className="panel data-list" aria-labelledby="data-needed">
+        <h2 id="data-needed">נדרש לשלב הנוכחי</h2>
+        <ul>{needed.map(state => <SectionRow key={state.key} client={client} state={state} />)}</ul>
+      </section>}
+      {later.length > 0 && <section className="panel data-list" aria-labelledby="data-later">
+        <h2 id="data-later">לשלבים הבאים</h2>
+        <ul>{later.map(state => <SectionRow key={state.key} client={client} state={state} />)}</ul>
+      </section>}
+      <div className="data-remove">
+        {removing ? <div className="saved-confirm">
           <p>למחוק את {client.name} עם הפגישות והמשימות שלו? אי אפשר לבטל.</p>
           <div className="entry-actions">
             <button type="button" className="pill secondary-action mix-remove" disabled={vault.busy} onClick={() => void remove()}>אישור מחיקה</button>
             <button type="button" className="pill secondary-action" onClick={() => setRemoving(false)}>ביטול</button>
           </div>
-        </> : <button type="button" className="pill secondary-action mix-remove" onClick={() => setRemoving(true)}><Trash2 size={16} aria-hidden="true" /> מחיקת התיק</button>}
-      </section>
+        </div> : <button type="button" className="data-remove-link" onClick={() => setRemoving(true)}><Trash2 size={15} aria-hidden="true" />מחיקת התיק</button>}
+      </div>
     </div>
   )
 }
